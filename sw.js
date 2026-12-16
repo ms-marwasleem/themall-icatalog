@@ -6,7 +6,7 @@
  *  • All other assets : Cache First   → fallback to network
  */
 
-const CACHE_NAME    = 'thamall-v44'; // Bumped cache name to force active update to v44
+const CACHE_NAME    = 'thamall-v45'; // v45: light install (critical assets only), rest cached in background
 const DATA_URL      = './data.json';
 const API_URL       = './api/data';
 const API_FUNCTIONS_URL = './.netlify/functions/data';
@@ -58,6 +58,21 @@ const PRECACHE_ASSETS = [
     './assets/images/Mall_images/8.webp'
 ];
 
+// Only these are needed before the first screen shows (keeps first load fast).
+// Everything else in PRECACHE_ASSETS is cached quietly in the background.
+const CRITICAL_ASSETS = [
+    './',
+    './cover.html',
+    './global.css',
+    './global.js',
+    './nav.css',
+    './nav.js',
+    './database.js',
+    './data.json',
+    './manifest.json',
+    './assets/images/malllogo.webp'
+];
+
 // Helper to broadcast progress messages to all client windows
 async function broadcastProgress(progress, status) {
     try {
@@ -88,50 +103,38 @@ async function broadcastProgress(progress, status) {
     }
 }
 
-// ── INSTALL: pre-cache all assets in parallel batches and broadcast progress ────────────────
-self.addEventListener('install', event => {
-    event.waitUntil((async () => {
-        const cache = await caches.open(CACHE_NAME);
-        console.log('[SW] Pre-caching all catalog assets in parallel...');
-        
-        let completed = 0;
-        const total = PRECACHE_ASSETS.length;
-        
-        // Parallel batch worker pool (concurrency: 5 simultaneous downloads at a time)
-        // This saturates connection bandwidth while preventing request starvation.
-        const concurrencyLimit = 5;
-        const queue = [...PRECACHE_ASSETS];
-        
-        async function worker() {
-            while (queue.length > 0) {
-                const url = queue.shift();
-                if (!url) continue;
-                
-                try {
-                    const fetchUrl = `${url}?_cb=${Date.now()}`;
-                    const res = await fetch(fetchUrl, { cache: 'no-store' });
-                    if (res.ok) {
-                        await cache.put(url, res);
-                    } else {
-                        throw new Error(`HTTP Status ${res.status}`);
-                    }
-                } catch(e) {
-                    console.warn('[SW] Precache skip:', url, e.message);
-                } finally {
-                    completed++;
-                    const percentage = Math.round((completed / total) * 100);
-                    await broadcastProgress(percentage, 'installing');
-                }
+// ── INSTALL: cache only critical assets, then the rest in the background ─────
+async function cacheList(cache, urls, onEach) {
+    const queue = [...urls];
+    async function worker() {
+        while (queue.length > 0) {
+            const url = queue.shift();
+            try {
+                const res = await fetch(url);
+                if (res.ok) await cache.put(url, res);
+            } catch (e) {
+                console.warn('[SW] Precache skip:', url, e.message);
+            } finally {
+                if (onEach) onEach();
             }
         }
-        
-        // Spawn parallel workers
-        const workers = Array(concurrencyLimit).fill(null).map(() => worker());
-        await Promise.all(workers);
-        
-        console.log('[SW] Parallel pre-caching completed.');
+    }
+    await Promise.all(Array(8).fill(null).map(() => worker()));
+}
+
+self.addEventListener('install', event => {
+    self.skipWaiting();
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        let done = 0;
+        await cacheList(cache, CRITICAL_ASSETS, () => {
+            done++;
+            broadcastProgress(Math.round((done / CRITICAL_ASSETS.length) * 100), 'installing');
+        });
         await broadcastProgress(100, 'complete');
-        self.skipWaiting();
+        // Rest of the catalog: background, never blocks the loading screen
+        const rest = PRECACHE_ASSETS.filter(u => !CRITICAL_ASSETS.includes(u));
+        cacheList(cache, rest);
     })());
 });
 

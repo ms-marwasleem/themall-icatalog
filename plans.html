@@ -267,6 +267,25 @@
             box-shadow: 0 4px 20px rgba(197, 160, 89, 0.15);
         }
 
+
+        /* ── Custom unit dropdown with status ── */
+        .unit-dd { position: relative; }
+        .unit-dd-btn { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:right; direction:rtl; }
+        .unit-dd-btn .dd-label { flex:1; }
+        .unit-dd-list { position:absolute; top:calc(100% + 6px); left:0; right:0; background:#fff; border:1px solid var(--border-color); border-radius:12px; box-shadow:0 12px 30px rgba(0,0,0,.15); max-height:40vh; overflow-y:auto; z-index:9000; display:none; direction:rtl; }
+        .unit-dd.open .unit-dd-list { display:block; }
+        .unit-dd-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:clamp(8px,1.6vmin,14px) clamp(12px,2vmin,20px); font-size:clamp(.9rem,2.2vmin,1.2rem); color:var(--primary-color); border-bottom:1px solid rgba(0,0,0,.06); cursor:pointer; }
+        .unit-dd-item:last-child { border-bottom:none; }
+        .unit-dd-item:hover { background:rgba(0,0,0,.04); }
+        .st-label { font-size:.85em; font-weight:600; white-space:nowrap; }
+        .st-available { --st:#2e9e4f; } .st-reserved { --st:#8a8f98; } .st-sold { --st:#d6453d; }
+        .st-label { color: var(--st); }
+        .unit-info { display:none; margin:12px auto 0; max-width:500px; padding:clamp(10px,1.8vmin,16px) clamp(12px,2vmin,20px); border:2px dashed var(--st); border-radius:12px; background:color-mix(in srgb, var(--st) 6%, #fff); color:var(--primary-color); direction:rtl; font-size:clamp(.85rem,2.1vmin,1.15rem); flex-wrap:wrap; gap:10px 24px; align-items:center; justify-content:center; }
+        .unit-info.show { display:flex; }
+        .unit-info .info-item { display:flex; align-items:center; gap:8px; }
+        .unit-info .chip { background:color-mix(in srgb, var(--st) 14%, #fff); border-radius:999px; padding:3px 12px; font-weight:600; }
+        .unit-info .chip.status { color:var(--st); }
+
         .online-indicator {
             position: fixed;
             top: 20px;
@@ -332,9 +351,14 @@
             <h1 class="page-title">خطط الدفع</h1>
             <p class="page-subtitle">اختر خطة الدفع المناسبة لك واحسب أقساطك بسهولة</p>
             <div class="global-selector-container">
-                <select id="globalUnitSelect" class="unit-select" onchange="updateAllCalculations(this.value)">
+                <select id="globalUnitSelect" style="display:none" onchange="updateAllCalculations(this.value); renderUnitInfo(this.value)">
                     <option value="">اختر الوحدة</option>
                 </select>
+                <div id="unitDd" class="unit-dd">
+                    <button type="button" id="unitDdBtn" class="unit-select unit-dd-btn"><span class="dd-label" id="unitDdLabel">اختر الوحدة</span><span class="st-label" id="unitDdStatus"></span></button>
+                    <div id="unitDdList" class="unit-dd-list"></div>
+                </div>
+                <div id="unitInfo" class="unit-info"></div>
             </div>
         </div>
         
@@ -396,6 +420,64 @@
                 });
             
             if (currentVal) select.value = currentVal;
+            buildUnitDropdown();
+            renderUnitInfo(select.value);
+        }
+
+        function statusClass(st) {
+            if (st === 'مباع') return 'st-sold';
+            if (st === 'محجوز') return 'st-reserved';
+            return 'st-available';
+        }
+        function statusText(u) { return (u && u.status) || 'متاح'; }
+
+        function buildUnitDropdown() {
+            const select = document.getElementById('globalUnitSelect');
+            const list = document.getElementById('unitDdList');
+            const dd = document.getElementById('unitDd');
+            const btn = document.getElementById('unitDdBtn');
+            list.innerHTML = '';
+            const mk = (code, label, u) => {
+                const it = document.createElement('div');
+                it.className = 'unit-dd-item' + (u ? ' ' + statusClass(statusText(u)) : '');
+                it.innerHTML = `<span>${label}</span>` + (u ? `<span class="st-label">${statusText(u)}</span>` : '');
+                it.onclick = () => {
+                    select.value = code;
+                    dd.classList.remove('open');
+                    select.dispatchEvent(new Event('change'));
+                };
+                list.appendChild(it);
+            };
+            mk('', 'اختر الوحدة', null);
+            Object.values(catalogData.units).length && Array.from(select.options).forEach(o => {
+                if (o.value) mk(o.value, o.textContent, catalogData.units[o.value]);
+            });
+            btn.onclick = e => { e.stopPropagation(); dd.classList.toggle('open'); };
+            if (!window._ddBound) {
+                window._ddBound = true;
+                document.addEventListener('click', () => document.getElementById('unitDd').classList.remove('open'));
+            }
+        }
+
+        function renderUnitInfo(code) {
+            const u = catalogData && catalogData.units ? catalogData.units[code] : null;
+            const box = document.getElementById('unitInfo');
+            const lbl = document.getElementById('unitDdLabel');
+            const stEl = document.getElementById('unitDdStatus');
+            if (!u) {
+                box.className = 'unit-info'; box.innerHTML = '';
+                lbl.textContent = 'اختر الوحدة'; stEl.textContent = ''; stEl.className = 'st-label';
+                return;
+            }
+            const st = statusText(u), cls = statusClass(st);
+            lbl.textContent = `${u.code} (${u.area} m2)`;
+            stEl.textContent = st; stEl.className = 'st-label ' + cls;
+            const cats = (u.categories && u.categories.length ? u.categories : (u.category ? [u.category] : [])).map(c => `<span class="chip">${c}</span>`).join(' ');
+            box.className = 'unit-info show ' + cls;
+            box.innerHTML = `
+                <div class="info-item"><span>موقع الوحدة:</span><span class="chip">${u.position || '-'}</span></div>
+                ${cats ? `<div class="info-item"><span>النشاطات المتاحة:</span>${cats}</div>` : ''}
+                <div class="info-item"><span>الحالة:</span><span class="chip status">${st}</span></div>`;
         }
 
         // ── STATUS INDICATOR ─────────────────────────────────────────────────────

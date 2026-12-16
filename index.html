@@ -21,6 +21,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#03082
 #go:active{background:#d4af37;color:#030821}
 #hint{font-size:max(11px,2.2vh);font-weight:200;opacity:.7;letter-spacing:.02em}
 #ios{font-size:max(13px,2.8vh);opacity:.8;line-height:1.7;max-width:80vw}
+#ios h3{font-size:1.15em;font-weight:600;color:#d4af37;margin-bottom:.6vh}
 #ios{display:none;border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:1.5vh 3vh}
 #fsb{display:none;position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:50;width:38px;height:38px;border-radius:50%;border:1px solid rgba(212,175,55,.7);background:rgba(3,8,33,.55);color:#d4af37;padding:0;cursor:pointer;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 #fsb svg{width:20px;height:20px}
@@ -36,8 +37,8 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#03082
   <img src="./icons/icon-512.webp" alt="TheMall">
   <button id="go">افتح الكتالوج . Open iCATALOG</button>
   <p id="hint">اضغط للدخول بوضع ملء الشاشة</p>
-  <div id="ios">على الآيفون: اضغط زر المشاركة <b>⬆︎</b> ثم <b>"إضافة إلى الشاشة الرئيسية"</b> وافتح الكتالوج من الأيقونة ليعمل بملء الشاشة.<br><span dir="ltr">Tap Share → Add to Home Screen, then open from the icon.</span></div>
-  <button id="skip">المتابعة بدون ملء الشاشة</button>
+  <div id="ios"><h3>لتحميل الكتالوج</h3><p>من إعدادات المتصفح اضغط على زر المشاركة (Share)، ثم إضافة إلى الشاشة الرئيسية، ثم افتح أيقونة الكتالوج من شاشة الموبايل.</p></div>
+  <button id="skip">أو فتح الكتالوج داخل المتصفح</button>
   <div class="rot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01" stroke-linecap="round"/></svg><div>يرجى تدوير الجهاز<br><small>PLEASE ROTATE YOUR DEVICE</small></div></div>
 </div>
 <button id="fsb" aria-label="Fullscreen" title="ملء الشاشة / Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="fsi" d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
@@ -61,7 +62,8 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#03082
   fsb.onclick=function(){ if(isFS()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); } else goFS(); };
   if(canFS && !standalone) fsb.style.display='flex';
   if(standalone){ open(); return; }
-  if(!canFS){ document.getElementById('hint').style.display='none'; document.getElementById('ios').style.display='block'; document.getElementById('skip').style.display='inline'; }
+  if(isIPhone){ document.getElementById('go').style.display='none'; }
+  if(!canFS||isIPhone){ document.getElementById('hint').style.display='none'; document.getElementById('ios').style.display='block'; document.getElementById('skip').style.display='inline'; }
   document.getElementById('go').onclick=function(){ if(canFS) goFS(); open(); };
   document.getElementById('skip').onclick=open;
   // If user exits fullscreen with Esc, keep catalog open; tapping anywhere is not forced.

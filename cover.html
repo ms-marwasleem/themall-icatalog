@@ -261,7 +261,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            transition: opacity 0.8s cubic-bezier(0.25, 1, 0.5, 1), visibility 0.8s;
+            transition: opacity 0.25s ease, visibility 0.25s;
             opacity: 1;
             visibility: visible;
         }
@@ -319,7 +319,7 @@
             background: linear-gradient(90deg, #dfa843 0%, #fef1b2 50%, #dfa843 100%);
             border-radius: 10px;
             width: 0%;
-            transition: width 0.4s cubic-bezier(0.1, 0.8, 0.25, 1);
+            transition: width 0.15s linear;
             box-shadow: 0 0 10px rgba(223, 168, 67, 0.8);
         }
 
@@ -346,7 +346,7 @@
     <!-- Premium PWA Precache Loading Screen -->
     <div id="pwa-loading-splash" class="pwa-loading-splash">
         <script>
-            if (localStorage.getItem('pwa_precached_v14') === 'true') {
+            if (localStorage.getItem('pwa_precached_v15') === 'true') {
                 document.getElementById('pwa-loading-splash').style.setProperty('display', 'none', 'important');
             }
         </script>
@@ -390,7 +390,7 @@
             </div>
 
             <div class="footer-section">
-                iCΛTALOG by <a href="https://marwasleem.netlify.app" target="_blank" rel="noopener noreferrer">MarwaSleem</a>
+                <a href="https://ms-marwasleem.github.io/" target="_blank" rel="noopener noreferrer">iCΛTALOG</a>
             </div>
         </div>
     </div>
@@ -409,12 +409,12 @@
             let done = false;
 
             // Check if PWA is already fully loaded
-            const isPrecached = localStorage.getItem('pwa_precached_v14') === 'true';
+            const isPrecached = localStorage.getItem('pwa_precached_v15') === 'true';
 
             function hideSplash() {
                 if (done) return;
                 done = true;
-                localStorage.setItem('pwa_precached_v14', 'true');
+                localStorage.setItem('pwa_precached_v15', 'true');
                 
                 if (bar) bar.style.width = '100%';
                 if (percent) percent.textContent = '100%';
@@ -424,13 +424,7 @@
                         splash.classList.add('fade-out');
                     }
 
-                    // Reload the page once if it's the very first precaching run
-                    // to force the newly active Service Worker to control the page.
-                    // This guarantees that all subsequent navigation clicks serve from cache in 0ms!
-                    if (!navigator.serviceWorker.controller) {
-                        window.location.reload();
-                    }
-                }, 400);
+                }, 80);
             }
 
             // Quick load transition for repeat visits to keep experience high-speed
@@ -492,7 +486,7 @@
             }
 
             // Safety fallback to prevent any freeze/hang
-            setTimeout(hideSplash, 45000);
+            setTimeout(hideSplash, 6000);
         })();
     </script>
 </body>
