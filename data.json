@@ -1,45 +1,300 @@
 {
   "plans": [
-    { "id": "p1", "name": "الخطة الأولى",   "years": 5, "down": 10, "yearly": 0 },
-    { "id": "p2", "name": "الخطة الثانية",   "years": 6, "down": 15, "yearly": 6 },
-    { "id": "p3", "name": "الخطة الثالثة",   "years": 7, "down": 20, "yearly": 8 }
+    {
+      "id": "p1",
+      "name": "الخطة الأولى",
+      "years": 5,
+      "down": 10,
+      "yearly": 0
+    },
+    {
+      "id": "p2",
+      "name": "الخطة الثانية",
+      "years": 6,
+      "down": 15,
+      "yearly": 6
+    },
+    {
+      "id": "p3",
+      "name": "الخطة الثالثة",
+      "years": 7,
+      "down": 20,
+      "yearly": 8
+    }
   ],
-  "categories": ["مطعم", "محل", "مكتب", "ملابس", "ادوات منزلية", "ادوات كهربائية", "موبايلات"],
-  "positions": ["ارضي / خارجي", "ارضي / داخلي", "اول علوي / خارجي", "اول علوي / داخلي"],
+  "categories": [
+    "مطعم",
+    "محل",
+    "مكتب",
+    "ملابس",
+    "ادوات منزلية",
+    "ادوات كهربائية",
+    "موبايلات"
+  ],
+  "positions": [
+    "ارضي / خارجي",
+    "ارضي / داخلي",
+    "اول علوي / خارجي",
+    "اول علوي / داخلي"
+  ],
   "units": {
-    "G-01": { "code": "G-01", "area": 52, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
-    "G-02": { "code": "G-02", "area": 48, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
-    "G-03": { "code": "G-03", "area": 55, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
-    "G-04": { "code": "G-04", "area": 50, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
-    "G-05": { "code": "G-05", "area": 47, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
-    "G-06": { "code": "G-06", "area": 53, "position": "ارضي / خارجي",     "categories": ["مطعم"], "status": "متاح" },
-    "G-07": { "code": "G-07", "area": 45, "position": "ارضي / داخلي",     "categories": ["محل"], "status": "متاح" },
-    "G-08": { "code": "G-08", "area": 49, "position": "ارضي / داخلي",     "categories": ["محل"], "status": "متاح" },
-    "G-09": { "code": "G-09", "area": 51, "position": "ارضي / داخلي",     "categories": ["ملابس"], "status": "متاح" },
-    "G-10": { "code": "G-10", "area": 46, "position": "ارضي / داخلي",     "categories": ["محل"], "status": "متاح" },
-    "G-11": { "code": "G-11", "area": 54, "position": "ارضي / داخلي",     "categories": ["ادوات كهربائية"], "status": "متاح" },
-    "G-12": { "code": "G-12", "area": 50, "position": "ارضي / داخلي",     "categories": ["موبايلات"], "status": "متاح" },
-    "F-01": { "code": "F-01", "area": 35, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
-    "F-02": { "code": "F-02", "area": 38, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
-    "F-03": { "code": "F-03", "area": 32, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
-    "F-04": { "code": "F-04", "area": 40, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
-    "F-05": { "code": "F-05", "area": 36, "position": "اول علوي / خارجي", "categories": ["محل"], "status": "متاح" },
-    "F-06": { "code": "F-06", "area": 33, "position": "اول علوي / خارجي", "categories": ["ملابس"], "status": "متاح" },
-    "F-07": { "code": "F-07", "area": 37, "position": "اول علوي / خارجي", "categories": ["محل"], "status": "متاح" },
-    "F-08": { "code": "F-08", "area": 34, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
-    "F-09": { "code": "F-09", "area": 39, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
-    "F-10": { "code": "F-10", "area": 31, "position": "اول علوي / داخلي", "categories": ["محل"], "status": "متاح" },
-    "F-11": { "code": "F-11", "area": 36, "position": "اول علوي / داخلي", "categories": ["ادوات منزلية"], "status": "متاح" },
-    "F-12": { "code": "F-12", "area": 42, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
-    "F-13": { "code": "F-13", "area": 35, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
-    "F-14": { "code": "F-14", "area": 38, "position": "اول علوي / داخلي", "categories": ["محل"], "status": "متاح" }
+    "G-01": {
+      "code": "G-01",
+      "area": 52,
+      "position": "ارضي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-02": {
+      "code": "G-02",
+      "area": 48,
+      "position": "ارضي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-03": {
+      "code": "G-03",
+      "area": 55,
+      "position": "ارضي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "مباع"
+    },
+    "G-04": {
+      "code": "G-04",
+      "area": 50,
+      "position": "ارضي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-05": {
+      "code": "G-05",
+      "area": 47,
+      "position": "ارضي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-06": {
+      "code": "G-06",
+      "area": 53,
+      "position": "ارضي / خارجي",
+      "categories": [
+        "مطعم"
+      ],
+      "status": "محجوز"
+    },
+    "G-07": {
+      "code": "G-07",
+      "area": 45,
+      "position": "ارضي / داخلي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-08": {
+      "code": "G-08",
+      "area": 49,
+      "position": "ارضي / داخلي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-09": {
+      "code": "G-09",
+      "area": 51,
+      "position": "ارضي / داخلي",
+      "categories": [
+        "ملابس"
+      ],
+      "status": "مباع"
+    },
+    "G-10": {
+      "code": "G-10",
+      "area": 46,
+      "position": "ارضي / داخلي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "G-11": {
+      "code": "G-11",
+      "area": 54,
+      "position": "ارضي / داخلي",
+      "categories": [
+        "ادوات كهربائية"
+      ],
+      "status": "متاح"
+    },
+    "G-12": {
+      "code": "G-12",
+      "area": 50,
+      "position": "ارضي / داخلي",
+      "categories": [
+        "موبايلات"
+      ],
+      "status": "متاح"
+    },
+    "F-01": {
+      "code": "F-01",
+      "area": 35,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-02": {
+      "code": "F-02",
+      "area": 38,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "مباع"
+    },
+    "F-03": {
+      "code": "F-03",
+      "area": 32,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-04": {
+      "code": "F-04",
+      "area": 40,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-05": {
+      "code": "F-05",
+      "area": 36,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "محجوز"
+    },
+    "F-06": {
+      "code": "F-06",
+      "area": 33,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "ملابس"
+      ],
+      "status": "متاح"
+    },
+    "F-07": {
+      "code": "F-07",
+      "area": 37,
+      "position": "اول علوي / خارجي",
+      "categories": [
+        "محل"
+      ],
+      "status": "مباع"
+    },
+    "F-08": {
+      "code": "F-08",
+      "area": 34,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-09": {
+      "code": "F-09",
+      "area": 39,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-10": {
+      "code": "F-10",
+      "area": 31,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    },
+    "F-11": {
+      "code": "F-11",
+      "area": 36,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "ادوات منزلية"
+      ],
+      "status": "مباع"
+    },
+    "F-12": {
+      "code": "F-12",
+      "area": 42,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-13": {
+      "code": "F-13",
+      "area": 35,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "مكتب"
+      ],
+      "status": "متاح"
+    },
+    "F-14": {
+      "code": "F-14",
+      "area": 38,
+      "position": "اول علوي / داخلي",
+      "categories": [
+        "محل"
+      ],
+      "status": "متاح"
+    }
   },
   "prices": {
-    "ارضي / خارجي":     { "p1": 115000, "p2": 120000, "p3": 125000 },
-    "ارضي / داخلي":     { "p1": 115000, "p2": 120000, "p3": 125000 },
-    "اول علوي / خارجي": { "p1": 115000, "p2": 120000, "p3": 125000 },
-    "اول علوي / داخلي": { "p1": 115000, "p2": 120000, "p3": 125000 }
+    "ارضي / خارجي": {
+      "p1": 115000,
+      "p2": 120000,
+      "p3": 125000
+    },
+    "ارضي / داخلي": {
+      "p1": 115000,
+      "p2": 120000,
+      "p3": 125000
+    },
+    "اول علوي / خارجي": {
+      "p1": 115000,
+      "p2": 120000,
+      "p3": 125000
+    },
+    "اول علوي / داخلي": {
+      "p1": 115000,
+      "p2": 120000,
+      "p3": 125000
+    }
   },
-  "_savedAt": null,
-  "_version": 1
+  "_savedAt": "2026-12-16T15:34:06.969941Z",
+  "_version": 2
 }
