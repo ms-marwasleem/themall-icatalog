@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edit Panel — iCatalog</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0f1117;color:#e0e0e0;min-height:100vh;direction:ltr}
+.app{display:flex;min-height:100vh}
+.sidebar{width:260px;background:#1a1d27;border-right:1px solid #2a2d37;padding:20px 0;position:fixed;top:0;left:0;bottom:0;overflow-y:auto}
+.sidebar h2{color:#dfa843;font-size:15px;padding:0 20px;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.sidebar h2 svg{width:20px;height:20px}
+.nav-item{display:block;width:100%;padding:12px 20px;border:none;background:none;color:#999;font-size:14px;text-align:left;cursor:pointer;transition:.2s;border-left:3px solid transparent}
+.nav-item:hover{color:#fff;background:#ffffff08}
+.nav-item.active{color:#dfa843;background:#dfa84312;border-left-color:#dfa843}
+.main{margin-left:260px;flex:1;padding:30px 40px}
+.section{display:none}
+.section.active{display:block}
+.section-header{margin-bottom:30px}
+.section-header h1{font-size:24px;color:#fff;margin-bottom:6px}
+.section-header p{color:#777;font-size:14px}
+.card{background:#1a1d27;border:1px solid #2a2d37;border-radius:10px;padding:24px;margin-bottom:20px}
+.card h3{color:#dfa843;font-size:16px;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #2a2d37}
+.field{margin-bottom:16px;display:flex;align-items:center;gap:12px}
+.field:last-child{margin-bottom:0}
+.field label{min-width:180px;color:#aaa;font-size:13px}
+.field input[type="text"],.field input[type="number"],.field select{background:#12141c;border:1px solid #2a2d37;color:#e0e0e0;padding:8px 12px;border-radius:6px;font-size:14px;flex:1;max-width:400px;outline:none;transition:.2s}
+.field textarea{background:#12141c;border:1px solid #2a2d37;color:#e0e0e0;padding:8px 12px;border-radius:6px;font-size:14px;flex:1;outline:none;transition:.2s;resize:vertical;min-height:80px;font-family:inherit}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#dfa843}
+.field input[type="color"]{width:40px;height:34px;border:1px solid #2a2d37;border-radius:6px;cursor:pointer;background:none;padding:2px}
+.color-group{display:flex;align-items:center;gap:8px}
+.color-group input[type="text"]{width:140px}
+.btn{padding:10px 24px;border:none;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s}
+.btn-primary{background:#dfa843;color:#000}.btn-primary:hover{background:#e8b854}
+.btn-danger{background:#dc3545;color:#fff}.btn-danger:hover{background:#c82333}
+.btn-secondary{background:#2a2d37;color:#ddd}.btn-secondary:hover{background:#3a3d47}
+.btn-sm{padding:6px 14px;font-size:12px}
+.actions{display:flex;gap:10px;margin-top:20px}
+table{width:100%;border-collapse:collapse}
+table th,table td{padding:10px 12px;text-align:left;border-bottom:1px solid #2a2d37;font-size:13px}
+table th{color:#999;font-weight:600;font-size:12px;text-transform:uppercase}
+table td input,table td select{background:#12141c;border:1px solid #2a2d37;color:#e0e0e0;padding:6px 10px;border-radius:4px;font-size:13px;width:100%;outline:none}
+table td input:focus,table td select:focus{border-color:#dfa843}
+.add-row{display:flex;gap:10px;margin-top:12px;align-items:center}
+.add-row input,.add-row select{background:#12141c;border:1px solid #2a2d37;color:#e0e0e0;padding:8px 12px;border-radius:6px;font-size:13px;outline:none}
+.tag{display:inline-flex;align-items:center;gap:4px;background:#dfa84320;color:#dfa843;padding:3px 10px;border-radius:12px;font-size:12px;margin:2px}
+.tag .remove{cursor:pointer;font-weight:bold;color:#dc3545;margin-left:4px}
+.toast{position:fixed;bottom:30px;right:30px;background:#28a745;color:#fff;padding:12px 24px;border-radius:8px;font-size:14px;z-index:9999;opacity:0;transition:.3s;transform:translateY(10px)}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.error{background:#dc3545}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Edit Panel</h2>
+    <button class="nav-item active" onclick="showSection('details')">📝 Project Details</button>
+    <button class="nav-item" onclick="showSection('theme')">🎨 Theme Colors</button>
+    <button class="nav-item" onclick="showSection('nav')">☰ Navigation Style</button>
+    <button class="nav-item" onclick="showSection('floor')">🏗️ Floor Pages</button>
+    <button class="nav-item" onclick="showSection('positions')">📍 Positions</button>
+    <button class="nav-item" onclick="showSection('units')">🏢 Units</button>
+  </div>
+
+  <div class="main">
+    <div style="background:#1a1d27; border:1px solid #2a2d37; border-radius:10px; padding:16px 24px; margin-bottom:24px; display:flex; align-items:center; justify-content:space-between;">
+      <div style="font-size:13px" id="folderStatus">⚠️ Please select the project folder from your computer to read/edit the files.</div>
+      <button class="btn btn-primary" id="openFolderBtn" onclick="selectLocalFolder()">📂 Select Local Folder</button>
+    </div>
+
+    <!-- DETAILS SECTION -->
+    <div class="section active" id="sec-details">
+      <div class="section-header"><h1>📝 Project Details</h1><p>Edit catalog titles, names, descriptions, and contact info</p></div>
+      
+      <div class="card">
+        <h3>General Catalog Info</h3>
+        <div class="field"><label>Mall Name (English)</label><input type="text" id="c-mallNameEn"></div>
+        <div class="field"><label>Mall Name (Arabic)</label><input type="text" id="c-mallNameAr"></div>
+        <div class="field"><label>Tagline (English)</label><input type="text" id="c-mallTaglineEn"></div>
+        <div class="field"><label>Tagline (Arabic/Subtitle)</label><input type="text" id="c-mallTaglineAr"></div>
+        
+        <div class="field">
+          <label>Mall Logo</label>
+          <div style="display:flex; flex-direction:column; flex:1; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="c-mallLogoPath" style="flex:1;" oninput="updateImagePreview('c-mallLogoPath', 'preview-mallLogo')">
+              <button class="btn btn-secondary btn-sm" onclick="chooseImageFile('c-mallLogoPath', 'preview-mallLogo')">📁 Choose File</button>
+            </div>
+            <img id="preview-mallLogo" style="max-height:80px; max-width:120px; object-fit:contain; border-radius:4px; border:1px solid #2a2d37; display:none; background:#12141c; margin-top:4px;">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Mall Cover Image</label>
+          <div style="display:flex; flex-direction:column; flex:1; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="c-mallCoverImagePath" style="flex:1;" oninput="updateImagePreview('c-mallCoverImagePath', 'preview-mallCoverImage')">
+              <button class="btn btn-secondary btn-sm" onclick="chooseImageFile('c-mallCoverImagePath', 'preview-mallCoverImage')">📁 Choose File</button>
+            </div>
+            <img id="preview-mallCoverImage" style="max-height:80px; max-width:120px; object-fit:contain; border-radius:4px; border:1px solid #2a2d37; display:none; background:#12141c; margin-top:4px;">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>End Page Cover Image</label>
+          <div style="display:flex; flex-direction:column; flex:1; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="c-endCoverImagePath" style="flex:1;" oninput="updateImagePreview('c-endCoverImagePath', 'preview-endCoverImage')">
+              <button class="btn btn-secondary btn-sm" onclick="chooseImageFile('c-endCoverImagePath', 'preview-endCoverImage')">📁 Choose File</button>
+            </div>
+            <img id="preview-endCoverImage" style="max-height:80px; max-width:120px; object-fit:contain; border-radius:4px; border:1px solid #2a2d37; display:none; background:#12141c; margin-top:4px;">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Developer Details</h3>
+        <div class="field"><label>Developer Name (English)</label><input type="text" id="c-developerNameEn"></div>
+        <div class="field"><label>Developer Name (Arabic)</label><input type="text" id="c-developerNameAr"></div>
+        
+        <div class="field">
+          <label>Developer Logo</label>
+          <div style="display:flex; flex-direction:column; flex:1; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="c-developerLogoPath" style="flex:1;" oninput="updateImagePreview('c-developerLogoPath', 'preview-developerLogo')">
+              <button class="btn btn-secondary btn-sm" onclick="chooseImageFile('c-developerLogoPath', 'preview-developerLogo')">📁 Choose File</button>
+            </div>
+            <img id="preview-developerLogo" style="max-height:80px; max-width:120px; object-fit:contain; border-radius:4px; border:1px solid #2a2d37; display:none; background:#12141c; margin-top:4px;">
+          </div>
+        </div>
+        
+        <div class="field"><label>Developer Description (Arabic)</label><textarea id="c-developerDescAr"></textarea></div>
+        
+        <!-- Developer Features List -->
+        <div class="field" style="align-items: flex-start;">
+          <label>Developer Features</label>
+          <div style="flex:1;">
+            <div id="dev-features-list" style="margin-bottom:8px;"></div>
+            <button class="btn btn-secondary btn-sm" onclick="addDevFeature()">+ Add Feature</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Mall Description & Gallery</h3>
+        <div class="field"><label>Mall Page Subtitle (Arabic)</label><input type="text" id="c-mallTitleAr"></div>
+        <div class="field"><label>Mall Description (Arabic)</label><textarea id="c-mallDescAr"></textarea></div>
+
+        <!-- Mall Gallery Images -->
+        <div class="field" style="align-items: flex-start;">
+          <label>Mall Gallery Images</label>
+          <div style="flex:1;">
+            <div id="gallery-thumbs" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;"></div>
+            <button class="btn btn-secondary btn-sm" onclick="addGalleryImage()">+ Add Gallery Image</button>
+          </div>
+        </div>
+
+        <!-- Mall Features List -->
+        <div class="field" style="align-items: flex-start;">
+          <label>Mall Features</label>
+          <div style="flex:1;">
+            <div id="mall-features-list" style="margin-bottom:8px;"></div>
+            <button class="btn btn-secondary btn-sm" onclick="addMallFeature()">+ Add Feature</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Company Contact Info</h3>
+        <div class="field"><label>Contact Us Subtitle (Arabic)</label><input type="text" id="c-contactSubtitleAr"></div>
+        <div class="field"><label>Office Address (Arabic)</label><textarea id="c-contactAddressAr"></textarea></div>
+        <div class="field"><label>Office Google Maps URL</label><input type="text" id="c-developerOfficeMapsLink"></div>
+        
+        <div class="field">
+          <label>Developer Office Map Image</label>
+          <div style="display:flex; flex-direction:column; flex:1; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="c-developerMapPath" style="flex:1;" oninput="updateImagePreview('c-developerMapPath', 'preview-developerMap')">
+              <button class="btn btn-secondary btn-sm" onclick="chooseImageFile('c-developerMapPath', 'preview-developerMap')">📁 Choose File</button>
+            </div>
+            <img id="preview-developerMap" style="max-height:80px; max-width:120px; object-fit:contain; border-radius:4px; border:1px solid #2a2d37; display:none; background:#12141c; margin-top:4px;">
+          </div>
+        </div>
+
+        <div class="field"><label>Phone Numbers (comma separated)</label><input type="text" id="c-phoneNumbers" placeholder="e.g. 01004169527, 01001140925"></div>
+        <div class="field"><label>WhatsApp Numbers (comma separated)</label><input type="text" id="c-whatsappNumbers" placeholder="e.g. 01004169527"></div>
+        
+        <div class="field"><label>Website Link</label><input type="text" id="c-websiteLink"></div>
+        <div class="field"><label>Email Address</label><input type="text" id="c-emailLink"></div>
+        
+        <div class="field"><label>Facebook Link</label><input type="text" id="c-facebookLink"></div>
+        <div class="field"><label>Instagram Link</label><input type="text" id="c-instagramLink"></div>
+        <div class="field"><label>LinkedIn Link</label><input type="text" id="c-linkedinLink"></div>
+      </div>
+
+      <div class="card">
+        <h3>Location Page Details</h3>
+        <div class="field"><label>Location Page Title (Arabic)</label><input type="text" id="c-locationTitleAr"></div>
+        <div class="field"><label>Location Description (Arabic)</label><textarea id="c-locationDescAr" style="height: 100px;"></textarea></div>
+        
+        <div class="field">
+          <label>Location Map Image</label>
+          <div style="display:flex; flex-direction:column; flex:1; gap:8px;">
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="c-mallMapPath" style="flex:1;" oninput="updateImagePreview('c-mallMapPath', 'preview-mallMap')">
+              <button class="btn btn-secondary btn-sm" onclick="chooseImageFile('c-mallMapPath', 'preview-mallMap')">📁 Choose File</button>
+            </div>
+            <img id="preview-mallMap" style="max-height:80px; max-width:120px; object-fit:contain; border-radius:4px; border:1px solid #2a2d37; display:none; background:#12141c; margin-top:4px;">
+          </div>
+        </div>
+        
+        <div class="field"><label>Mall Location URL (Google Maps)</label><input type="text" id="c-mapsLink"></div>
+      </div>
+
+      <div class="card">
+        <h3>Location Features List (Bottom Bar - Left Side)</h3>
+        <div class="field" style="align-items: flex-start;">
+          <label>Location Features</label>
+          <div style="flex:1;">
+            <div id="location-features-list" style="margin-bottom:8px;"></div>
+            <button class="btn btn-secondary btn-sm" onclick="addLocFeature()">+ Add Location Feature</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Location Distances List (Bottom Bar - Right Side)</h3>
+        <div class="field" style="align-items: flex-start;">
+          <label>Location Distances</label>
+          <div style="flex:1;">
+            <div id="location-distances-list" style="margin-bottom:8px;"></div>
+            <button class="btn btn-secondary btn-sm" onclick="addLocDistance()">+ Add Distance Item</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Browser Window Page Titles</h3>
+        <div class="field"><label>Landpage Browser Title</label><input type="text" id="c-titleLandpage"></div>
+        <div class="field"><label>Cover Page Browser Title</label><input type="text" id="c-titleCover"></div>
+        <div class="field"><label>Developer Page Browser Title</label><input type="text" id="c-titleDeveloper"></div>
+        <div class="field"><label>Mall Info Page Browser Title</label><input type="text" id="c-titleMall"></div>
+        <div class="field"><label>Location Page Browser Title</label><input type="text" id="c-titleLocation"></div>
+        <div class="field"><label>Contact Page Browser Title</label><input type="text" id="c-titleContacts"></div>
+        <div class="field"><label>End Page Browser Title</label><input type="text" id="c-titleEnd"></div>
+      </div>
+
+
+    </div>
+
+    <!-- THEME SECTION -->
+    <div class="section" id="sec-theme">
+      <div class="section-header"><h1>🎨 Theme Colors</h1><p>Modify global.css :root variables</p></div>
+      <div class="card">
+        <h3>Dark Theme Colors</h3>
+        <div class="field"><label>Background Color</label><div class="color-group"><input type="color" id="t-darkbg" value="#030821"><input type="text" id="t-darkbg-hex" value="#030821"></div></div>
+        <div class="field"><label>Text Color</label><div class="color-group"><input type="color" id="t-darktext" value="#F5F5F5"><input type="text" id="t-darktext-hex" value="#F5F5F5"></div></div>
+        <div class="field"><label>Primary Branding Color</label><div class="color-group"><input type="color" id="t-darkprimary" value="#c6107a"><input type="text" id="t-darkprimary-hex" value="#c6107a"></div></div>
+        <div class="field"><label>Accent Color</label><div class="color-group"><input type="color" id="t-darkaccent" value="#dfa843"><input type="text" id="t-darkaccent-hex" value="#dfa843"></div></div>
+      </div>
+      <div class="card">
+        <h3>Light Theme Colors</h3>
+        <div class="field"><label>Background Color</label><div class="color-group"><input type="color" id="t-lightbg" value="#F9F9F9"><input type="text" id="t-lightbg-hex" value="#F9F9F9"></div></div>
+        <div class="field"><label>Text Color</label><div class="color-group"><input type="color" id="t-lighttext" value="#060c33"><input type="text" id="t-lighttext-hex" value="#060c33"></div></div>
+        <div class="field"><label>Primary Branding Color</label><div class="color-group"><input type="color" id="t-lightprimary" value="#e0e0e0"><input type="text" id="t-lightprimary-hex" value="#e0e0e0"></div></div>
+        <div class="field"><label>Accent Color</label><div class="color-group"><input type="color" id="t-lightaccent" value="#c08e2f"><input type="text" id="t-lightaccent-hex" value="#c08e2f"></div></div>
+      </div>
+      <div class="card">
+        <h3>Page Theme Mode</h3>
+        <div class="field"><label>Landing Page Theme</label><select id="c-themeBodyLandpage"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+        <div class="field"><label>Cover Page Theme</label><select id="c-themeBodyCover"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+        <div class="field"><label>Mall Page Theme</label><select id="c-themeBodyMall"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+        <div class="field"><label>Developer Page Theme</label><select id="c-themeBodyDeveloper"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+        <div class="field"><label>Location Page Theme</label><select id="c-themeBodyLocation"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+        <div class="field"><label>Contacts Page Theme</label><select id="c-themeBodyContacts"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+        <div class="field"><label>End Page Theme</label><select id="c-themeBodyEnd"><option value="theme-dark">Dark Mode</option><option value="theme-light">Light Mode</option></select></div>
+      </div>
+      <div class="card">
+        <h3>Start/End Page Card Styles</h3>
+        <div class="field"><label>Card Background</label><select id="t-cardBg"><option value="var(--page-glass)">Show Background</option><option value="transparent">Hide Background</option></select></div>
+        <div class="field"><label>Card Border</label><select id="t-cardBorder"><option value="1px solid color-mix(in srgb, var(--accent-color) 30%, transparent)">Show Border</option><option value="none">Hide Border</option></select></div>
+        <div class="field"><label>Corner Accents</label><select id="t-cardCorners"><option value="block">Show Corners</option><option value="none">Hide Corners</option></select></div>
+        <div class="field"><label>Corner Radius</label><input type="text" id="t-cardRadius" value="4px" style="max-width:100px;"></div>
+        <div class="field"><label>Text Shadow</label><select id="t-textShadow"><option value="none">None</option><option value="0 2px 10px rgba(0,0,0,0.5)">Dark Glow</option><option value="0 2px 10px rgba(255,255,255,0.5)">Light Glow</option></select></div>
+      </div>
+
+    </div>
+
+    <!-- NAV SECTION -->
+    <div class="section" id="sec-nav">
+      <div class="section-header"><h1>☰ Navigation Style</h1><p>Modify nav.css :root variables</p></div>
+      <div class="card">
+        <h3>Menu Appearance</h3>
+        <div class="field"><label>Button Background</label><div class="color-group"><input type="color" id="n-bg" value="#060c33"><input type="text" id="n-bg-hex" value="#060c33d9"></div></div>
+        <div class="field"><label>Button Border</label><div class="color-group"><input type="color" id="n-border" value="#dfa843"><input type="text" id="n-border-hex" value="#dfa8434d"></div></div>
+        <div class="field"><label>Icon Color (Active)</label><div class="color-group"><input type="color" id="n-icon" value="#dfa843"><input type="text" id="n-icon-hex" value="#dfa843"></div></div>
+        <div class="field"><label>Icon Color (Inactive)</label><div class="color-group"><input type="color" id="n-inactive" value="#ffffff"><input type="text" id="n-inactive-hex" value="#ffffff99"></div></div>
+        <div class="field"><label>Icon Color (Hover)</label><div class="color-group"><input type="color" id="n-hover" value="#ffffff"><input type="text" id="n-hover-hex" value="#ffffff"></div></div>
+        <div class="field"><label>Button Shape</label><select id="n-shape"><option value="4px">Square</option><option value="50%">Circle</option></select></div>
+      </div>
+
+    </div>
+
+    <!-- FLOOR PAGES SECTION -->
+    <div class="section" id="sec-floor">
+      <div class="section-header"><h1>🏗️ Floor Pages</h1><p>Control floor page layout and component visibility</p></div>
+      <div class="card">
+        <h3>Component Visibility</h3>
+        <div class="field"><label>Units Table</label><select id="f-showTable" onchange="saveFloorConfig()"><option value="show">Visible</option><option value="hide">Hidden</option></select></div>
+        <div class="field"><label>Categories Bar</label><select id="f-showCategories" onchange="saveFloorConfig()"><option value="show">Visible</option><option value="hide">Hidden</option></select></div>
+        <div class="field"><label>Status Bar (Online Indicator)</label><select id="f-showStatus" onchange="saveFloorConfig()"><option value="show">Visible</option><option value="hide">Hidden</option></select></div>
+      </div>
+      <div class="card">
+        <h3>Layout Proportions</h3>
+        <div class="field"><label>Table Width</label><input type="text" id="f-tableWidth" value="20%" style="max-width:100px;" onchange="saveFloorConfig()"></div>
+        <div class="field"><label>Details Width</label><input type="text" id="f-detailsWidth" value="20%" style="max-width:100px;" onchange="saveFloorConfig()"></div>
+        <div class="field"><label>Floor Plan Width</label><input type="text" id="f-planWidth" value="60%" style="max-width:100px;" onchange="saveFloorConfig()"></div>
+      </div>
+    </div>
+
+    <!-- POSITIONS SECTION -->
+    <div class="section" id="sec-positions">
+      <div class="section-header"><h1>📍 Unit Positions</h1><p>Manage positions in data.json</p></div>
+      <div class="card">
+        <h3>Available Positions</h3>
+        <table><thead><tr><th>Position Name</th><th style="width:80px">Action</th></tr></thead><tbody id="posTable"></tbody></table>
+        <div class="add-row"><input type="text" id="newPosName" placeholder="New position name..."><button class="btn btn-secondary btn-sm" onclick="addPosition()">+ Add</button></div>
+      </div>
+
+    </div>
+
+    <!-- UNITS SECTION -->
+    <div class="section" id="sec-units">
+      <div class="section-header"><h1>🏢 Floor Plan Units</h1><p>Manage units in data.json</p></div>
+      <div class="card">
+        <h3>Units</h3>
+        <table><thead><tr><th>Unit Code</th><th>Position</th><th style="width:80px">Action</th></tr></thead><tbody id="unitTable"></tbody></table>
+        <div class="add-row">
+          <input type="text" id="newUnitCode" placeholder="e.g. G-13" style="width:100px">
+          <select id="newUnitPos"></select>
+          <button class="btn btn-secondary btn-sm" onclick="addUnit()">+ Add Unit</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── NAVIGATION ─────────────────────────────────────────────────────────
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function toast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+// ── FILE SYSTEM (LOCAL ONLY) ───────────────────────────────────────────
+let dirHandle = null;
+let globalCssContent = '';
+let navCssContent = '';
+let dataJson = null;
+
+const DB_NAME = 'iCatalogEditor';
+const STORE_NAME = 'handles';
+const KEY_NAME = 'projectDir';
+
+function getSavedHandle() {
+  return new Promise((resolve) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = (e) => {
+      e.target.result.createObjectStore(STORE_NAME);
+    };
+    request.onsuccess = (e) => {
+      const db = e.target.result;
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const getReq = store.get(KEY_NAME);
+      getReq.onsuccess = () => resolve(getReq.result || null);
+      getReq.onerror = () => resolve(null);
+    };
+    request.onerror = () => resolve(null);
+  });
+}
+
+function saveHandle(handle) {
+  return new Promise((resolve) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onsuccess = (e) => {
+      const db = e.target.result;
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.put(handle, KEY_NAME);
+      tx.oncomplete = () => resolve(true);
+    };
+  });
+}
+
+async function selectLocalFolder() {
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    await saveHandle(dirHandle);
+    document.getElementById('folderStatus').innerHTML = '✅ Selected: <b>' + dirHandle.name + '</b>';
+    document.getElementById('openFolderBtn').textContent = '📂 Change Folder';
+    await loadAllFiles();
+    toast('Local files loaded successfully!');
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('Failed to select folder: ' + e.message, true);
+  }
+}
+
+async function readFile(name) {
+  const fh = await dirHandle.getFileHandle(name);
+  const file = await fh.getFile();
+  return await file.text();
+}
+
+async function writeFile(name, content) {
+  if (!dirHandle) {
+    toast('Please select the local folder first', true);
+    return false;
+  }
+  const fh = await dirHandle.getFileHandle(name);
+  const writable = await fh.createWritable();
+  await writable.write(content);
+  await writable.close();
+  return true;
+}
+
+const CONFIG_FILES = [
+  'landpage.html',
+  'cover.html',
+  'developer.html',
+  'mall.html',
+  'location.html',
+  'contacts.html',
+  'end.html'
+];
+let fileContents = {};
+let projectConfig = {
+  // general
+  mallNameEn: '', mallNameAr: '', mallTaglineEn: '', mallTaglineAr: '', mallLogoPath: '', mallCoverImagePath: '', endCoverImagePath: 'none',
+  // developer
+  developerNameEn: '', developerNameAr: '', developerLogoPath: '', developerDescAr: '',
+  // mall & location
+  mallTitleAr: '', mallDescAr: '', locationTitleAr: '', locationDescAr: '', mallMapPath: '', mapsLink: '',
+  // contacts
+  contactSubtitleAr: '', contactAddressAr: '', developerOfficeMapsLink: '', developerMapPath: '',
+  phoneNumbers: '', whatsappNumbers: '',
+  facebookLink: '', instagramLink: '', linkedinLink: '', websiteLink: '', emailLink: '',
+  // titles
+  titleLandpage: '', titleCover: '', titleDeveloper: '', titleMall: '', titleLocation: '', titleContacts: '', titleEnd: '',
+  // themes
+  themeBodyLandpage: 'theme-dark', themeBodyCover: 'theme-dark', themeBodyMall: 'theme-dark', themeBodyDeveloper: 'theme-dark',
+  themeBodyLocation: 'theme-dark', themeBodyContacts: 'theme-dark', themeBodyEnd: 'theme-dark'
+};
+
+// Features & Gallery lists
+let currentMallImages = [];
+let currentMallFeatures = [];
+let currentDevFeatures = [];
+let currentLocFeatures = [];
+let currentLocDistances = [];
+
+// Resolve file handle path and fetch File object
+async function getFileFromPath(path) {
+  if (!dirHandle) return null;
+  const parts = path.split('/');
+  let currentHandle = dirHandle;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!parts[i]) continue;
+    try {
+      currentHandle = await currentHandle.getDirectoryHandle(parts[i]);
+    } catch (e) {
+      return null;
+    }
+  }
+  try {
+    const fileHandle = await currentHandle.getFileHandle(parts[parts.length - 1]);
+    return await fileHandle.getFile();
+  } catch (e) {
+    return null;
+  }
+}
+
+// Get temporary Object URL for a local image path
+async function getImageDataURL(path) {
+  try {
+    const file = await getFileFromPath(path);
+    if (!file) return '';
+    return URL.createObjectURL(file);
+  } catch (e) {
+    console.warn(`Could not resolve image URL for ${path}:`, e);
+    return '';
+  }
+}
+
+// Update image preview element
+async function updateImagePreview(inputId, imgId) {
+  const path = document.getElementById(inputId).value.trim();
+  const imgEl = document.getElementById(imgId);
+  if (!imgEl) return;
+  if (path) {
+    const url = await getImageDataURL(path);
+    if (url) {
+      imgEl.src = url;
+      imgEl.style.display = 'block';
+    } else {
+      imgEl.style.display = 'none';
+    }
+  } else {
+    imgEl.style.display = 'none';
+  }
+}
+
+// Load and render SVG icon preview (handling both inline and external files)
+async function loadIconPreview(iconVal, elementId) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.innerHTML = '';
+  if (!iconVal) return;
+
+  const trimmed = iconVal.trim();
+  if (trimmed.endsWith('.svg') || trimmed.startsWith('assets/')) {
+    try {
+      const file = await getFileFromPath(trimmed);
+      if (file) {
+        const text = await file.text();
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(text, 'image/svg+xml');
+        const svg = doc.querySelector('svg');
+        if (svg) {
+          svg.style.width = '24px';
+          svg.style.height = '24px';
+          svg.style.display = 'block';
+          
+          const sourceFill = svg.getAttribute('fill');
+          const sourceStroke = svg.getAttribute('stroke');
+          if (sourceFill && sourceFill !== 'none') {
+            svg.setAttribute('fill', '#dfa843');
+            if (!sourceStroke || sourceStroke === 'none') {
+              svg.setAttribute('stroke', 'none');
+            }
+          } else {
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', '#dfa843');
+          }
+          if (sourceStroke && sourceStroke !== 'none') {
+            svg.setAttribute('stroke', '#dfa843');
+          }
+          el.appendChild(svg);
+        }
+      }
+    } catch (e) {
+      console.error('Error loading icon preview:', e);
+      el.innerHTML = '⚠️';
+    }
+  } else {
+    let svgHtml = trimmed;
+    if (!trimmed.startsWith('<svg')) {
+      svgHtml = `<svg viewBox="0 0 24 24" fill="none" stroke="#dfa843" stroke-width="1.5" style="width:24px; height:24px; display:block;">${trimmed}</svg>`;
+    } else {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(trimmed, 'image/svg+xml');
+      const svg = doc.querySelector('svg');
+      if (svg) {
+        svg.style.width = '24px';
+        svg.style.height = '24px';
+        svg.style.display = 'block';
+        
+        const sourceFill = svg.getAttribute('fill');
+        const sourceStroke = svg.getAttribute('stroke');
+        if (sourceFill && sourceFill !== 'none') {
+          svg.setAttribute('fill', '#dfa843');
+          if (!sourceStroke || sourceStroke === 'none') {
+            svg.setAttribute('stroke', 'none');
+          }
+        } else {
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', '#dfa843');
+        }
+        if (sourceStroke && sourceStroke !== 'none') {
+          svg.setAttribute('stroke', '#dfa843');
+        }
+        svgHtml = svg.outerHTML;
+      }
+    }
+    el.innerHTML = svgHtml;
+  }
+}
+
+
+// Resolve relative path, preserve exact filename casing, and write content only if not already present
+async function getProjectRelativePath(file, dirHandle, subfolder = '') {
+  const destName = file.name;
+  const assetsHandle = await dirHandle.getDirectoryHandle('assets', { create: true });
+  const imagesHandle = await assetsHandle.getDirectoryHandle('images', { create: true });
+  
+  let targetHandle = imagesHandle;
+  if (subfolder) {
+    targetHandle = await imagesHandle.getDirectoryHandle(subfolder, { create: true });
+  }
+
+  let fileExists = false;
+  try {
+    await targetHandle.getFileHandle(destName);
+    fileExists = true;
+  } catch (e) {
+    // Doesn't exist
+  }
+
+  if (!fileExists) {
+    const fileHandle = await targetHandle.getFileHandle(destName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(file);
+    await writable.close();
+  }
+
+  return 'assets/images/' + (subfolder ? subfolder + '/' : '') + destName;
+}
+
+// Choose image locally and copy to project folder assets/images/
+async function chooseImageFile(inputId, imgId) {
+  if (!dirHandle) {
+    toast('Please select the project folder first', true);
+    return;
+  }
+  
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'image/*';
+  
+  fileInput.onchange = async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    
+    try {
+      const relativePath = await getProjectRelativePath(file, dirHandle);
+      document.getElementById(inputId).value = relativePath;
+      if (imgId) {
+        updateImagePreview(inputId, imgId);
+      }
+      saveProjectConfig(true); // Auto-save!
+      toast(`Image path set as ${relativePath} ✓`);
+    } catch (e) {
+      toast('Failed to save file: ' + e.message, true);
+    }
+  };
+  
+  fileInput.click();
+}
+
+async function loadAllFiles() {
+  try {
+    globalCssContent = await readFile('global.css');
+    navCssContent = await readFile('nav.css');
+    const djText = await readFile('data.json');
+    dataJson = JSON.parse(djText);
+    
+    // Load HTML files
+    for (const filename of CONFIG_FILES) {
+      try {
+        fileContents[filename] = await readFile(filename);
+      } catch (fe) {
+        console.warn(`File ${filename} not found or could not be read`);
+      }
+    }
+    
+    extractConfig();
+    populateConfigFields();
+    
+    // Gallery & features parsing
+    if (fileContents['mall.html']) {
+      extractGalleryImages(fileContents['mall.html']);
+      extractMallFeatures(fileContents['mall.html']);
+    }
+    if (fileContents['developer.html']) {
+      extractDevFeatures(fileContents['developer.html']);
+    }
+    if (fileContents['location.html']) {
+      extractLocFeatures(fileContents['location.html']);
+      extractLocDistances(fileContents['location.html']);
+    }
+    
+    renderGalleryUI();
+    renderMallFeaturesUI();
+    renderDevFeaturesUI();
+    renderLocFeaturesUI();
+    renderLocDistancesUI();
+    
+    populateTheme();
+    populateNav();
+    renderPositions();
+    renderUnits();
+    
+    // Load floor.css config
+    await loadFloorCss();
+    populateFloorConfig();
+  } catch (e) {
+    toast('Error loading local files: ' + e.message, true);
+  }
+}
+
+function extractConfig() {
+  // 1. Reset
+  for (const k in projectConfig) projectConfig[k] = '';
+  
+  // 2. Read HTML comment wrappers and CSS comment wrappers
+  const commentRe = /(?:<!-- config:(\w+) -->|\/\* config:(\w+) \*\/)([\s\S]*?)(?:<!-- \/config:\1 -->|\/\* \/config:\2 \*\/)/g;
+  
+  for (const filename of CONFIG_FILES) {
+    const text = fileContents[filename] || '';
+    
+    // Process comment-based keys
+    let match;
+    commentRe.lastIndex = 0;
+    while ((match = commentRe.exec(text)) !== null) {
+      const key = match[1] || match[2];
+      if (key === 'developerMapPath' || key === 'mallCoverImagePath' || key === 'endCoverImagePath') continue;
+      const value = match[3];
+      if (key in projectConfig) {
+        projectConfig[key] = value.trim();
+      }
+    }
+    
+    // Process data-config-title keys
+    const titleRe = /<title[^>]*?data-config-title="(\w+)"[^>]*?>([\s\S]*?)<\/title>/g;
+    titleRe.lastIndex = 0;
+    while ((match = titleRe.exec(text)) !== null) {
+      const key = match[1];
+      const val = match[2];
+      if (key in projectConfig) {
+        projectConfig[key] = val.trim();
+      }
+    }
+
+    // Process data-config-src keys
+    const tagRe = /<[^>]*?data-config-src="(\w+)"[^>]*?>/g;
+    tagRe.lastIndex = 0;
+    while ((match = tagRe.exec(text)) !== null) {
+      const tag = match[0];
+      const key = match[1];
+      const srcMatch = tag.match(/\ssrc="([^"]*)"/);
+      if (srcMatch && key in projectConfig) {
+        if (srcMatch[1] !== key && srcMatch[1] !== '') {
+          projectConfig[key] = srcMatch[1];
+        }
+      }
+    }
+
+    // Process data-config-src keys where src is before data-config-src
+    const tagRe2 = /<[^>]*?\ssrc="([^"]*)"[^>]*?data-config-src="(\w+)"[^>]*?>/g;
+    tagRe2.lastIndex = 0;
+    while ((match = tagRe2.exec(text)) !== null) {
+      const key = match[2];
+      const src = match[1];
+      if (key in projectConfig) {
+        if (src !== key && src !== '') {
+          projectConfig[key] = src;
+        }
+      }
+    }
+    
+    // Process data-config-href keys
+    const hrefTagRe = /<[^>]*?data-config-href="(\w+)"[^>]*?>/g;
+    hrefTagRe.lastIndex = 0;
+    while ((match = hrefTagRe.exec(text)) !== null) {
+      const tag = match[0];
+      const key = match[1];
+      const hrefMatch = tag.match(/\shref="([^"]*)"/);
+      if (hrefMatch && key in projectConfig) {
+        if (hrefMatch[1] !== key && hrefMatch[1] !== '') {
+          projectConfig[key] = hrefMatch[1];
+        }
+      }
+    }
+
+    // Process data-config-href keys where href is before data-config-href
+    const hrefTagRe2 = /<[^>]*?\shref="([^"]*)"[^>]*?data-config-href="(\w+)"[^>]*?>/g;
+    hrefTagRe2.lastIndex = 0;
+    while ((match = hrefTagRe2.exec(text)) !== null) {
+      const key = match[2];
+      const href = match[1];
+      if (key in projectConfig) {
+        if (href !== key && href !== '') {
+          projectConfig[key] = href;
+        }
+      }
+    }
+    
+    // Extract body classes for themes
+    let baseName = filename.replace('.html', '');
+    let themeKey = 'themeBody' + baseName.charAt(0).toUpperCase() + baseName.slice(1);
+    if (themeKey in projectConfig) {
+      const bodyMatch = text.match(/<body[^>]*?class="([^"]*)"/i);
+      if (bodyMatch) {
+        const cls = bodyMatch[1];
+        if (cls.includes('theme-light')) projectConfig[themeKey] = 'theme-light';
+        else projectConfig[themeKey] = 'theme-dark';
+      }
+    }
+
+    // Special extraction for CSS background-image in contacts.html:
+    if (filename === 'contacts.html') {
+      const cssMatch = text.match(/\/\*\s*config:developerMapPath\s*\*\/[\s\S]*?background-image:\s*url\(['"]?([^'")]+)['"]?\)/);
+      if (cssMatch) {
+        projectConfig['developerMapPath'] = cssMatch[1].trim();
+      }
+    }
+
+    // Special extraction for CSS background-image in cover.html:
+    if (filename === 'cover.html') {
+      const cssMatch = text.match(/\/\*\s*config:mallCoverImagePath\s*\*\/[\s\S]*?background-image:\s*url\(['"]?([^'")]+)['"]?\)/);
+      if (cssMatch) {
+        projectConfig['mallCoverImagePath'] = cssMatch[1].trim();
+      }
+    }
+
+    // Special extraction for CSS background-image in end.html:
+    if (filename === 'end.html') {
+      const cssMatch = text.match(/\/\*\s*config:endCoverImagePath\s*\*\/[\s\S]*?background-image:\s*url\(['"]?([^'")]+)['"]?\)/);
+      if (cssMatch) {
+        projectConfig['endCoverImagePath'] = cssMatch[1].trim();
+      } else {
+        // If it's literally "none"
+        const cssMatchNone = text.match(/\/\*\s*config:endCoverImagePath\s*\*\/[\s\S]*?background-image:\s*none/);
+        if (cssMatchNone) {
+          projectConfig['endCoverImagePath'] = 'none';
+        }
+      }
+    }
+  }
+}
+
+// Extract gallery list from mall.html
+function extractGalleryImages(mallHtmlText) {
+  const match = mallHtmlText.match(/\/\/\s*config:mallImages[\s\S]*?const\s+mallImages\s*=\s*\[([\s\S]*?)\];[\s\S]*?\/\/\s*\/config:mallImages/);
+  if (match) {
+    const arrayContent = match[1];
+    const strRe = /'([^']*)'|"([^"]*)"/g;
+    let m;
+    currentMallImages = [];
+    while ((m = strRe.exec(arrayContent)) !== null) {
+      currentMallImages.push(m[1] || m[2]);
+    }
+  }
+}
+
+function safeEvalArray(arrayString) {
+  try {
+    const fn = new Function(`return [${arrayString}]`);
+    return fn();
+  } catch (e) {
+    console.error('Failed to parse array with Function execution:', e);
+    return null;
+  }
+}
+
+// Extract features list from mall.html
+function extractMallFeatures(mallHtmlText) {
+  const match = mallHtmlText.match(/\/\/\s*config:mallFeatures[\s\S]*?const\s+features\s*=\s*\[([\s\S]*?)\];[\s\S]*?\/\/\s*\/config:mallFeatures/);
+  if (match) {
+    const parsed = safeEvalArray(match[1]);
+    if (parsed) {
+      currentMallFeatures = parsed;
+    } else {
+      currentMallFeatures = [];
+    }
+  }
+}
+
+// Extract features list from developer.html
+function extractDevFeatures(devHtmlText) {
+  const match = devHtmlText.match(/\/\/\s*config:developerFeatures[\s\S]*?const\s+developerFeatures\s*=\s*\[([\s\S]*?)\];[\s\S]*?\/\/\s*\/config:developerFeatures/);
+  if (match) {
+    const parsed = safeEvalArray(match[1]);
+    if (parsed) {
+      currentDevFeatures = parsed;
+    } else {
+      currentDevFeatures = [];
+    }
+  }
+}
+
+// Extract location features from location.html
+function extractLocFeatures(locHtmlText) {
+  const match = locHtmlText.match(/\/\/\s*config:locationFeatures[\s\S]*?const\s+locationFeatures\s*=\s*\[([\s\S]*?)\];[\s\S]*?\/\/\s*\/config:locationFeatures/);
+  if (match) {
+    const parsed = safeEvalArray(match[1]);
+    if (parsed) {
+      currentLocFeatures = parsed;
+    } else {
+      currentLocFeatures = [];
+    }
+  }
+}
+
+// Extract location distances from location.html
+function extractLocDistances(locHtmlText) {
+  const match = locHtmlText.match(/\/\/\s*config:locationDistances[\s\S]*?const\s+locationDistances\s*=\s*\[([\s\S]*?)\];[\s\S]*?\/\/\s*\/config:locationDistances/);
+  if (match) {
+    const parsed = safeEvalArray(match[1]);
+    if (parsed) {
+      currentLocDistances = parsed;
+    } else {
+      currentLocDistances = [];
+    }
+  }
+}
+
+// Gallery UI rendering with image thumbnails
+async function renderGalleryUI() {
+  const container = document.getElementById('gallery-thumbs');
+  if (!container) return;
+  container.innerHTML = '';
+  for (let idx = 0; idx < currentMallImages.length; idx++) {
+    const img = currentMallImages[idx];
+    const div = document.createElement('div');
+    div.style = 'position:relative; width:90px; height:90px; border:1px solid #2a2d37; border-radius:6px; overflow:hidden; background:#12141c; display:flex; flex-direction:column; align-items:center; justify-content:center;';
+    const filename = img.substring(img.lastIndexOf('/') + 1);
+    
+    const url = await getImageDataURL(img);
+    
+    div.innerHTML = `
+      <img src="${url || 'assets/images/placeholder.webp'}" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display='none';">
+      <div style="position:absolute; bottom:0; left:0; width:100%; background:rgba(0,0,0,0.6); font-size:10px; word-break:break-all; text-align:center; padding:2px; color:#fff;">${filename}</div>
+      <button onclick="deleteGalleryImage(${idx})" style="position:absolute; top:2px; right:2px; background:#ff4d4d; border:none; color:white; border-radius:50%; width:18px; height:18px; font-size:11px; cursor:pointer; display:flex; align-items:center; justify-content:center;">×</button>
+    `;
+    container.appendChild(div);
+  }
+}
+
+function deleteGalleryImage(idx) {
+  currentMallImages.splice(idx, 1);
+  renderGalleryUI();
+}
+
+async function addGalleryImage() {
+  if (!dirHandle) {
+    toast('Please select the project folder first', true);
+    return;
+  }
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'image/*';
+  
+  fileInput.onchange = async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    
+    try {
+      const relativePath = await getProjectRelativePath(file, dirHandle, 'Mall_images');
+      currentMallImages.push(relativePath);
+      renderGalleryUI();
+      saveProjectConfig(true); // Auto-save!
+      toast(`Gallery image added ✓`);
+    } catch (e) {
+      toast('Failed to save file: ' + e.message, true);
+    }
+  };
+  fileInput.click();
+}
+
+function cleanSvgInput(val) {
+  const trimmed = val.trim();
+  if (trimmed.toLowerCase().startsWith('<svg') && trimmed.toLowerCase().endsWith('</svg>')) {
+    const match = trimmed.match(/<svg[^>]*>([\s\S]*)<\/svg>/i);
+    if (match) return match[1].trim();
+  }
+  return trimmed;
+}
+
+// Choose SVG icon file locally, copy to project folder assets/images/, and store its relative path!
+async function chooseSvgIconFile(idx, listType) {
+  if (!dirHandle) {
+    toast('Please select the project folder first', true);
+    return;
+  }
+  
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = '.svg';
+  
+  fileInput.onchange = async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    
+    try {
+      const relativePath = await getProjectRelativePath(file, dirHandle);
+      
+      if (listType === 'mall') {
+        currentMallFeatures[idx].icon = relativePath;
+        renderMallFeaturesUI();
+      } else if (listType === 'dev') {
+        currentDevFeatures[idx].icon = relativePath;
+        renderDevFeaturesUI();
+      } else if (listType === 'locFeatures') {
+        currentLocFeatures[idx].icon = relativePath;
+        renderLocFeaturesUI();
+      } else if (listType === 'locDistances') {
+        currentLocDistances[idx].icon = relativePath;
+        renderLocDistancesUI();
+      }
+      saveProjectConfig(true); // Auto-save!
+      toast(`Icon path set as ${relativePath} ✓`);
+    } catch (e) {
+      toast('Failed to load SVG icon: ' + e.message, true);
+    }
+  };
+  
+  fileInput.click();
+}
+
+// Mall Features UI rendering
+function renderMallFeaturesUI() {
+  const container = document.getElementById('mall-features-list');
+  if (!container) return;
+  container.innerHTML = '';
+  currentMallFeatures.forEach((feat, idx) => {
+    const card = document.createElement('div');
+    card.style = 'background:#1a1d27; border:1px solid #2a2d37; border-radius:6px; padding:10px; margin-bottom:8px; display:flex; flex-direction:column; gap:8px;';
+    card.innerHTML = `
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div id="preview-icon-mall-${idx}" style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#12141c; border-radius:4px; border:1px solid #2a2d37; flex-shrink:0;"></div>
+        <input type="text" value="${feat.text || ''}" oninput="updateMallFeatureText(${idx}, this.value)" placeholder="Feature description (e.g. ١٢٠ محل تجاري)..." style="flex:1; background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        <button onclick="deleteMallFeature(${idx})" style="background:#ff4d4d; border:none; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">Delete</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" value="${feat.icon || ''}" oninput="updateMallFeatureIcon(${idx}, this.value); loadIconPreview(this.value, 'preview-icon-mall-${idx}')" placeholder="Icon path (e.g. assets/images/icon.svg) or SVG code..." style="flex:1; background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        <button onclick="chooseSvgIconFile(${idx}, 'mall')" style="background:#2a2d37; border:1px solid #3a3d47; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">📁 Choose File</button>
+      </div>
+    `;
+    container.appendChild(card);
+    loadIconPreview(feat.icon, `preview-icon-mall-${idx}`);
+  });
+}
+
+function updateMallFeatureIcon(idx, val) {
+  currentMallFeatures[idx].icon = val;
+  saveProjectConfig(true);
+}
+function updateMallFeatureText(idx, val) {
+  currentMallFeatures[idx].text = val;
+  saveProjectConfig(true);
+}
+function deleteMallFeature(idx) {
+  currentMallFeatures.splice(idx, 1);
+  renderMallFeaturesUI();
+  saveProjectConfig(true);
+}
+function addMallFeature() {
+  currentMallFeatures.push({ icon: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>', text: 'ميزة جديدة' });
+  renderMallFeaturesUI();
+  saveProjectConfig(true);
+}
+
+// Developer Features UI rendering
+function renderDevFeaturesUI() {
+  const container = document.getElementById('dev-features-list');
+  if (!container) return;
+  container.innerHTML = '';
+  currentDevFeatures.forEach((feat, idx) => {
+    const card = document.createElement('div');
+    card.style = 'background:#1a1d27; border:1px solid #2a2d37; border-radius:6px; padding:10px; margin-bottom:8px; display:flex; flex-direction:column; gap:8px;';
+    card.innerHTML = `
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div id="preview-icon-dev-${idx}" style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#12141c; border-radius:4px; border:1px solid #2a2d37; flex-shrink:0;"></div>
+        <input type="text" value="${feat.text || ''}" oninput="updateDevFeatureText(${idx}, this.value)" placeholder="Feature description (e.g. خبرة طويلة)..." style="flex:1; background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        <button onclick="deleteDevFeature(${idx})" style="background:#ff4d4d; border:none; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">Delete</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" value="${feat.icon || ''}" oninput="updateDevFeatureIcon(${idx}, this.value); loadIconPreview(this.value, 'preview-icon-dev-${idx}')" placeholder="Icon path (e.g. assets/images/icon.svg) or SVG code..." style="flex:1; background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        <button onclick="chooseSvgIconFile(${idx}, 'dev')" style="background:#2a2d37; border:1px solid #3a3d47; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">📁 Choose File</button>
+      </div>
+    `;
+    container.appendChild(card);
+    loadIconPreview(feat.icon, `preview-icon-dev-${idx}`);
+  });
+}
+
+function updateDevFeatureIcon(idx, val) {
+  currentDevFeatures[idx].icon = val;
+  saveProjectConfig(true);
+}
+function updateDevFeatureText(idx, val) {
+  currentDevFeatures[idx].text = val;
+  saveProjectConfig(true);
+}
+function deleteDevFeature(idx) {
+  currentDevFeatures.splice(idx, 1);
+  renderDevFeaturesUI();
+  saveProjectConfig(true);
+}
+function addDevFeature() {
+  currentDevFeatures.push({ icon: '<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>', text: 'ميزة جديدة' });
+  renderDevFeaturesUI();
+  saveProjectConfig(true);
+}
+
+// Location Features UI rendering
+function renderLocFeaturesUI() {
+  const container = document.getElementById('location-features-list');
+  if (!container) return;
+  container.innerHTML = '';
+  currentLocFeatures.forEach((feat, idx) => {
+    const card = document.createElement('div');
+    card.style = 'background:#1a1d27; border:1px solid #2a2d37; border-radius:6px; padding:10px; margin-bottom:8px; display:flex; flex-direction:column; gap:8px;';
+    card.innerHTML = `
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div id="preview-icon-locfeat-${idx}" style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#12141c; border-radius:4px; border:1px solid #2a2d37; flex-shrink:0;"></div>
+        <div style="display:flex; flex-direction:column; gap:4px; flex:1;">
+          <input type="text" value="${feat.text || ''}" oninput="updateLocFeatureText(${idx}, this.value)" placeholder="Feature main text (e.g. محور رئيسي)..." style="background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+          <input type="text" value="${feat.sub || ''}" oninput="updateLocFeatureSub(${idx}, this.value)" placeholder="Feature sub text (e.g. سهولة الوصول)..." style="background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        </div>
+        <button onclick="deleteLocFeature(${idx})" style="background:#ff4d4d; border:none; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">Delete</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" value="${feat.icon || ''}" oninput="updateLocFeatureIcon(${idx}, this.value); loadIconPreview(this.value, 'preview-icon-locfeat-${idx}')" placeholder="Icon path (e.g. assets/images/icon.svg) or SVG code..." style="flex:1; background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        <button onclick="chooseSvgIconFile(${idx}, 'locFeatures')" style="background:#2a2d37; border:1px solid #3a3d47; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">📁 Choose File</button>
+      </div>
+    `;
+    container.appendChild(card);
+    loadIconPreview(feat.icon, `preview-icon-locfeat-${idx}`);
+  });
+}
+
+function updateLocFeatureIcon(idx, val) {
+  currentLocFeatures[idx].icon = val;
+  saveProjectConfig(true);
+}
+function updateLocFeatureText(idx, val) {
+  currentLocFeatures[idx].text = val;
+  saveProjectConfig(true);
+}
+function updateLocFeatureSub(idx, val) {
+  currentLocFeatures[idx].sub = val;
+  saveProjectConfig(true);
+}
+function deleteLocFeature(idx) {
+  currentLocFeatures.splice(idx, 1);
+  renderLocFeaturesUI();
+  saveProjectConfig(true);
+}
+function addLocFeature() {
+  currentLocFeatures.push({ icon: '<path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>', text: 'ميزة موقع جديدة', sub: 'تفاصيل الميزة' });
+  renderLocFeaturesUI();
+  saveProjectConfig(true);
+}
+
+// Location Distances UI rendering
+function renderLocDistancesUI() {
+  const container = document.getElementById('location-distances-list');
+  if (!container) return;
+  container.innerHTML = '';
+  currentLocDistances.forEach((feat, idx) => {
+    const card = document.createElement('div');
+    card.style = 'background:#1a1d27; border:1px solid #2a2d37; border-radius:6px; padding:10px; margin-bottom:8px; display:flex; flex-direction:column; gap:8px;';
+    card.innerHTML = `
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div id="preview-icon-locdist-${idx}" style="width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#12141c; border-radius:4px; border:1px solid #2a2d37; flex-shrink:0;"></div>
+        <div style="display:flex; flex-direction:column; gap:4px; flex:1;">
+          <input type="text" value="${feat.text || ''}" oninput="updateLocDistanceText(${idx}, this.value)" placeholder="Distance text (e.g. ٢ دقيقة)..." style="background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+          <input type="text" value="${feat.sub || ''}" oninput="updateLocDistanceSub(${idx}, this.value)" placeholder="Destination name (e.g. محور التسعين)..." style="background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        </div>
+        <button onclick="deleteLocDistance(${idx})" style="background:#ff4d4d; border:none; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">Delete</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" value="${feat.icon || ''}" oninput="updateLocDistanceIcon(${idx}, this.value); loadIconPreview(this.value, 'preview-icon-locdist-${idx}')" placeholder="Icon path (e.g. assets/images/icon.svg) or SVG code..." style="flex:1; background:#12141c; border:1px solid #2a2d37; color:#e0e0e0; padding:6px; border-radius:4px;">
+        <button onclick="chooseSvgIconFile(${idx}, 'locDistances')" style="background:#2a2d37; border:1px solid #3a3d47; color:white; border-radius:4px; padding:6px 12px; cursor:pointer;">📁 Choose File</button>
+      </div>
+    `;
+    container.appendChild(card);
+    loadIconPreview(feat.icon, `preview-icon-locdist-${idx}`);
+  });
+}
+
+function updateLocDistanceIcon(idx, val) {
+  currentLocDistances[idx].icon = val;
+  saveProjectConfig(true);
+}
+function updateLocDistanceText(idx, val) {
+  currentLocDistances[idx].text = val;
+  saveProjectConfig(true);
+}
+function updateLocDistanceSub(idx, val) {
+  currentLocDistances[idx].sub = val;
+  saveProjectConfig(true);
+}
+function deleteLocDistance(idx) {
+  currentLocDistances.splice(idx, 1);
+  renderLocDistancesUI();
+  saveProjectConfig(true);
+}
+function addLocDistance() {
+  currentLocDistances.push({ icon: '<path d="M3 10h18M3 14h18M7 2v20M17 2v20"/>', text: '٥ دقائق', sub: 'مكان جديد' });
+  renderLocDistancesUI();
+  saveProjectConfig(true);
+}
+
+function populateConfigFields() {
+  for (const key in projectConfig) {
+    const el = document.getElementById('c-' + key);
+    if (el) {
+      el.value = projectConfig[key];
+    }
+  }
+  
+  // Trigger previews
+  updateImagePreview('c-mallLogoPath', 'preview-mallLogo');
+  updateImagePreview('c-mallCoverImagePath', 'preview-mallCoverImage');
+  updateImagePreview('c-developerLogoPath', 'preview-developerLogo');
+  updateImagePreview('c-developerMapPath', 'preview-developerMap');
+  updateImagePreview('c-mallMapPath', 'preview-mallMap');
+}
+
+function debounce(func, wait) {
+  let timeout;
+  return function(...args) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func.apply(this, args), wait);
+  };
+}
+
+async function _saveProjectConfig(isSilent = false) {
+  if (!dirHandle) {
+    if (!isSilent) toast('Please select the local folder first', true);
+    return;
+  }
+  
+  // Read values from form
+  for (const key in projectConfig) {
+    const el = document.getElementById('c-' + key);
+    if (el) {
+      projectConfig[key] = el.value.trim();
+    }
+  }
+
+  // Update file contents
+  let saveCount = 0;
+  for (const filename of CONFIG_FILES) {
+    let text = fileContents[filename];
+    if (!text) continue;
+
+    // 1. Replace comment-based markers
+    const commentRe = /(<!-- config:(\w+) -->|\/\* config:(\w+) \*\/)([\s\S]*?)(<!-- \/config:\2 -->|\/\* \/config:\3 \*\/)/g;
+    let updated = text.replace(commentRe, (match, openTag, key1, key2, oldVal, closeTag) => {
+      const key = key1 || key2;
+      if (key === 'developerMapPath' || key === 'mallCoverImagePath' || key === 'endCoverImagePath') {
+        return match;
+      }
+      if (projectConfig[key] !== undefined) {
+        return openTag + projectConfig[key] + closeTag;
+      }
+      return match;
+    });
+
+    // 2. Replace data-config-src attributes (in tags like <img data-config-src="..." src="..." ...>)
+    // First case: data-config-src is before src
+    updated = updated.replace(/(<[^>]*?data-config-src="(\w+)"[^>]*?\bsrc=")([^"]*)(")/g, (match, before, key, oldVal, after) => {
+      if (projectConfig[key] !== undefined) {
+        return before + projectConfig[key] + after;
+      }
+      return match;
+    });
+
+    // Second case: src is before data-config-src
+    updated = updated.replace(/(<[^>]*?\bsrc=")([^"]*)("[^>]*?data-config-src="(\w+)")/g, (match, before, oldVal, middle, key) => {
+      if (projectConfig[key] !== undefined) {
+        return before + projectConfig[key] + middle;
+      }
+      return match;
+    });
+
+    // 3. Replace data-config-href attributes (in tags like <a data-config-href="..." href="..." ...>)
+    // First case: data-config-href is before href
+    updated = updated.replace(/(<[^>]*?data-config-href="(\w+)"[^>]*?\bhref=")([^"]*)(")/g, (match, before, key, oldVal, after) => {
+      if (projectConfig[key] !== undefined) {
+        return before + projectConfig[key] + after;
+      }
+      return match;
+    });
+
+    // Second case: href is before data-config-href
+    updated = updated.replace(/(<[^>]*?\bhref=")([^"]*)("[^>]*?data-config-href="(\w+)")/g, (match, before, oldVal, middle, key) => {
+      if (projectConfig[key] !== undefined) {
+        return before + projectConfig[key] + middle;
+      }
+      return match;
+    });
+
+    // 3.5 Replace data-config-title attributes
+    updated = updated.replace(/(<title[^>]*?data-config-title="(\w+)"[^>]*?>)([\s\S]*?)(<\/title>)/g, (match, openTag, key, oldVal, closeTag) => {
+      if (projectConfig[key] !== undefined) {
+        return openTag + projectConfig[key] + closeTag;
+      }
+      return match;
+    });
+
+    // 4. Special CSS background rule replacement in contacts.html
+    if (filename === 'contacts.html') {
+      const cssRe = /(\/\*\s*config:developerMapPath\s*\*\/[\s\S]*?background-image:\s*url\()([^)]*)(\);[\s\S]*?\/\*\s*\/config:developerMapPath\s*\*\/)/;
+      if (cssRe.test(updated)) {
+        updated = updated.replace(cssRe, `$1'${projectConfig['developerMapPath']}'$3`);
+      }
+    }
+
+    // Special CSS background rule replacement in cover.html
+    if (filename === 'cover.html') {
+      const cssRe = /(\/\*\s*config:mallCoverImagePath\s*\*\/[\s\S]*?background-image:\s*url\()([^)]*)(\);[\s\S]*?\/\*\s*\/config:mallCoverImagePath\s*\*\/)/;
+      if (cssRe.test(updated)) {
+        updated = updated.replace(cssRe, `$1'${projectConfig['mallCoverImagePath']}'$3`);
+      }
+    }
+
+    // Special CSS background rule replacement in end.html
+    if (filename === 'end.html') {
+      const val = projectConfig['endCoverImagePath'];
+      const bgVal = (val && val !== 'none') ? `url('${val}')` : 'none';
+      const cssRe = /(\/\*\s*config:endCoverImagePath\s*\*\/[\s\S]*?background-image:\s*)([^;]+)(;[\s\S]*?\/\*\s*\/config:endCoverImagePath\s*\*\/)/;
+      if (cssRe.test(updated)) {
+        updated = updated.replace(cssRe, `$1${bgVal}$3`);
+      }
+    }
+
+    // 5. Array replacements (gallery and features)
+    if (filename === 'mall.html') {
+      // Gallery images array
+      const galleryRe = /\/\/\s*config:mallImages[\s\S]*?\/\/\s*\/config:mallImages/;
+      if (galleryRe.test(updated)) {
+        const arrayString = currentMallImages.map(img => `            '${img}'`).join(',\n');
+        const replacement = `// config:mallImages\n        const mallImages = [\n${arrayString}\n        ];\n        // /config:mallImages`;
+        updated = updated.replace(galleryRe, replacement);
+      }
+
+      // Mall features array
+      const mallFeatRe = /\/\/\s*config:mallFeatures[\s\S]*?\/\/\s*\/config:mallFeatures/;
+      if (mallFeatRe.test(updated)) {
+        const featString = currentMallFeatures.map(f => `            { icon: ${JSON.stringify(f.icon)}, text: ${JSON.stringify(f.text)} }`).join(',\n');
+        const replacement = `// config:mallFeatures\n        const features = [\n${featString}\n        ];\n        // /config:mallFeatures`;
+        updated = updated.replace(mallFeatRe, replacement);
+      }
+    }
+
+    if (filename === 'developer.html') {
+      // Developer features array
+      const devFeatRe = /\/\/\s*config:developerFeatures[\s\S]*?\/\/\s*\/config:developerFeatures/;
+      if (devFeatRe.test(updated)) {
+        const featString = currentDevFeatures.map(f => `            { icon: ${JSON.stringify(f.icon)}, text: ${JSON.stringify(f.text)} }`).join(',\n');
+        const replacement = `// config:developerFeatures\n        const developerFeatures = [\n${featString}\n        ];\n        // /config:developerFeatures`;
+        updated = updated.replace(devFeatRe, replacement);
+      }
+    }
+
+    if (filename === 'location.html') {
+      // Location features array
+      const locFeatRe = /\/\/\s*config:locationFeatures[\s\S]*?\/\/\s*\/config:locationFeatures/;
+      if (locFeatRe.test(updated)) {
+        const featString = currentLocFeatures.map(f => `            { icon: ${JSON.stringify(f.icon)}, text: ${JSON.stringify(f.text)}, sub: ${JSON.stringify(f.sub)} }`).join(',\n');
+        const replacement = `// config:locationFeatures\n        const locationFeatures = [\n${featString}\n        ];\n        // /config:locationFeatures`;
+        updated = updated.replace(locFeatRe, replacement);
+      }
+
+      // Location distances array
+      const locDistRe = /\/\/\s*config:locationDistances[\s\S]*?\/\/\s*\/config:locationDistances/;
+      if (locDistRe.test(updated)) {
+        const distString = currentLocDistances.map(f => `            { icon: ${JSON.stringify(f.icon)}, text: ${JSON.stringify(f.text)}, sub: ${JSON.stringify(f.sub)} }`).join(',\n');
+        const replacement = `// config:locationDistances\n        const locationDistances = [\n${distString}\n        ];\n        // /config:locationDistances`;
+        updated = updated.replace(locDistRe, replacement);
+      }
+    }
+
+    // 6. Theme Body Class Replacement
+    let baseName = filename.replace('.html', '');
+    let themeKey = 'themeBody' + baseName.charAt(0).toUpperCase() + baseName.slice(1);
+    if (projectConfig[themeKey]) {
+      updated = updated.replace(/(<body[^>]*?class=")([^"]*)(")/i, (match, before, classes, after) => {
+        let newClasses = classes.replace(/\btheme-dark\b|\btheme-light\b/g, '').trim();
+        if (newClasses) newClasses += ' ';
+        newClasses += projectConfig[themeKey];
+        return before + newClasses + after;
+      });
+    }
+
+    if (updated !== text) {
+      fileContents[filename] = updated;
+      const success = await writeFile(filename, updated);
+      if (success) saveCount++;
+    }
+  }
+  if (!isSilent) {
+    toast(`Project details saved to ${saveCount} HTML files! ✓`);
+  }
+}
+const saveProjectConfig = debounce(_saveProjectConfig, 400);
+
+async function initOnLoad() {
+  const saved = await getSavedHandle();
+  if (saved) {
+    const options = { mode: 'readwrite' };
+    if ((await saved.queryPermission(options)) === 'granted') {
+      dirHandle = saved;
+      document.getElementById('folderStatus').innerHTML = '✅ Selected: <b>' + dirHandle.name + '</b>';
+      document.getElementById('openFolderBtn').textContent = '📂 Change Folder';
+      await loadAllFiles();
+    } else {
+      document.getElementById('folderStatus').innerHTML = '📂 Click button to restore access to folder: <b>' + saved.name + '</b>';
+      document.getElementById('openFolderBtn').onclick = async () => {
+        try {
+          if ((await saved.requestPermission(options)) === 'granted') {
+            dirHandle = saved;
+            document.getElementById('folderStatus').innerHTML = '✅ Selected: <b>' + dirHandle.name + '</b>';
+            document.getElementById('openFolderBtn').textContent = '📂 Change Folder';
+            document.getElementById('openFolderBtn').onclick = selectLocalFolder;
+            await loadAllFiles();
+          } else {
+            selectLocalFolder();
+          }
+        } catch(err) {
+          selectLocalFolder();
+        }
+      };
+    }
+  }
+  setupAutoSaveListeners();
+  setupThemeAndNavListeners();
+}
+
+document.addEventListener('DOMContentLoaded', initOnLoad);
+
+// ── THEME ──────────────────────────────────────────────────────────────
+function getCssVar(css, varName) {
+  const re = new RegExp(varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*([^;]+);');
+  const m = css.match(re);
+  return m ? m[1].trim() : '';
+}
+
+function setCssVar(css, varName, value) {
+  const re = new RegExp('(' + varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:\\s*)([^;]+)(;)', 'g');
+  if (re.test(css)) return css.replace(re, '$1' + value + '$3');
+  return css;
+}
+
+function populateTheme() {
+  const darkBg = getCssVar(globalCssContent, '--dark-bg') || '#030821';
+  const darkText = getCssVar(globalCssContent, '--dark-text') || '#F5F5F5';
+  const darkPrimary = getCssVar(globalCssContent, '--dark-primary') || '#c6107a';
+  const darkAccent = getCssVar(globalCssContent, '--dark-accent') || '#dfa843';
+
+  const lightBg = getCssVar(globalCssContent, '--light-bg') || '#F9F9F9';
+  const lightText = getCssVar(globalCssContent, '--light-text') || '#060c33';
+  const lightPrimary = getCssVar(globalCssContent, '--light-primary') || '#e0e0e0';
+  const lightAccent = getCssVar(globalCssContent, '--light-accent') || '#c08e2f';
+
+  setColorField('t-darkbg', darkBg);
+  setColorField('t-darktext', darkText);
+  setColorField('t-darkprimary', darkPrimary);
+  setColorField('t-darkaccent', darkAccent);
+
+  setColorField('t-lightbg', lightBg);
+  setColorField('t-lighttext', lightText);
+  setColorField('t-lightprimary', lightPrimary);
+  setColorField('t-lightaccent', lightAccent);
+
+  const cardBg = getCssVar(globalCssContent, '--se-card-bg');
+  const cardBorder = getCssVar(globalCssContent, '--se-card-border');
+  const cardRadius = getCssVar(globalCssContent, '--se-card-radius');
+  const cardCorners = getCssVar(globalCssContent, '--se-corners-display');
+  const textShadow = getCssVar(globalCssContent, '--se-text-shadow');
+
+  if (cardBg) {
+    if (cardBg.includes('transparent')) document.getElementById('t-cardBg').value = 'transparent';
+    else document.getElementById('t-cardBg').value = 'var(--page-glass)';
+  }
+  if (cardBorder) document.getElementById('t-cardBorder').value = cardBorder.includes('none') ? 'none' : '1px solid color-mix(in srgb, var(--accent-color) 30%, transparent)';
+  if (cardRadius) document.getElementById('t-cardRadius').value = cardRadius;
+  if (cardCorners) document.getElementById('t-cardCorners').value = cardCorners;
+  if (textShadow) document.getElementById('t-textShadow').value = textShadow;
+}
+
+function rgbaToHex(rgba) {
+  const match = rgba.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/);
+  if (!match) return null;
+  const r = parseInt(match[1]).toString(16).padStart(2, '0');
+  const g = parseInt(match[2]).toString(16).padStart(2, '0');
+  const b = parseInt(match[3]).toString(16).padStart(2, '0');
+  let hex = '#' + r + g + b;
+  if (match[4] !== undefined && parseFloat(match[4]) < 1) {
+    const a = Math.round(parseFloat(match[4]) * 255).toString(16).padStart(2, '0');
+    hex += a;
+  }
+  return hex;
+}
+
+function setColorField(prefix, value) {
+  let hex = value;
+  if (value.startsWith('rgba') || value.startsWith('rgb(')) {
+    hex = rgbaToHex(value) || value;
+  }
+  document.getElementById(prefix + '-hex').value = hex;
+  // Color picker only supports 6-char hex
+  if (hex.startsWith('#') && hex.length >= 7) {
+    document.getElementById(prefix).value = hex.substring(0, 7);
+  }
+}
+
+function hexToRgbaAlpha(hex, alpha) {
+  let c;
+  if(/^#([A-Fa-f0-9]{3}){1,2}$/.test(hex)){
+    c = hex.substring(1).split('');
+    if(c.length === 3){
+      c = [c[0], c[0], c[1], c[1], c[2], c[2]];
+    }
+    c = '0x'+c.join('');
+    return 'rgba('+[(c>>16)&255, (c>>8)&255, c&255].join(', ')+', '+alpha+')';
+  }
+  return hex;
+}
+
+async function _saveTheme(isSilent = false) {
+  const darkBg = document.getElementById('t-darkbg-hex').value;
+  const darkText = document.getElementById('t-darktext-hex').value;
+  const darkPrimary = document.getElementById('t-darkprimary-hex').value;
+  const darkAccent = document.getElementById('t-darkaccent-hex').value;
+
+  const lightBg = document.getElementById('t-lightbg-hex').value;
+  const lightText = document.getElementById('t-lighttext-hex').value;
+  const lightPrimary = document.getElementById('t-lightprimary-hex').value;
+  const lightAccent = document.getElementById('t-lightaccent-hex').value;
+
+  globalCssContent = setCssVar(globalCssContent, '--dark-bg', darkBg);
+  globalCssContent = setCssVar(globalCssContent, '--dark-text', darkText);
+  globalCssContent = setCssVar(globalCssContent, '--dark-primary', darkPrimary);
+  globalCssContent = setCssVar(globalCssContent, '--dark-accent', darkAccent);
+
+  globalCssContent = setCssVar(globalCssContent, '--light-bg', lightBg);
+  globalCssContent = setCssVar(globalCssContent, '--light-text', lightText);
+  globalCssContent = setCssVar(globalCssContent, '--light-primary', lightPrimary);
+  globalCssContent = setCssVar(globalCssContent, '--light-accent', lightAccent);
+
+  const cardBg = document.getElementById('t-cardBg').value;
+  const cardBorder = document.getElementById('t-cardBorder').value;
+  const cardRadius = document.getElementById('t-cardRadius').value || '4px';
+  const cardCorners = document.getElementById('t-cardCorners').value;
+  const textShadow = document.getElementById('t-textShadow').value;
+
+  globalCssContent = setCssVar(globalCssContent, '--se-card-bg', cardBg);
+  globalCssContent = setCssVar(globalCssContent, '--se-card-border', cardBorder);
+  globalCssContent = setCssVar(globalCssContent, '--se-card-radius', cardRadius);
+  globalCssContent = setCssVar(globalCssContent, '--se-corners-display', cardCorners);
+  globalCssContent = setCssVar(globalCssContent, '--se-text-shadow', textShadow);
+
+  if (cardBg === 'transparent') {
+    globalCssContent = setCssVar(globalCssContent, '--se-card-blur', 'none');
+    globalCssContent = setCssVar(globalCssContent, '--se-card-shadow', 'none');
+  } else {
+    globalCssContent = setCssVar(globalCssContent, '--se-card-blur', 'blur(25px)');
+    globalCssContent = setCssVar(globalCssContent, '--se-card-shadow', '0 25px 50px -12px rgba(0, 0, 0, 0.5)');
+  }
+
+  const success = await writeFile('global.css', globalCssContent);
+  if (success && !isSilent) toast('Theme saved to global.css ✓');
+}
+const saveTheme = debounce(_saveTheme, 400);
+
+// ── NAV ────────────────────────────────────────────────────────────────
+function resolveNavColor(val) {
+  if (!val) return '';
+  const trimmed = val.trim();
+  // Resolve var(--xxx) references from globalCssContent
+  const varMatch = trimmed.match(/^var\(--([^)]+)\)$/);
+  if (varMatch) {
+    const resolved = getCssVar(globalCssContent, '--' + varMatch[1]);
+    return resolved || trimmed;
+  }
+  return trimmed;
+}
+
+function populateNav() {
+  setColorField('n-bg', resolveNavColor(getCssVar(navCssContent, '--nav-glass-bg')));
+  setColorField('n-border', resolveNavColor(getCssVar(navCssContent, '--nav-glass-border')));
+  setColorField('n-icon', resolveNavColor(getCssVar(navCssContent, '--nav-icon-color')));
+  setColorField('n-inactive', resolveNavColor(getCssVar(navCssContent, '--nav-icon-color-inactive')));
+  setColorField('n-hover', resolveNavColor(getCssVar(navCssContent, '--nav-icon-color-hover')));
+  const radius = getCssVar(navCssContent, '--nav-btn-radius');
+  document.getElementById('n-shape').value = radius.includes('50') ? '50%' : '4px';
+}
+
+async function _saveNav(isSilent = false) {
+  navCssContent = setCssVar(navCssContent, '--nav-glass-bg', document.getElementById('n-bg-hex').value);
+  navCssContent = setCssVar(navCssContent, '--nav-glass-border', document.getElementById('n-border-hex').value);
+  navCssContent = setCssVar(navCssContent, '--nav-icon-color', document.getElementById('n-icon-hex').value);
+  navCssContent = setCssVar(navCssContent, '--nav-icon-color-inactive', document.getElementById('n-inactive-hex').value);
+  navCssContent = setCssVar(navCssContent, '--nav-icon-color-hover', document.getElementById('n-hover-hex').value);
+  navCssContent = setCssVar(navCssContent, '--nav-btn-radius', document.getElementById('n-shape').value);
+
+  const success = await writeFile('nav.css', navCssContent);
+  if (success && !isSilent) toast('Navigation saved to nav.css ✓');
+}
+
+// ── POSITIONS ──────────────────────────────────────────────────────────
+function renderPositions() {
+  const tb = document.getElementById('posTable');
+  tb.innerHTML = '';
+  (dataJson.positions || []).forEach((pos, i) => {
+    tb.innerHTML += `<tr>
+      <td><input value="${pos}" onchange="dataJson.positions[${i}]=this.value;renderUnits();saveData(true)"></td>
+      <td><button class="btn btn-danger btn-sm" onclick="removePosition(${i})">✕</button></td>
+    </tr>`;
+  });
+}
+
+function addPosition() {
+  const name = document.getElementById('newPosName').value.trim();
+  if (!name) return;
+  if (!dataJson.positions) dataJson.positions = [];
+  dataJson.positions.push(name);
+  document.getElementById('newPosName').value = '';
+  renderPositions();
+  renderUnits();
+  saveData(true);
+}
+
+function removePosition(i) {
+  dataJson.positions.splice(i, 1);
+  renderPositions();
+  renderUnits();
+  saveData(true);
+}
+
+// ── UNITS ──────────────────────────────────────────────────────────────
+function renderUnits() {
+  const tb = document.getElementById('unitTable');
+  tb.innerHTML = '';
+  const positions = dataJson.positions || [];
+  const posOptions = positions.map(p => `<option value="${p}">${p}</option>`).join('');
+
+  // Sort units by code but enforce floor order
+  const sorted = Object.values(dataJson.units || {}).sort((a, b) => {
+    const floorOrder = { 'G': 0, 'F': 1, 'S': 2, 'T': 3, 'R': 4 };
+    const floorA = a.code.split('-')[0];
+    const floorB = b.code.split('-')[0];
+    const orderA = floorOrder[floorA] !== undefined ? floorOrder[floorA] : 99;
+    const orderB = floorOrder[floorB] !== undefined ? floorOrder[floorB] : 99;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.code.localeCompare(b.code);
+  });
+  sorted.forEach(u => {
+    const selPos = positions.map(p =>
+      `<option value="${p}" ${u.position === p ? 'selected' : ''}>${p}</option>`
+    ).join('');
+
+    tb.innerHTML += `<tr>
+      <td style="font-weight:600;color:#dfa843">${u.code}</td>
+      <td><select onchange="dataJson.units['${u.code}'].position=this.value;saveData(true)">${selPos}</select></td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeUnit('${u.code}')">✕</button></td>
+    </tr>`;
+  });
+
+  // Update add-unit position dropdown
+  const newPosSelect = document.getElementById('newUnitPos');
+  if (newPosSelect) newPosSelect.innerHTML = posOptions;
+}
+
+function addUnit() {
+  const code = document.getElementById('newUnitCode').value.trim();
+  if (!code) return toast('Enter unit code', true);
+  if (dataJson.units[code]) return toast('Unit already exists', true);
+  const pos = document.getElementById('newUnitPos').value;
+  dataJson.units[code] = { code, area: 0, position: pos, categories: [], status: 'متاح' };
+  document.getElementById('newUnitCode').value = '';
+  renderUnits();
+  saveData(true);
+}
+
+function removeUnit(code) {
+  if (!confirm('Remove unit ' + code + '?')) return;
+  delete dataJson.units[code];
+  renderUnits();
+  _saveData(true);
+}
+
+async function _saveData(isSilent = false) {
+  dataJson._savedAt = null;
+  const success = await writeFile('data.json', JSON.stringify(dataJson, null, 2) + '\n');
+  if (success && !isSilent) toast('Data saved to data.json ✓');
+}
+const saveData = debounce(_saveData, 400);
+
+function setupAutoSaveListeners() {
+  // Bind input and change events for any element with an ID starting with "c-"
+  document.addEventListener('input', e => {
+    if (e.target && e.target.id && e.target.id.startsWith('c-')) {
+      saveProjectConfig(true);
+    }
+  });
+
+  document.addEventListener('change', e => {
+    if (e.target && e.target.id && e.target.id.startsWith('c-')) {
+      saveProjectConfig(true);
+    }
+    if (e.target && e.target.id && e.target.id.startsWith('f-')) {
+      saveFloorConfig();
+    }
+  });
+
+  document.addEventListener('input', e => {
+    if (e.target && e.target.id && e.target.id.startsWith('f-') && e.target.type !== 'select-one') {
+      saveFloorConfig();
+    }
+  });
+}
+
+function setupThemeAndNavListeners() {
+  const syncColor = (colorId, hexId, isTheme) => {
+    const picker = document.getElementById(colorId);
+    const hexInput = document.getElementById(hexId);
+    if (!picker || !hexInput) return;
+    
+    const saveFn = () => isTheme ? saveTheme(true) : saveNav(true);
+
+    picker.addEventListener('input', () => {
+      const oldVal = hexInput.value.trim();
+      const alpha = oldVal.length > 7 ? oldVal.substring(7) : '';
+      hexInput.value = picker.value + alpha;
+      saveFn();
+    });
+
+    hexInput.addEventListener('input', () => {
+      const val = hexInput.value.trim();
+      if (val.startsWith('#') && (val.length === 7 || val.length === 9)) {
+        picker.value = val.substring(0, 7);
+        saveFn();
+      }
+    });
+
+    hexInput.addEventListener('change', () => {
+      const val = hexInput.value.trim();
+      if (val.startsWith('#') && (val.length === 7 || val.length === 9)) {
+        picker.value = val.substring(0, 7);
+      }
+      saveFn();
+    });
+  };
+
+  syncColor('t-darkbg', 't-darkbg-hex', true);
+  syncColor('t-darktext', 't-darktext-hex', true);
+  syncColor('t-darkprimary', 't-darkprimary-hex', true);
+  syncColor('t-darkaccent', 't-darkaccent-hex', true);
+
+  syncColor('t-lightbg', 't-lightbg-hex', true);
+  syncColor('t-lighttext', 't-lighttext-hex', true);
+  syncColor('t-lightprimary', 't-lightprimary-hex', true);
+  syncColor('t-lightaccent', 't-lightaccent-hex', true);
+
+  syncColor('n-bg', 'n-bg-hex', false);
+  syncColor('n-border', 'n-border-hex', false);
+  syncColor('n-icon', 'n-icon-hex', false);
+  syncColor('n-inactive', 'n-inactive-hex', false);
+  syncColor('n-hover', 'n-hover-hex', false);
+
+  const shape = document.getElementById('n-shape');
+  if (shape) {
+    shape.addEventListener('change', () => saveNav(true));
+  }
+
+  // Card UI listeners
+  ['t-cardBg', 't-cardBorder', 't-cardCorners', 't-cardRadius', 't-textShadow'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => saveTheme(true));
+    }
+  });
+}
+
+// ── FLOOR CONFIG ──────────────────────────────────────────────────────
+let floorCssContent = '';
+
+async function loadFloorCss() {
+  try {
+    floorCssContent = await readFile('floor.css');
+  } catch(e) { console.warn('floor.css not found'); }
+}
+
+function populateFloorConfig() {
+  if (!floorCssContent) return;
+  // Read CSS variable values
+  const tw = getCssVar(floorCssContent, '--table-width');
+  const dw = getCssVar(floorCssContent, '--details-width');
+  if (tw) document.getElementById('f-tableWidth').value = tw;
+  if (dw) document.getElementById('f-detailsWidth').value = dw;
+  // Check for display:none rules
+  const hasHideTable = /\.table-container\s*\{[^}]*display\s*:\s*none/i.test(floorCssContent);
+  const hasHideCats = /\.categories-slider-section\s*\{[^}]*display\s*:\s*none/i.test(floorCssContent);
+  const hasHideStatus = /\.status-indicators\s*\{[^}]*display\s*:\s*none/i.test(floorCssContent);
+  document.getElementById('f-showTable').value = hasHideTable ? 'hide' : 'show';
+  document.getElementById('f-showCategories').value = hasHideCats ? 'hide' : 'show';
+  document.getElementById('f-showStatus').value = hasHideStatus ? 'hide' : 'show';
+}
+
+async function _saveFloorConfig() {
+  if (!dirHandle || !floorCssContent) return;
+  // Update CSS variables
+  let tw = document.getElementById('f-tableWidth').value.trim() || '20vw';
+  let dw = document.getElementById('f-detailsWidth').value.trim() || '20vw';
+  if (tw.endsWith('%')) tw = tw.replace('%', 'vw');
+  if (dw.endsWith('%')) dw = dw.replace('%', 'vw');
+  
+  floorCssContent = setCssVar(floorCssContent, '--table-width', tw);
+  floorCssContent = setCssVar(floorCssContent, '--details-width', dw);
+
+  // Manage visibility overrides at end of file
+  const markerStart = '/* floor-config-overrides */';
+  const markerEnd = '/* /floor-config-overrides */';
+  const overrideRe = /\/\* floor-config-overrides \*\/[\s\S]*?\/\* \/floor-config-overrides \*\//;
+  let overrides = '';
+  if (document.getElementById('f-showTable').value === 'hide') overrides += '.table-container { display: none !important; }\n.units-sidebar { width: var(--details-width) !important; }\n';
+  if (document.getElementById('f-showCategories').value === 'hide') overrides += '.categories-slider-section { display: none !important; }\n';
+  if (document.getElementById('f-showStatus').value === 'hide') overrides += '.status-indicators { display: none !important; }\n';
+  
+  const block = markerStart + '\n' + overrides + markerEnd;
+  if (overrideRe.test(floorCssContent)) {
+    floorCssContent = floorCssContent.replace(overrideRe, block);
+  } else {
+    floorCssContent += '\n' + block + '\n';
+  }
+  const success = await writeFile('floor.css', floorCssContent);
+  if (success) toast('Floor layout saved! ✓');
+}
+const saveFloorConfig = debounce(_saveFloorConfig, 400);
+</script>
+</body>
+</html>

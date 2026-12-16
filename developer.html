@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TheMall">
+    <meta name="theme-color" content="#030821">
+    <title data-config-title="titleDeveloper">Developer | TheMall iCatalog</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Global & Component Styles -->
+    <link rel="stylesheet" href="global.css">
+    <link rel="stylesheet" href="nav.css">
+    <link rel="stylesheet" href="developer.css">
+    </style>
+</head>
+<body class="theme-light">
+    <div class="page-container developer-page">
+        
+        <!-- 70% Image Background (LEFT) -->
+        <div class="split-image-bg"></div>
+
+        <!-- 30% Light Panel (RIGHT) -->
+        <div class="split-content-bg">
+            <!-- Watermark Logo 5% transparency, 3x big -->
+            <img src="assets/images/Developer-Icon-blue.webp" alt="Watermark" class="watermark-logo-bg">
+        </div>
+        
+        <!-- Glass Card - Luxury Style, Centered properly -->
+        <div class="developer-card luxury-card">
+            <div class="card-content">
+                <div class="card-header-inner animate-item" style="animation-delay: 0.3s;">
+                    <div class="header-text-group">
+                        <h2 class="section-title">الشركة المطورة</h2>
+                        <div class="title-underline"></div>
+                    </div>
+                    <img data-config-src="developerLogoPath" src="assets/images/developerlogo.webp" alt="The Company" class="card-logo-inline">
+                </div>
+
+                <p class="dev-description animate-item" style="animation-delay: 0.5s;">
+                    <!-- config:developerDescAr -->الشركة للتطوير العقاري هي إحدى الشركات الرائدة في مجال التطوير العقاري في مصر، والتي تسعى لتقديم مشروعات متكاملة بمعايير عالمية تلبي احتياجات السوق وتحقق قيمة حقيقية للعملاء والمستثمرين.<!-- /config:developerDescAr -->
+                </p>
+                
+                <div class="features-divider"></div>
+ 
+                <div class="features-grid animate-item" style="animation-delay: 0.7s;" id="devFeaturesGrid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="global.js"></script>
+    <script src="nav.js"></script>
+    <script>
+        // config:developerFeatures
+        const developerFeatures = [
+            { icon: "<rect x=\"2\" y=\"7\" width=\"20\" height=\"14\" rx=\"2\" ry=\"2\"></rect><path d=\"M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"></path>", text: "خبرة تمتد لأكثر من 15 عام" },
+            { icon: "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"></rect><path d=\"M9 3v18\"></path><path d=\"M15 3v18\"></path><path d=\"M3 9h18\"></path><path d=\"M3 15h18\"></path>", text: "مشروعات متنوعة" },
+            { icon: "<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", text: "الالتزام بالجودة والمواعيد" },
+            { icon: "<path d=\"M22 11.08V12a10 10 0 1 1-5.93-9.14\"></path><polyline points=\"22 4 12 14.01 9 11.01\"></polyline>", text: "ثقة عملائنا هدفنا" }
+        ];
+        // /config:developerFeatures
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const grid = document.getElementById('devFeaturesGrid');
+            if (grid) {
+                grid.innerHTML = '';
+                if (developerFeatures.length === 0) {
+                    const div = document.querySelector('.features-divider');
+                    if (div) div.style.display = 'none';
+                    grid.style.display = 'none';
+                } else {
+                    developerFeatures.forEach(f => {
+                        const item = document.createElement('div');
+                        item.className = 'feature-item';
+                        item.innerHTML = `
+                            <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></svg>
+                            <span class="feature-text">${f.text}</span>
+                        `;
+                        const svgEl = item.querySelector('svg');
+                        if (f.icon.trim().endsWith('.svg') || f.icon.trim().startsWith('assets/')) {
+                            fetch(f.icon)
+                                .then(res => res.text())
+                                .then(text => {
+                                    const parser = new DOMParser();
+                                    const doc = parser.parseFromString(text, 'image/svg+xml');
+                                    const svg = doc.querySelector('svg');
+                                    if (svg) {
+                                        svgEl.innerHTML = svg.innerHTML;
+                                        if (svg.getAttribute('viewBox')) {
+                                            svgEl.setAttribute('viewBox', svg.getAttribute('viewBox'));
+                                        }
+                                        
+                                        // Process inner shapes to inherit currentColor
+                                        const shapes = svgEl.querySelectorAll('path, circle, rect, polygon, polyline, line, ellipse, g');
+                                        shapes.forEach(shape => {
+                                            const fill = shape.getAttribute('fill');
+                                            const stroke = shape.getAttribute('stroke');
+                                            if (fill && fill !== 'none') {
+                                                shape.setAttribute('fill', 'currentColor');
+                                            }
+                                            if (stroke && stroke !== 'none') {
+                                                shape.setAttribute('stroke', 'currentColor');
+                                            }
+                                        });
+
+                                        const sourceFill = svg.getAttribute('fill');
+                                        const sourceStroke = svg.getAttribute('stroke');
+                                        if (sourceFill && sourceFill !== 'none') {
+                                            svgEl.setAttribute('fill', 'currentColor');
+                                            if (!sourceStroke || sourceStroke === 'none') {
+                                                svgEl.setAttribute('stroke', 'none');
+                                            }
+                                        } else {
+                                            svgEl.setAttribute('fill', 'none');
+                                            svgEl.setAttribute('stroke', 'currentColor');
+                                        }
+                                        if (sourceStroke && sourceStroke !== 'none') {
+                                            svgEl.setAttribute('stroke', 'currentColor');
+                                        }
+                                    }
+                                })
+                                .catch(err => console.error('Error loading SVG icon:', err));
+                        } else {
+                            svgEl.setAttribute('fill', 'none');
+                            svgEl.setAttribute('stroke', 'currentColor');
+                            svgEl.innerHTML = f.icon;
+                        }
+                        grid.appendChild(item);
+                    });
+                }
+            }
+        });
+    </script>
+</body>
+</html>

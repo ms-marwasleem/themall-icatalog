@@ -1,0 +1,368 @@
+/**
+ * TheMall iCatalog — Global Data Sync Layer v2
+ * =============================================
+ * Single source of truth. Used by admin, floor plans, and payment plans.
+ *
+ * DATA SOURCES (priority order):
+ *  Online  → /api/data  (Netlify Function → Netlify Blob)
+ *  Offline → localStorage cache (updated every time online data loads)
+ *  First   → /data.json (static file, seed data, fallback if API fails first time)
+ *
+ * SAVE (admin only, online):
+ *  POST /api/data with X-Admin-Key header
+ *  Also updates localStorage cache
+ *
+ * STATUS:
+ *  Fires 'thaMallDataEvent' custom event on window with { event, data, source }
+ */
+
+const ThaMallDB = (() => {
+    const API_URL    = './api/data';
+    const SEED_URL   = './data.json';
+    const LOCAL_KEY  = 'tha_mall_admin_data';
+    const TS_KEY     = 'tha_mall_data_ts';
+
+    let _lastSource = 'cache';
+    let _isOnline   = null;
+    let _connChecked = false;
+    let _syncInProgress = false;
+    let _lastSyncTime   = 0;
+
+    // Listen to browser events as hints, but verify actively to handle iOS Safari peculiarities
+    window.addEventListener('online',  () => {
+        ping().then(online => {
+            _connChecked = true;
+            _notify('networkStatus', { online, checked: true });
+        });
+    });
+    window.addEventListener('offline', () => {
+        _isOnline = false;
+        _connChecked = true;
+        _notify('networkStatus', { online: false, checked: true });
+    });
+
+    // ── INTERNAL HELPERS ────────────────────────────────────────────────────
+
+    function _cacheWrite(data) {
+        try {
+            localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
+            localStorage.setItem(TS_KEY, data._savedAt || new Date().toISOString());
+        } catch(e) { /* storage full or private mode */ }
+    }
+
+    function _cacheRead() {
+        try {
+            const raw = localStorage.getItem(LOCAL_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch(e) { return null; }
+    }
+
+    function _getAdminPassword() {
+        try {
+            const p = JSON.parse(localStorage.getItem('admin_profile') || '{}');
+            return p.password || 'admin';
+        } catch { return 'admin'; }
+    }
+
+    function _notify(eventName, detail) {
+        window.dispatchEvent(new CustomEvent('thaMallDataEvent', { detail: { event: eventName, ...detail } }));
+    }
+
+    // ── LOAD ────────────────────────────────────────────────────────────────
+    /**
+     * Load catalog data.
+     * Instantly returns local cache (0ms delay) and silently syncs with Netlify Blobs in background.
+     * Returns Promise<{ data: object, source: 'api'|'cache'|'seed'|'default' }>
+     */
+    async function load() {
+        // Read local cache instantly
+        const cached = _cacheRead();
+        const initialData = cached || _defaults();
+        _lastSource = cached ? 'cache' : 'default';
+
+        // Notify client pages asynchronously so that they render the local data immediately
+        setTimeout(() => {
+            _notify('loaded', { source: _lastSource, data: initialData });
+        }, 0);
+
+        // Silent background sync
+        _backgroundSync();
+
+        return { data: initialData, source: _lastSource };
+    }
+
+    /**
+     * Silent, non-blocking background sync with the Netlify Blobs Cloud Storage
+     */
+    async function _backgroundSync() {
+        if (_syncInProgress) return;
+        
+        // Rate limit background sync to once every 10 seconds unless forced
+        if (Date.now() - _lastSyncTime < 10000) {
+            return;
+        }
+
+        _syncInProgress = true;
+
+        try {
+            const realOnline = await ping();
+            _connChecked = true;
+            _notify('networkStatus', { online: realOnline, checked: true });
+            if (!realOnline) {
+                _syncInProgress = false;
+                return;
+            }
+
+            let newData = null;
+            let newSource = 'api';
+
+            // Online: fetch latest data from API
+            try {
+                const res = await fetch(`${API_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`API ${res.status}`);
+                if (res.headers.get('X-From-SW-Cache') === 'true') {
+                    throw new Error('SW Cache');
+                }
+                newData = await res.json();
+                newSource = 'api';
+            } catch (e) {
+                // Seed fallback
+                try {
+                    const res = await fetch(`${SEED_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+                    if (!res.ok) throw new Error(`Seed ${res.status}`);
+                    if (res.headers.get('X-From-SW-Cache') === 'true') {
+                        throw new Error('SW Cache');
+                    }
+                    newData = await res.json();
+                    newSource = 'seed';
+                } catch (se) {
+                    console.log('[ThaMallDB] BG sync fetch failed:', se.message);
+                }
+            }
+
+            if (newData) {
+                const cached = _cacheRead();
+                const oldSavedAt = cached ? (cached._savedAt || '') : '';
+                const newSavedAt = newData._savedAt || '';
+
+                _lastSource = newSource;
+                _lastSyncTime = Date.now();
+
+                // If cloud data is newer, update locally and broadcast dynamic reload event
+                if (newSavedAt !== oldSavedAt) {
+                    _cacheWrite(newData);
+                    console.log(`[ThaMallDB] Dynamic update received via background sync (${newSource})`);
+                    _notify('loaded', { source: newSource, data: newData });
+                    window.dispatchEvent(new CustomEvent('thaMallRemoteUpdate'));
+                } else {
+                    _notify('networkStatus', { online: true, checked: true });
+                }
+            }
+        } catch (err) {
+            console.error('[ThaMallDB] Background sync error:', err);
+        } finally {
+            _syncInProgress = false;
+        }
+    }
+
+    // ── SAVE ────────────────────────────────────────────────────────────────
+    /**
+     * Save catalog data (admin only).
+     * Always updates localStorage. Also POSTs to API when online.
+     * Returns Promise<{ ok: boolean, source: 'api'|'local', error?: string }>
+     */
+    async function save(data) {
+        data._savedAt = new Date().toISOString();
+        data._version = (data._version || 0) + 1;
+
+        // Always write to local cache
+        _cacheWrite(data);
+
+        const realOnline = await ping();
+        if (!realOnline) {
+            _lastSource = 'cache';
+            _notify('saveError', { error: 'offline' });
+            return { ok: false, source: 'local', error: 'offline' };
+        }
+
+        try {
+            const res = await fetch(API_URL, {
+                method:  'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Admin-Key':  _getAdminPassword()
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (!res.ok) {
+                const msg = await res.text();
+                throw new Error(`HTTP ${res.status}: ${msg}`);
+            }
+
+            _lastSource = 'api';
+            _notify('saved', { source: 'api', data });
+
+            // Tell SW to broadcast to all open tabs
+            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'CACHE_UPDATED' });
+            }
+
+            return { ok: true, source: 'api' };
+
+        } catch(err) {
+            console.error('[ThaMallDB] Cloud save failed:', err.message);
+            _lastSource = 'cache';
+            let userError = err.message;
+            if (err.message === 'Load failed' || err.name === 'TypeError') {
+                userError = 'فشل الاتصال بالخادم (تأكد من تشغيل netlify dev أو الاتصال بالإنترنت)';
+            }
+            _notify('saveError', { error: userError });
+            return { ok: false, source: 'local', error: userError };
+        }
+    }
+
+    // ── STATUS HELPERS ──────────────────────────────────────────────────────
+    function isOnline()     { return _isOnline; }
+    function getSyncStatus() { return { online: _isOnline, checked: _connChecked, source: _lastSource }; }
+    function getCacheTime() { return localStorage.getItem(TS_KEY); }
+
+    /**
+     * Actively verify connection to the server
+     */
+    async function ping() {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), 2500); // 2.5s timeout
+
+        try {
+            // Fetch the API endpoint with a unique ping parameter using GET
+            // The Service Worker will ignore this because of url.searchParams.has('ping')
+            const res = await fetch(`${API_URL}?ping=${Date.now()}-${Math.random()}`, { 
+                method: 'GET', 
+                cache: 'no-store',
+                signal: controller.signal
+            });
+            clearTimeout(id);
+            // Any response code under 500 (e.g. 200, 304, 404 fallback) means the server is running and accessible
+            const online = res.status < 500;
+            _isOnline = online;
+            _connChecked = true;
+            return online;
+        } catch {
+            clearTimeout(id);
+            _isOnline = false;
+            _connChecked = true;
+            return false;
+        }
+    }
+
+    // ── DEFAULT DATA ────────────────────────────────────────────────────────
+    function _defaults() {
+        return {
+            plans: [
+                { id: 'p1', name: 'الخطة الأولى',   years: 5, down: 10, yearly: 0 },
+                { id: 'p2', name: 'الخطة الثانية',   years: 6, down: 15, yearly: 6 },
+                { id: 'p3', name: 'الخطة الثالثة',   years: 7, down: 20, yearly: 8 }
+            ],
+            categories: ['مطعم', 'محل', 'مكتب', 'ملابس', 'ادوات منزلية', 'ادوات كهربائية', 'موبايلات'],
+            positions:  ['ارضي / خارجي', 'ارضي / داخلي', 'اول علوي / خارجي', 'اول علوي / داخلي'],
+            units:  {
+                "G-01": { "code": "G-01", "area": 52, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
+                "G-02": { "code": "G-02", "area": 48, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
+                "G-03": { "code": "G-03", "area": 55, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
+                "G-04": { "code": "G-04", "area": 50, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
+                "G-05": { "code": "G-05", "area": 47, "position": "ارضي / خارجي",     "categories": ["محل"], "status": "متاح" },
+                "G-06": { "code": "G-06", "area": 53, "position": "ارضي / خارجي",     "categories": ["مطعم"], "status": "متاح" },
+                "G-07": { "code": "G-07", "area": 45, "position": "ارضي / داخلي",     "categories": ["محل"], "status": "متاح" },
+                "G-08": { "code": "G-08", "area": 49, "position": "ارضي / داخلي",     "categories": ["محل"], "status": "متاح" },
+                "G-09": { "code": "G-09", "area": 51, "position": "ارضي / داخلي",     "categories": ["ملابس"], "status": "متاح" },
+                "G-10": { "code": "G-10", "area": 46, "position": "ارضي / داخلي",     "categories": ["محل"], "status": "متاح" },
+                "G-11": { "code": "G-11", "area": 54, "position": "ارضي / داخلي",     "categories": ["ادوات كهربائية"], "status": "متاح" },
+                "G-12": { "code": "G-12", "area": 50, "position": "ارضي / داخلي",     "categories": ["موبايلات"], "status": "متاح" },
+                "F-01": { "code": "F-01", "area": 35, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
+                "F-02": { "code": "F-02", "area": 38, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
+                "F-03": { "code": "F-03", "area": 32, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
+                "F-04": { "code": "F-04", "area": 40, "position": "اول علوي / خارجي", "categories": ["مكتب"], "status": "متاح" },
+                "F-05": { "code": "F-05", "area": 36, "position": "اول علوي / خارجي", "categories": ["محل"], "status": "متاح" },
+                "F-06": { "code": "F-06", "area": 33, "position": "اول علوي / خارجي", "categories": ["ملابس"], "status": "متاح" },
+                "F-07": { "code": "F-07", "area": 37, "position": "اول علوي / خارجي", "categories": ["محل"], "status": "متاح" },
+                "F-08": { "code": "F-08", "area": 34, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
+                "F-09": { "code": "F-09", "area": 39, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
+                "F-10": { "code": "F-10", "area": 31, "position": "اول علوي / داخلي", "categories": ["محل"], "status": "متاح" },
+                "F-11": { "code": "F-11", "area": 36, "position": "اول علوي / داخلي", "categories": ["ادوات منزلية"], "status": "متاح" },
+                "F-12": { "code": "F-12", "area": 42, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
+                "F-13": { "code": "F-13", "area": 35, "position": "اول علوي / داخلي", "categories": ["مكتب"], "status": "متاح" },
+                "F-14": { "code": "F-14", "area": 38, "position": "اول علوي / داخلي", "categories": ["محل"], "status": "متاح" }
+            },
+            prices: {
+                'ارضي / خارجي':     { p1: 115000, p2: 120000, p3: 125000 },
+                'ارضي / داخلي':     { p1: 115000, p2: 120000, p3: 125000 },
+                'اول علوي / خارجي': { p1: 115000, p2: 120000, p3: 125000 },
+                'اول علوي / داخلي': { p1: 115000, p2: 120000, p3: 125000 }
+            },
+            _savedAt: null, _version: 1
+        };
+    }
+
+    // ── REGISTER SERVICE WORKER ─────────────────────────────────────────────
+    function registerSW() {
+        if (!('serviceWorker' in navigator)) return;
+
+        navigator.serviceWorker.register('sw.js')
+            .then(reg => {
+                console.log('[SW] Registered:', reg.scope);
+
+                // Check for updates every 10 minutes
+                setInterval(() => { reg.update(); }, 1000 * 60 * 10);
+
+                reg.onupdatefound = () => {
+                    const installingWorker = reg.installing;
+                    installingWorker.onstatechange = () => {
+                        if (installingWorker.state === 'installed') {
+                            if (navigator.serviceWorker.controller) {
+                                // New update available! 
+                                // We use skipWaiting() in sw.js, so it will activate soon.
+                                console.log('[SW] New version installed. Activating...');
+                            }
+                        }
+                    };
+                };
+            })
+            .catch(err => console.warn('[SW] Registration failed:', err));
+
+        // Reload the page when a new Service Worker takes control
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (refreshing) return;
+            refreshing = true;
+            console.log('[SW] Controller changed. Reloading page...');
+            window.location.reload();
+        });
+
+        // Listen for data updates from SW (another tab saved)
+        navigator.serviceWorker.addEventListener('message', e => {
+            if (e.data && e.data.type === 'DATA_UPDATED') {
+                window.dispatchEvent(new CustomEvent('thaMallRemoteUpdate'));
+            }
+        });
+    }
+
+    // Auto-register SW when this script loads (non-admin pages)
+    if (document.currentScript) {
+        // Defer until DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', registerSW);
+        } else {
+            registerSW();
+        }
+    }
+
+    return { 
+        load, save, isOnline, getSyncStatus, getCacheTime, ping,
+        LOCAL_KEY, on: (ev, cb) => {
+            if (window._listeners && window._listeners[ev]) window._listeners[ev].push(cb);
+        } 
+    };
+})();
+
+window.ThaMallDB = ThaMallDB;

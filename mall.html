@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TheMall">
+    <meta name="theme-color" content="#030821">
+    <title data-config-title="titleMall">Mall Info | TheMall iCatalog</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Global & Component Styles -->
+    <link rel="stylesheet" href="global.css">
+    <link rel="stylesheet" href="nav.css">
+    <style>
+        :root {
+            --gold-gradient: linear-gradient(135deg, #dfa843 0%, #fef1b2 50%, #dfa843 100%);
+            --glass-bg: var(--page-glass);
+            --glass-border: rgba(223, 168, 67, 0.3);
+        }
+
+        html, body {
+            overflow: hidden !important;
+            height: 100vh !important;
+            height: 100svh !important;
+            touch-action: none !important;
+        }
+
+        .page-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100svh;
+            overflow: hidden;
+            display: flex;
+            justify-content: flex-start; /* Align card to the right in RTL */
+            align-items: center;
+            padding-right: 5vw;
+        }
+
+        /* Hero Photo Background - Animated */
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .hero-photo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: opacity 0.8s ease, transform 12s linear;
+            filter: brightness(0.65) contrast(1.1);
+        }
+
+        .hero-bg.zooming .hero-photo {
+            transform: scale(1.15);
+        }
+
+        /* Luxury Overlay - Gradient to make text readable but keep photo clear */
+        .hero-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to left, color-mix(in srgb, var(--page-bg) 60%, transparent) 0%, color-mix(in srgb, var(--page-bg) 25%, transparent) 25%, transparent 45%);
+            z-index: 2;
+        }
+
+        /* Mall Info Card (Matches Cover Style) */
+        .mall-content-card {
+            position: relative;
+            z-index: 10;
+            width: clamp(260px, 22vw, 320px);
+            height: 80vh; /* Fixed height for consistency with Location page */
+            max-height: 85vh;
+            background: var(--se-card-bg);
+            backdrop-filter: var(--se-card-blur, blur(25px));
+            -webkit-backdrop-filter: var(--se-card-blur, blur(25px));
+            display: flex;
+            flex-direction: column;
+            padding: clamp(15px, 4vh, 30px) clamp(15px, 2.5vw, 30px);
+            color: var(--page-text);
+            border: var(--se-card-border);
+            box-shadow: var(--se-card-shadow, 0 30px 60px -12px rgba(0, 0, 0, 0.6));
+            text-align: center;
+            border-radius: var(--se-card-radius, 4px);
+            overflow: hidden;
+            opacity: 1; /* Always visible but contents animate */
+        }
+
+        /* Subtle Inner Glow matching cover */
+        .mall-content-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 100%);
+            pointer-events: none;
+        }
+
+        /* Staggered Content Animations */
+        .animate-item {
+            opacity: 0;
+            animation: fadeInUp 0.8s ease forwards;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Corner Accents matching cover */
+        .corner-accent {
+            position: absolute;
+            width: 35px;
+            height: 35px;
+            border: 1.5px solid var(--accent-color);
+            opacity: 0.4;
+            z-index: 5;
+        }
+        .top-right { top: 10px; right: 10px; border-bottom: none; border-left: none; }
+        .bottom-left { bottom: 10px; left: 10px; border-top: none; border-right: none; }
+
+        .mall-header {
+            margin-bottom: 3vh;
+            text-align: right;
+            align-self: flex-start;
+            animation-delay: 0.2s;
+        }
+
+        .mall-logo {
+            position: absolute;
+            top: clamp(20px, 5vh, 40px);
+            left: 5vw;
+            z-index: 35;
+            width: clamp(60px, 8vw, 90px);
+            filter: drop-shadow(0 0 15px rgba(0,0,0,0.4));
+            animation: fadeInUp 0.8s ease forwards;
+            animation-delay: 0.2s;
+            opacity: 0;
+        }
+
+        /* Hidden Scrollbars */
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .mall-info-scroll {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 3vh;
+            padding: 0 5px;
+            animation-delay: 0.4s;
+        }
+
+        .mall-title {
+            font-family: var(--font-arabic);
+            font-size: clamp(1.2rem, 2.5vmin, 1.8rem);
+            font-weight: 300;
+            line-height: 1.2;
+            margin-bottom: 2vh;
+            color: var(--accent-color);
+            text-align: right;
+        }
+
+        .mall-title span {
+            display: block;
+            background: var(--gold-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-weight: 300;
+        }
+
+        .mall-info-text {
+            font-family: var(--font-arabic);
+            font-size: clamp(0.95rem, 1.8vmin, 1.1rem);
+            font-weight: 300;
+            line-height: 1.7;
+            opacity: 0.9;
+            text-align: justify;
+        }
+
+        /* Features Section - Sleek Grid */
+        .features-section {
+            border-top: 1px solid rgba(223, 168, 67, 0.2);
+            padding-top: 3vh;
+            display: flex;
+            flex-direction: column;
+            animation-delay: 0.6s;
+        }
+
+        .features-grid {
+            display: flex;
+            overflow-x: auto;
+            gap: 12px; /* Decreased gap as requested */
+            padding: 10px 0;
+            justify-content: flex-start;
+            min-width: 100%;
+        }
+
+        .feature-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1vh;
+            min-width: 70px;
+            flex-shrink: 0;
+        }
+
+        .feat-icon-svg {
+            width: clamp(20px, 3vmin, 26px);
+            height: clamp(20px, 3vmin, 26px);
+            color: var(--accent-color);
+            stroke-width: 1.2;
+        }
+
+        .feat-text {
+            font-family: var(--font-arabic);
+            font-size: clamp(0.75rem, 1.5vmin, 0.85rem);
+            font-weight: 400;
+            white-space: nowrap;
+        }
+
+        /* Gallery Overlay - Premium Round Thumbnails */
+        .thumbs-container {
+            position: absolute;
+            bottom: clamp(20px, 5vh, 40px);
+            left: 5vw;
+            width: auto;
+            max-width: 45vw;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 15px;
+            background: color-mix(in srgb, var(--page-bg) 40%, transparent);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 50px;
+            border: 1px solid var(--glass-border);
+            overflow-x: auto;
+        }
+
+        .thumb-wrapper {
+            width: clamp(40px, 7vmin, 55px);
+            height: clamp(40px, 7vmin, 55px);
+            border-radius: 50%;
+            overflow: hidden;
+            cursor: pointer;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .thumb-wrapper::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            transition: opacity 0.3s;
+            z-index: 1;
+        }
+
+        .thumb-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .thumb-wrapper.active {
+            transform: scale(1.2) translateY(-4px);
+            border-color: var(--accent-color);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5), 0 0 15px rgba(223, 168, 67, 0.3);
+        }
+
+        .thumb-wrapper.active::before {
+            opacity: 0;
+        }
+
+
+    </style>
+</head>
+<body class="theme-dark">
+    <div class="page-container">
+        <!-- Hero Photo Background -->
+        <div class="hero-bg" id="heroBg">
+            <img src="assets/images/Mall_images/1.webp" alt="TheMall iCatalog" class="hero-photo" id="mainHeroPhoto">
+            <div class="hero-overlay"></div>
+        </div>
+
+        <!-- Standalone Mall Logo (Relocated) -->
+        <img data-config-src="mallLogoPath" src="assets/images/malllogo.webp" alt="Mall Logo" class="mall-logo">
+
+        <!-- Mall Info Card -->
+        <div class="mall-content-card">
+            <div class="corner-accent top-right"></div>
+            <div class="corner-accent bottom-left"></div>
+
+            <div class="mall-info-scroll hide-scrollbar scrollable-element animate-item" id="infoScroll">
+                <h1 class="mall-title">
+                    <!-- config:mallTitleAr -->المول The Mall<!-- /config:mallTitleAr -->
+                </h1>
+                <p class="mall-info-text">
+                    <!-- config:mallDescAr -->المول هو وجهتك الاستثنائية في قلب التجمع الخامس، حيث يجتمع الفن المعماري الحديث مع أرقى العلامات التجارية ليقدم تجربة تسوق وترفيه لا مثيل لها. يمتد المشروع على مساحة واسعة، مصمم ليكون القلب النابض للمنطقة، مع واجهات زجاجية مبهرة تتيح إضاءة طبيعية وإطلالات خلابة.<!-- /config:mallDescAr -->
+                </p>
+            </div>
+
+            <div class="features-section animate-item">
+                <div class="features-grid hide-scrollbar scrollable-element" id="featuresGrid">
+                    <!-- Features populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Gallery Overlay -->
+        <div class="thumbs-container hide-scrollbar scrollable-element" id="thumbsScroll">
+            <!-- Thumbs populated by JS -->
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <script src="global.js"></script>
+    <script src="nav.js"></script>
+    
+    <script>
+        // config:mallImages
+        const mallImages = [
+            'assets/images/Mall_images/1.webp',
+            'assets/images/Mall_images/2.webp',
+            'assets/images/Mall_images/3.webp',
+            'assets/images/Mall_images/4.webp',
+            'assets/images/Mall_images/5.webp',
+            'assets/images/Mall_images/6.webp',
+            'assets/images/Mall_images/7.webp',
+            'assets/images/Mall_images/8.webp',
+            'assets/images/Mall_images/9.webp'
+        ];
+        // /config:mallImages
+
+        // config:mallFeatures
+        const features = [
+            { icon: "<path d=\"M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z\"/><path d=\"M3 6h18\"/><path d=\"M16 10a4 4 0 0 1-8 0\"/>", text: "١٢٠ محل تجاري" },
+            { icon: "<rect x=\"2\" y=\"7\" width=\"20\" height=\"14\" rx=\"2\" ry=\"2\"/><path d=\"M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/>", text: "٤٥ مكتباً" },
+            { icon: "<path d=\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", text: "١٢ مجمع حمامات" },
+            { icon: "<path d=\"M12 2v20\"/><path d=\"M12 22a5 5 0 0 0 5-5H7a5 5 0 0 0 5 5z\"/><path d=\"M12 17c-2.5 0-4.5-2-4.5-4.5S12 7 12 7s4.5 3 4.5 5.5S14.5 17 12 17z\"/>", text: "٢ نافورة" },
+            { icon: "<path d=\"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4\"/><polyline points=\"10 17 15 12 10 7\"/><line x1=\"15\" y1=\"12\" x2=\"3\" y2=\"12\"/>", text: "٣ مداخل" },
+            { icon: "assets/images/elevator.svg", text: "٤ مصاعد" }
+        ];
+        // /config:mallFeatures
+
+        // Populate Features
+        const grid = document.getElementById('featuresGrid');
+        if (grid) {
+            grid.innerHTML = '';
+            if (features.length === 0) {
+                const sect = document.querySelector('.features-section');
+                if (sect) sect.style.display = 'none';
+            } else {
+                features.forEach(f => {
+                    const item = document.createElement('div');
+                    item.className = 'feature-item';
+                    item.innerHTML = `
+                        <svg class="feat-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>
+                        <span class="feat-text">${f.text}</span>
+                    `;
+                    const svgEl = item.querySelector('svg');
+                    if (f.icon.trim().endsWith('.svg') || f.icon.trim().startsWith('assets/')) {
+                        fetch(f.icon)
+                            .then(res => res.text())
+                            .then(text => {
+                                const parser = new DOMParser();
+                                const doc = parser.parseFromString(text, 'image/svg+xml');
+                                const svg = doc.querySelector('svg');
+                                if (svg) {
+                                    svgEl.innerHTML = svg.innerHTML;
+                                    if (svg.getAttribute('viewBox')) {
+                                        svgEl.setAttribute('viewBox', svg.getAttribute('viewBox'));
+                                    }
+                                    
+                                    // Process inner shapes to inherit currentColor
+                                    const shapes = svgEl.querySelectorAll('path, circle, rect, polygon, polyline, line, ellipse, g');
+                                    shapes.forEach(shape => {
+                                        const fill = shape.getAttribute('fill');
+                                        const stroke = shape.getAttribute('stroke');
+                                        if (fill && fill !== 'none') {
+                                            shape.setAttribute('fill', 'currentColor');
+                                        }
+                                        if (stroke && stroke !== 'none') {
+                                            shape.setAttribute('stroke', 'currentColor');
+                                        }
+                                    });
+
+                                    const sourceFill = svg.getAttribute('fill');
+                                    const sourceStroke = svg.getAttribute('stroke');
+                                    if (sourceFill && sourceFill !== 'none') {
+                                        svgEl.setAttribute('fill', 'currentColor');
+                                        if (!sourceStroke || sourceStroke === 'none') {
+                                            svgEl.setAttribute('stroke', 'none');
+                                        }
+                                    } else {
+                                        svgEl.setAttribute('fill', 'none');
+                                        svgEl.setAttribute('stroke', 'currentColor');
+                                    }
+                                    if (sourceStroke && sourceStroke !== 'none') {
+                                        svgEl.setAttribute('stroke', 'currentColor');
+                                    }
+                                }
+                            })
+                            .catch(err => console.error('Error loading SVG icon:', err));
+                    } else {
+                        svgEl.setAttribute('fill', 'none');
+                        svgEl.setAttribute('stroke', 'currentColor');
+                        svgEl.innerHTML = f.icon;
+                    }
+                    grid.appendChild(item);
+                });
+            }
+        }
+
+        // Populate Gallery
+        const hero = document.getElementById('mainHeroPhoto');
+        const heroBg = document.getElementById('heroBg');
+        const thumbBar = document.getElementById('thumbsScroll');
+
+        mallImages.forEach((imgSrc, idx) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'thumb-wrapper' + (idx === 0 ? ' active' : '');
+            wrapper.innerHTML = `<img src="${imgSrc}" class="thumb-img" alt="Mall Photo ${idx+1}">`;
+            
+            wrapper.addEventListener('click', () => {
+                if (wrapper.classList.contains('active')) return;
+                
+                // Switch active thumb
+                document.querySelectorAll('.thumb-wrapper').forEach(t => t.classList.remove('active'));
+                wrapper.classList.add('active');
+                
+                // Switch hero with crossfade
+                hero.style.opacity = 0;
+                setTimeout(() => {
+                    hero.src = imgSrc;
+                    hero.style.opacity = 1;
+                    resetZoom();
+                }, 400);
+            });
+            thumbBar.appendChild(wrapper);
+        });
+
+        // Ken Burns Effect Logic
+        function resetZoom() {
+            heroBg.classList.remove('zooming');
+            void heroBg.offsetWidth; // Force reflow
+            heroBg.classList.add('zooming');
+        }
+
+        // Start initial zoom
+        window.onload = resetZoom;
+
+        // Auto-scroll features on mouse wheel
+        grid.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            grid.scrollLeft += e.deltaY;
+        });
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TheMall">
+    <meta name="theme-color" content="#030821">
+    <title data-config-title="titleCover">Cover | TheMall iCatalog</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=IBM+Plex+Sans+Arabic:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Global & Component Styles -->
+    <link rel="stylesheet" href="global.css">
+    <link rel="stylesheet" href="nav.css">
+    
+    <style>
+        :root {
+            --gold-gradient: linear-gradient(135deg, #dfa843 0%, #fef1b2 50%, #dfa843 100%);
+            --glass-bg: var(--page-glass);
+            --glass-border: rgba(223, 168, 67, 0.3);
+        }
+
+        .page-container {
+            background-color: var(--page-bg) !important;
+        }
+
+
+
+        html, body {
+            overflow: hidden !important;
+            height: 100vh !important;
+            height: 100svh !important;
+            touch-action: none !important;
+        }
+
+        /* config:mallCoverImagePath */
+        .page-container {
+            background-image: url('assets/images/MallCoverImage.webp');
+            background-color: var(--page-bg);
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        /* /config:mallCoverImagePath */
+
+        /* Luxury Overlay */
+        .page-container::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-color: color-mix(in srgb, var(--page-bg) 45%, transparent);
+            -webkit-mask-image: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.7) 100%), linear-gradient(to right, rgba(0,0,0,0.8) 0%, transparent 50%, rgba(0,0,0,0.8) 100%);
+            mask-image: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.7) 100%), linear-gradient(to right, rgba(0,0,0,0.8) 0%, transparent 50%, rgba(0,0,0,0.8) 100%);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .info-panel {
+            position: relative;
+            z-index: 10;
+            width: clamp(320px, 45vw, 600px);
+            height: auto;
+            min-height: 80vh;
+            background: var(--se-card-bg);
+            backdrop-filter: var(--se-card-blur, blur(25px));
+            -webkit-backdrop-filter: var(--se-card-blur, blur(25px));
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: clamp(20px, 4vh, 40px) clamp(20px, 4vw, 40px);
+            color: var(--page-text);
+            border: var(--se-card-border);
+            box-shadow: var(--se-card-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.5));
+            text-align: center;
+            border-radius: var(--se-card-radius);
+            text-shadow: var(--se-text-shadow);
+            overflow: hidden;
+        }
+
+        /* Subtle Inner Shadow/Glow Removed because it interfered with hiding the card */
+
+        .logo-section {
+            width: 100%;
+            margin-bottom: 4vh;
+            opacity: 0;
+            animation: fadeInUp 1s ease forwards 0.2s;
+        }
+
+        .mall-logo {
+            width: clamp(120px, 15vmin, 240px);
+            max-height: 15vh;
+            object-fit: contain;
+            margin-bottom: 2vh;
+            filter: drop-shadow(0 0 10px rgba(0,0,0,0.3));
+        }
+
+        .brand-text {
+            font-family: var(--font-heading);
+            font-size: clamp(0.6rem, 1.1vmin, 0.8rem);
+            letter-spacing: 5px;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            font-weight: 400;
+        }
+
+        .main-brand-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            opacity: 0;
+            animation: fadeInUp 1s ease forwards 0.4s;
+        }
+
+        .mall-name {
+            font-family: var(--font-heading);
+            font-size: clamp(1.8rem, 5vmin, 3.5rem);
+            letter-spacing: 2px;
+            font-weight: 600;
+            margin-bottom: 0.3vh;
+            text-transform: uppercase;
+            line-height: 1;
+            background: var(--gold-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .arabic-name {
+            font-family: var(--font-arabic);
+            font-size: clamp(1.5rem, 4vmin, 2.8rem);
+            display: block;
+            font-weight: 300;
+            line-height: 1.2;
+            color: var(--page-text);
+            opacity: 0.9;
+            letter-spacing: 0 !important;
+        }
+
+        .divider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            margin: 2vh 0;
+        }
+
+        .divider-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--accent-color), transparent);
+        }
+
+        .divider-diamond {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-color);
+            transform: rotate(45deg);
+            box-shadow: 0 0 10px var(--accent-color);
+        }
+
+        .developer-section {
+            margin-bottom: 4vh;
+            opacity: 0;
+            animation: fadeInUp 1s ease forwards 0.6s;
+        }
+
+        .dev-by {
+            font-family: var(--font-arabic);
+            font-size: clamp(0.7rem, 1.3vmin, 1rem);
+            color: var(--accent-color);
+            margin-bottom: 0.8vh;
+            text-transform: uppercase;
+            letter-spacing: 0 !important;
+        }
+
+        .dev-name {
+            font-family: var(--font-heading);
+            font-size: clamp(1.2rem, 2.5vmin, 1.8rem);
+            font-weight: 600;
+            color: var(--page-text);
+            letter-spacing: 2px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .footer-section {
+            position: absolute;
+            bottom: 12px;
+            left: 0;
+            width: 100%;
+            font-family: var(--font-subheading);
+            font-size: clamp(0.6rem, 1.1vmin, 0.8rem);
+            letter-spacing: 1px;
+            opacity: 0;
+            animation: fadeInSubtle 1.5s ease forwards 1s;
+        }
+
+        @keyframes fadeInSubtle {
+            from { opacity: 0; }
+            to { opacity: 0.4; }
+        }
+
+        .footer-section a {
+            color: var(--accent-color);
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .footer-section a:hover {
+            color: #fff;
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Decorative Elements */
+        .corner-accent {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--accent-color);
+            opacity: 0.4;
+            display: var(--se-corners-display);
+        }
+        .top-right { top: 10px; right: 10px; border-bottom: none; border-left: none; }
+        .bottom-left { bottom: 10px; left: 10px; border-top: none; border-right: none; }
+
+        /* Premium PWA Loading Splash */
+        .pwa-loading-splash {
+            position: fixed;
+            inset: 0;
+            background: #030821;
+            z-index: 999999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.8s cubic-bezier(0.25, 1, 0.5, 1), visibility 0.8s;
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .pwa-loading-splash.fade-out {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .splash-inner {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .splash-logo-container {
+            margin-bottom: 30px;
+            position: relative;
+            animation: splashLogoPulse 2s infinite ease-in-out;
+        }
+
+        .splash-logo {
+            width: 110px;
+            height: auto;
+            object-fit: contain;
+        }
+
+        .splash-loading-text {
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
+            font-size: 1.1rem;
+            color: #ffffff;
+            margin-bottom: 15px;
+            letter-spacing: 1px;
+            font-weight: 300;
+        }
+
+        .splash-loading-bar-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+        }
+
+        .splash-loading-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #dfa843 0%, #fef1b2 50%, #dfa843 100%);
+            border-radius: 10px;
+            width: 0%;
+            transition: width 0.4s cubic-bezier(0.1, 0.8, 0.25, 1);
+            box-shadow: 0 0 10px rgba(223, 168, 67, 0.8);
+        }
+
+        .splash-loading-percentage {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            color: var(--accent-color);
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        @keyframes splashLogoPulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.03);
+            }
+        }
+
+    </style>
+</head>
+<body class="theme-dark">
+    <!-- Premium PWA Precache Loading Screen -->
+    <div id="pwa-loading-splash" class="pwa-loading-splash">
+        <script>
+            if (localStorage.getItem('pwa_precached_v14') === 'true') {
+                document.getElementById('pwa-loading-splash').style.setProperty('display', 'none', 'important');
+            }
+        </script>
+        <div class="splash-inner">
+            <div class="splash-logo-container">
+                <img data-config-src="mallLogoPath" src="assets/images/malllogo.webp" alt="Mall Logo" class="splash-logo">
+            </div>
+            <div class="splash-loading-text">جاري تحميل الكتالوج</div>
+            <div class="splash-loading-bar-container">
+                <div id="splash-loading-bar" class="splash-loading-bar"></div>
+            </div>
+            <div id="splash-loading-percentage" class="splash-loading-percentage">0%</div>
+        </div>
+    </div>
+
+    <div class="page-container">
+        <!-- Main Premium Card -->
+        <div class="info-panel">
+            <div class="corner-accent top-right"></div>
+            <div class="corner-accent bottom-left"></div>
+
+            <div class="logo-section">
+                <img data-config-src="mallLogoPath" src="assets/images/malllogo.webp" alt="TheMall iCatalog Logo" class="mall-logo">
+                <div class="brand-text"><!-- config:mallTaglineEn -->YOUR GATE TO HAPPINESS<!-- /config:mallTaglineEn --></div>
+            </div>
+            
+            <div class="main-brand-section">
+                <h1 class="mall-name"><!-- config:mallNameEn -->The Mall<!-- /config:mallNameEn --></h1>
+                <span class="arabic-name"><!-- config:mallNameAr -->المول<!-- /config:mallNameAr --></span>
+                
+                <div class="divider-container">
+                    <div class="divider-line"></div>
+                    <div class="divider-diamond"></div>
+                    <div class="divider-line"></div>
+                </div>
+                
+                <div class="developer-section">
+                    <p class="dev-by">المطور العقاري</p>
+                    <p class="dev-name"><!-- config:developerNameEn -->The Company<!-- /config:developerNameEn --></p>
+                </div>
+            </div>
+
+            <div class="footer-section">
+                iCΛTALOG by <a href="https://marwasleem.netlify.app" target="_blank" rel="noopener noreferrer">MarwaSleem</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Logic and Navigation -->
+    <script src="global.js"></script>
+    <script src="nav.js"></script>
+
+    <!-- Splash loading screen controller -->
+    <script>
+        (function() {
+            const splash = document.getElementById('pwa-loading-splash');
+            const bar = document.getElementById('splash-loading-bar');
+            const percent = document.getElementById('splash-loading-percentage');
+
+            let done = false;
+
+            // Check if PWA is already fully loaded
+            const isPrecached = localStorage.getItem('pwa_precached_v14') === 'true';
+
+            function hideSplash() {
+                if (done) return;
+                done = true;
+                localStorage.setItem('pwa_precached_v14', 'true');
+                
+                if (bar) bar.style.width = '100%';
+                if (percent) percent.textContent = '100%';
+
+                setTimeout(() => {
+                    if (splash) {
+                        splash.classList.add('fade-out');
+                    }
+
+                    // Reload the page once if it's the very first precaching run
+                    // to force the newly active Service Worker to control the page.
+                    // This guarantees that all subsequent navigation clicks serve from cache in 0ms!
+                    if (!navigator.serviceWorker.controller) {
+                        window.location.reload();
+                    }
+                }, 400);
+            }
+
+            // Quick load transition for repeat visits to keep experience high-speed
+            if (isPrecached) {
+                if (splash) {
+                    splash.style.display = 'none';
+                    splash.style.transition = 'none';
+                    splash.classList.add('fade-out');
+                }
+                return;
+            }
+
+            function handleProgressUpdate(progress, status) {
+                if (bar) bar.style.width = `${progress}%`;
+                if (percent) percent.textContent = `${progress}%`;
+
+                if (progress >= 100 || status === 'complete') {
+                    hideSplash();
+                }
+            }
+
+            // 1. Monitor via modern BroadcastChannel (captures uncontrolled installation)
+            try {
+                const channel = new BroadcastChannel('pwa_precache_channel');
+                channel.onmessage = event => {
+                    if (event.data && event.data.type === 'SW_PRECACHE_PROGRESS') {
+                        handleProgressUpdate(event.data.progress, event.data.status);
+                    }
+                };
+            } catch(e) {
+                console.warn('[Cover] BroadcastChannel not supported:', e);
+            }
+
+            // 2. Monitor and Register via standard Service Worker API
+            if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+                // Monitor installation progress messages
+                navigator.serviceWorker.addEventListener('message', event => {
+                    if (event.data && event.data.type === 'SW_PRECACHE_PROGRESS') {
+                        handleProgressUpdate(event.data.progress, event.data.status);
+                    }
+                });
+
+                // Auto-register Service Worker to capture and control the client immediately
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => {
+                        console.log('[Cover] Service Worker registered:', reg.scope);
+                        // Check for updates frequently
+                        setInterval(() => reg.update(), 1000 * 60 * 10);
+                    })
+                    .catch(err => {
+                        console.warn('[Cover] SW registration failed:', err);
+                        hideSplash();
+                    });
+            } else {
+                // Service worker not supported or running on file:// protocol (local testing)
+                // Immediately bypass the loading screen so the app doesn't freeze.
+                console.warn('[Cover] Service Worker not supported or on file protocol. Bypassing loading screen.');
+                hideSplash();
+            }
+
+            // Safety fallback to prevent any freeze/hang
+            setTimeout(hideSplash, 45000);
+        })();
+    </script>
+</body>
+</html>
+

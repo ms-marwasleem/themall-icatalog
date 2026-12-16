@@ -1,0 +1,234 @@
+/* developer.css */
+
+html, body {
+    overflow: hidden !important;
+    height: 100vh !important;
+    height: 100svh !important;
+    touch-action: none !important;
+}
+
+.page-container.developer-page {
+    background: var(--page-bg);
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* 70% Image Background (LEFT) */
+.split-image-bg {
+    width: 70%;
+    height: 100%;
+    background-image: url('assets/images/DeveloperPageImage.webp');
+    background-size: cover;
+    background-position: left center; /* Align left so the main focus isn't covered by the card */
+    background-repeat: no-repeat;
+    order: 2;
+}
+
+/* 30% Side Panel (RIGHT) */
+.split-content-bg {
+    width: 30%;
+    height: 100%;
+    background-color: var(--page-bg);
+    display: flex;
+    flex-direction: column;
+    padding: 8vh 3vw;
+    position: relative;
+    z-index: 1;
+    border-right: 1px solid rgba(0,0,0,0.03);
+    order: 1;
+    overflow: hidden;
+}
+
+/* Watermark Logo 5% transparency, 3x big */
+.watermark-logo-bg {
+    position: absolute;
+    bottom: -10vh;
+    right: -5vw;
+    width: 75vw; 
+    opacity: 0.05;
+    z-index: -1;
+    pointer-events: none;
+    transform: rotate(-5deg);
+}
+
+.dev-header-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.card-logo-inline {
+    width: clamp(70px, 10vw, 120px);
+    height: auto;
+    object-fit: contain;
+    opacity: 0.9;
+}
+
+/* Removed old .developer-logo-main since it was relocated */
+
+.dev-subtitle {
+    font-family: var(--font-arabic);
+    font-size: clamp(0.7rem, 1.2vmin, 0.9rem);
+    color: var(--page-text);
+    margin-top: 1vh;
+    opacity: 0.5;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+
+/* Layout positioning - Centered on the 70/30 split line */
+.developer-card {
+    position: absolute;
+    top: 50%;
+    left: 70%; /* Centered precisely on the vertical split line */
+    transform: translate(-50%, -50%);
+    z-index: 10;
+    width: clamp(320px, 45vw, 600px);
+    height: auto;
+    min-height: 60vh; /* Reduced by 1/4 */
+    max-height: 85vh; /* Ensure it fits the screen height */
+    padding: clamp(20px, 4vh, 40px) clamp(15px, 2.5vw, 30px);
+    background: var(--se-card-bg);
+    backdrop-filter: var(--se-card-blur, blur(30px));
+    -webkit-backdrop-filter: var(--se-card-blur, blur(30px));
+    border: var(--se-card-border);
+    box-shadow: var(--se-card-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.15));
+    text-align: right; /* Aligned with text instead of centered */
+    border-radius: var(--se-card-radius, 4px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    color: var(--page-text);
+    overflow-y: auto; /* Scrollable if needed */
+    scrollbar-width: none; /* Hide scrollbars in Firefox */
+    -ms-overflow-style: none; /* Hide scrollbars in IE/Edge */
+    -webkit-overflow-scrolling: touch;
+}
+
+.developer-card::-webkit-scrollbar {
+    display: none; /* Hide scrollbars in Chrome/Safari/Edge */
+}
+
+/* Override title and text color for light glass */
+.developer-card .section-title,
+.developer-card .dev-description,
+.developer-card .feature-text {
+    color: var(--page-text);
+}
+
+.developer-card .dev-description {
+    opacity: 0.9;
+}
+
+/* Removed .card-header-top as it is no longer used */
+
+
+/* Animations matching cover page */
+.animate-item {
+    opacity: 0;
+    animation: fadeInUp 1s ease forwards;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+
+
+
+.card-header-inner {
+    margin-bottom: 3vh;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+}
+
+.header-text-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start; /* Right in RTL */
+}
+
+.section-title {
+    font-family: var(--font-arabic);
+    font-size: clamp(1.8rem, 5vmin, 2.8rem);
+    font-weight: 300;
+    line-height: 1.2;
+    color: var(--page-text);
+    margin-bottom: 0.8vh;
+}
+
+.title-underline {
+    width: 60px;
+    height: 3px;
+    background-color: var(--accent-color);
+    margin-right: 0;
+    margin-left: auto;
+}
+
+.dev-description {
+    font-family: var(--font-arabic);
+    font-size: clamp(0.95rem, 1.8vmin, 1.1rem);
+    line-height: 1.7;
+    color: var(--page-text);
+    text-align: justify;
+    opacity: 0.95;
+}
+
+.features-divider {
+    height: clamp(20px, 3vh, 40px);
+}
+
+.features-grid {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.feature-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.5vh;
+    flex: 1;
+    position: relative;
+}
+
+.feature-item:not(:first-child) {
+    border-right: 1px solid rgba(11, 29, 51, 0.15);
+}
+
+.feature-icon {
+    width: clamp(24px, 4vmin, 32px);
+    height: clamp(24px, 4vmin, 32px);
+    color: var(--accent-color);
+    stroke-width: 1.2;
+}
+
+.feature-text {
+    font-family: var(--font-arabic);
+    font-size: clamp(0.75rem, 1.5vmin, 0.85rem);
+    color: var(--page-text);
+    font-weight: 600;
+    line-height: 1.4;
+    max-width: 120px;
+}
+
+
