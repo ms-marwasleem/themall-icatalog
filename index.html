@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TheMall">
+<meta name="theme-color" content="#030821">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.webp">
+<title>TheMall iCatalog</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#030821;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;overscroll-behavior:none;touch-action:manipulation}
+#frame{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:#030821}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:4vmin}
+#start img{height:22vh;max-width:60vw;object-fit:contain}
+#go{font:inherit;font-size:max(18px,4.5vh);padding:1.6vh 6vh;border-radius:99px;border:2px solid #d4af37;background:transparent;color:#d4af37;cursor:pointer}
+#go:active{background:#d4af37;color:#030821}
+#hint,#ios{font-size:max(13px,2.8vh);opacity:.8;line-height:1.7;max-width:80vw}
+#ios{display:none;border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:1.5vh 3vh}
+#skip{display:none;font:inherit;font-size:max(12px,2.4vh);background:none;border:0;color:#fff;opacity:.6;text-decoration:underline;cursor:pointer}
+.rot{display:none;position:fixed;inset:0;z-index:99;background:#030821;flex-direction:column;align-items:center;justify-content:center;gap:2vh;font-size:22px}
+.rot svg{width:90px;height:90px;animation:r 2.5s ease-in-out infinite}
+@keyframes r{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#start .rot{display:flex}}
+</style>
+</head>
+<body>
+<div id="start">
+  <img src="./icons/icon-512.webp" alt="TheMall">
+  <button id="go">ابدأ الكتالوج · START</button>
+  <p id="hint">اضغط للدخول بوضع ملء الشاشة</p>
+  <div id="ios">على الآيفون: اضغط زر المشاركة <b>⬆︎</b> ثم <b>"إضافة إلى الشاشة الرئيسية"</b> وافتح الكتالوج من الأيقونة ليعمل بملء الشاشة.<br><span dir="ltr">Tap Share → Add to Home Screen, then open from the icon.</span></div>
+  <button id="skip">المتابعة بدون ملء الشاشة</button>
+  <div class="rot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01" stroke-linecap="round"/></svg><div>يرجى تدوير الجهاز<br><small>PLEASE ROTATE YOUR DEVICE</small></div></div>
+</div>
+<iframe id="frame" allow="fullscreen" allowfullscreen title="TheMall iCatalog"></iframe>
+<script>
+(function(){
+  var de=document.documentElement, frame=document.getElementById('frame'), start=document.getElementById('start');
+  var standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone===true;
+  var canFS = !!(de.requestFullscreen||de.webkitRequestFullscreen);
+  var isIPhone = /iPhone|iPod/.test(navigator.userAgent);
+  function open(){ start.style.display='none'; frame.style.display='block'; if(!frame.src) frame.src='./cover.html'; }
+  function lock(){ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(function(){}); }catch(e){} }
+  function goFS(){
+    var p; try{ p=(de.requestFullscreen||de.webkitRequestFullscreen).call(de); }catch(e){}
+    Promise.resolve(p).then(lock,function(){});
+  }
+  if(standalone){ open(); return; }
+  if(!canFS){ document.getElementById('hint').style.display='none'; document.getElementById('ios').style.display='block'; document.getElementById('skip').style.display='inline'; }
+  document.getElementById('go').onclick=function(){ if(canFS) goFS(); open(); };
+  document.getElementById('skip').onclick=open;
+  // If user exits fullscreen with Esc, keep catalog open; tapping anywhere is not forced.
+})();
+</script>
+</body>
+</html>

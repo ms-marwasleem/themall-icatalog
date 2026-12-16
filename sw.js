@@ -15,6 +15,7 @@ const API_FUNCTIONS_URL = './.netlify/functions/data';
 const PRECACHE_ASSETS = [
     './',
     './landpage.html',
+    './index.html',
     './cover.html',
     './developer.html',
     './mall.html',

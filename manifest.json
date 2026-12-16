@@ -2,7 +2,7 @@
   "name": "iCatalog",
   "short_name": "iCatalog",
   "description": "Interactive Real Estate Catalog — TheMall iCatalog",
-  "start_url": "./cover.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
