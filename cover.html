@@ -319,7 +319,7 @@
             background: linear-gradient(90deg, #dfa843 0%, #fef1b2 50%, #dfa843 100%);
             border-radius: 10px;
             width: 0%;
-            transition: width 0.15s linear;
+            transition: none;
             box-shadow: 0 0 10px rgba(223, 168, 67, 0.8);
         }
 
@@ -411,24 +411,39 @@
             // Check if PWA is already fully loaded
             const isPrecached = localStorage.getItem('pwa_precached_v15') === 'true';
 
-            function hideSplash() {
+            // Smooth progress: the shown value eases toward the real value
+            // (service-worker progress) and creeps forward slowly so it never looks stuck.
+            let shown = 0, real = 0, finishing = false, t0 = performance.now();
+            function paint() {
+                const v = Math.floor(shown);
+                if (bar) bar.style.width = v + '%';
+                if (percent) percent.textContent = v + '%';
+            }
+            function tick(now) {
+                if (done) return;
+                const elapsed = now - t0;
+                // creep target: reaches ~90% over ~2.5s while waiting for real progress
+                const creep = Math.min(90, 90 * (1 - Math.exp(-elapsed / 900)));
+                const target = finishing ? 100 : Math.min(95, Math.max(real, creep));
+                const speed = finishing ? 0.22 : 0.12;
+                shown += (target - shown) * speed + (finishing ? 0.6 : 0.05);
+                if (shown > target) shown = target;
+                paint();
+                if (finishing && shown >= 99.5) { shown = 100; paint(); finish(); return; }
+                requestAnimationFrame(tick);
+            }
+            function finish() {
                 if (done) return;
                 done = true;
                 localStorage.setItem('pwa_precached_v15', 'true');
-                
-                if (bar) bar.style.width = '100%';
-                if (percent) percent.textContent = '100%';
-
-                setTimeout(() => {
-                    if (splash) {
-                        splash.classList.add('fade-out');
-                    }
-
-                }, 80);
+                setTimeout(() => { if (splash) splash.classList.add('fade-out'); }, 120);
             }
+            function hideSplash() { finishing = true; }
+            requestAnimationFrame(tick);
 
             // Quick load transition for repeat visits to keep experience high-speed
             if (isPrecached) {
+                done = true;
                 if (splash) {
                     splash.style.display = 'none';
                     splash.style.transition = 'none';
@@ -438,9 +453,7 @@
             }
 
             function handleProgressUpdate(progress, status) {
-                if (bar) bar.style.width = `${progress}%`;
-                if (percent) percent.textContent = `${progress}%`;
-
+                if (progress > real) real = progress;
                 if (progress >= 100 || status === 'complete') {
                     hideSplash();
                 }

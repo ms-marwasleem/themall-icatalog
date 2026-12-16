@@ -37,7 +37,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#03082
   <img src="./icons/icon-512.webp" alt="TheMall">
   <button id="go">افتح الكتالوج . Open iCATALOG</button>
   <p id="hint">اضغط للدخول بوضع ملء الشاشة</p>
-  <div id="ios"><h3>لتحميل الكتالوج</h3><p>من إعدادات المتصفح اضغط على زر المشاركة (Share)، ثم إضافة إلى الشاشة الرئيسية، ثم افتح أيقونة الكتالوج من شاشة الموبايل.</p></div>
+  <div id="ios"><h3>لتحميل الكتالوج</h3><p id="iosTxt">من إعدادات المتصفح اضغط على زر المشاركة (Share)، ثم إضافة إلى الشاشة الرئيسية (Add to Home Screen)، ثم افتح أيقونة الكتالوج من شاشة الموبايل.</p></div>
   <button id="skip">أو فتح الكتالوج داخل المتصفح</button>
   <div class="rot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01" stroke-linecap="round"/></svg><div>يرجى تدوير الجهاز<br><small>PLEASE ROTATE YOUR DEVICE</small></div></div>
 </div>
@@ -63,6 +63,18 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#03082
   if(canFS && !standalone) fsb.style.display='flex';
   if(standalone){ open(); return; }
   if(isIPhone){ document.getElementById('go').style.display='none'; }
+  // Platform-specific instructions when browser can't go fullscreen (all iPhone browsers, in-app browsers, some desktop/Android browsers)
+  var ua=navigator.userAgent, isAndroid=/Android/i.test(ua), isIPad=/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var isMac=/Mac/.test(navigator.platform)&&!isIPad, inApp=/FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|; wv\)/i.test(ua);
+  function msg(){
+    if(inApp) return 'افتح الرابط من متصفح الموبايل (Chrome أو Safari) من قائمة ⋮ ثم "فتح في المتصفح" (Open in browser)، وبعدها اختر إضافة إلى الشاشة الرئيسية (Add to Home Screen).';
+    if(isIPhone||isIPad) return 'من إعدادات المتصفح اضغط على زر المشاركة (Share)، ثم إضافة إلى الشاشة الرئيسية (Add to Home Screen)، ثم افتح أيقونة الكتالوج من شاشة الموبايل.';
+    if(isAndroid) return 'من قائمة المتصفح ⋮ اختر إضافة إلى الشاشة الرئيسية (Add to Home screen) أو تثبيت التطبيق (Install app)، ثم افتح أيقونة الكتالوج من شاشة الموبايل.';
+    return isMac ? 'اضغط Control + Command + F لملء الشاشة (Full Screen)، أو من قائمة المتصفح اختر تثبيت التطبيق (Install app).'
+                 : 'اضغط F11 لملء الشاشة (Full Screen)، أو من شريط العنوان اختر تثبيت التطبيق (Install app).';
+  }
+  document.getElementById('iosTxt').textContent=msg();
+  if(inApp) canFS=false;
   if(!canFS||isIPhone){ document.getElementById('hint').style.display='none'; document.getElementById('ios').style.display='block'; document.getElementById('skip').style.display='inline'; }
   document.getElementById('go').onclick=function(){ if(canFS) goFS(); open(); };
   document.getElementById('skip').onclick=open;

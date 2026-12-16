@@ -277,6 +277,9 @@
         .unit-dd-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:clamp(8px,1.6vmin,14px) clamp(12px,2vmin,20px); font-size:clamp(.9rem,2.2vmin,1.2rem); color:var(--primary-color); border-bottom:1px solid rgba(0,0,0,.06); cursor:pointer; }
         .unit-dd-item:last-child { border-bottom:none; }
         .unit-dd-item:hover { background:rgba(0,0,0,.04); }
+        .dd-pos { opacity:.75; margin-inline-start:6px; }
+        .unit-dd-btn { padding-inline-end:clamp(36px,6vmin,54px) !important; }
+        .unit-dd-btn .st-label { margin-inline-end:6px; }
         .st-label { font-size:.85em; font-weight:600; white-space:nowrap; }
         .st-available { --st:#2e9e4f; } .st-reserved { --st:#8a8f98; } .st-sold { --st:#d6453d; }
         .st-label { color: var(--st); }
@@ -416,6 +419,7 @@
                     const opt = document.createElement('option');
                     opt.value = u.code;
                     opt.textContent = `${u.code} (${u.area} m2)`;
+                    opt.dataset.pos = u.position || '';
                     select.appendChild(opt);
                 });
             
@@ -440,7 +444,7 @@
             const mk = (code, label, u) => {
                 const it = document.createElement('div');
                 it.className = 'unit-dd-item' + (u ? ' ' + statusClass(statusText(u)) : '');
-                it.innerHTML = `<span>${label}</span>` + (u ? `<span class="st-label">${statusText(u)}</span>` : '');
+                it.innerHTML = `<span>${label}${u && u.position ? ' <span class="dd-pos">' + u.position + '</span>' : ''}</span>` + (u ? `<span class="st-label">${statusText(u)}</span>` : '');
                 it.onclick = () => {
                     select.value = code;
                     dd.classList.remove('open');
@@ -470,14 +474,12 @@
                 return;
             }
             const st = statusText(u), cls = statusClass(st);
-            lbl.textContent = `${u.code} (${u.area} m2)`;
+            lbl.innerHTML = `${u.code} (${u.area} m2)` + (u.position ? ` <span class="dd-pos">${u.position}</span>` : '');
             stEl.textContent = st; stEl.className = 'st-label ' + cls;
             const cats = (u.categories && u.categories.length ? u.categories : (u.category ? [u.category] : [])).map(c => `<span class="chip">${c}</span>`).join(' ');
             box.className = 'unit-info show ' + cls;
             box.innerHTML = `
-                <div class="info-item"><span>موقع الوحدة:</span><span class="chip">${u.position || '-'}</span></div>
-                ${cats ? `<div class="info-item"><span>النشاطات المتاحة:</span>${cats}</div>` : ''}
-                <div class="info-item"><span>الحالة:</span><span class="chip status">${st}</span></div>`;
+                ${cats ? `<div class="info-item"><span>النشاطات المتاحة:</span>${cats}</div>` : ''}`;
         }
 
         // ── STATUS INDICATOR ─────────────────────────────────────────────────────
