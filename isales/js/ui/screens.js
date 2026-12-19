@@ -1,0 +1,148 @@
+import { h, s, countTo } from './dom.js';
+import { icon } from './icons.js';
+import { t } from '../i18n.js';
+import { state, data, set, bounds, floorUnits } from '../store.js';
+import { planView } from './planView.js';
+import { floorPanel, unitPanel, shortlistPanel, addToShortlist } from './panels.js';
+import { filterUnits } from '../core/filters.js';
+import { listPrice } from '../core/pricing.js';
+import { money, millions, nf } from '../core/format.js';
+
+const FLOORS = () => data.project.floors.map(f => f.code);
+const legend = () => h('div.legend', {}, ['available', 'reserved', 'sold'].map(k => h('span.st-' + k, {}, h('i.dot'), t()[k])));
+const lettersEl = (active, onPick, enabled = FLOORS()) => h('div.letters', {}, ['R', '2', ...[...FLOORS()].reverse(), 'P'].map(c =>
+  h('button' + (active.includes(c) ? '.on' : ''), { disabled: !FLOORS().includes(c) || !enabled.includes(c), onclick: () => onPick(c) }, c)));
+
+/* ---------------- HOME ---------------- */
+export function home(content) {
+  const T = t(), P = data.project; let i = 0;
+  const slides = P.cover.map((n, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url(assets/photos/${n}.webp)` } }));
+  const dots = P.cover.map((_, k) => h('i' + (k ? '' : '.on')));
+  const total = Object.keys(data.units).length;
+  const el = h('div.home.screen', {}, h('div.slides', {}, slides),
+    h('div.stats', {}, [[P.stats.floors, T.stat_floors], [total, T.stat_units], [P.stats.restrooms, T.stat_wc], [P.stats.fountain, T.stat_fountain]].map(([n, l], k) =>
+      h('div.sc', { style: { animationDelay: .15 + k * .12 + 's' } }, h('b.num', {}, String(n)), h('span', {}, l)))),
+    h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.stat_floors === 'floors' ? P.stats.floors + ' floors' : P.stats.floors + ' أدوار'} · ${T.unitsN(total)}`)),
+    h('div.feats', {}, T.feats.map(f => h('span.pill', {}, f))), h('div.dots', {}, dots));
+  const timer = setInterval(() => { slides[i].classList.remove('on'); dots[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); dots[i].classList.add('on'); }, 5000);
+  content.append(el); return { update() {}, destroy: () => clearInterval(timer) };
+}
+
+/* ---------------- GALLERY ---------------- */
+export function gallery(content) {
+  const P = data.project; let i = 0;
+  const main = h('div.main'), count = h('div.count'), thumbs = h('div.thumbs');
+  function draw() {
+    main.replaceChildren(h('img', { src: `assets/photos/${P.photos[i]}.webp`, alt: '' }), count);
+    count.textContent = `${i + 1} / ${P.photos.length}`;
+    thumbs.replaceChildren(...P.photos.map((n, k) => h('button' + (k === i ? '.on' : ''), { onclick: () => { i = k; draw(); } }, h('img', { src: `assets/photos/${n}.webp`, loading: 'lazy' }))));
+  }
+  draw(); content.append(h('div.gallery.screen', {}, main, thumbs)); return { update() {} };
+}
+
+/* ---------------- LOCATION ---------------- */
+const KM = { mosque: 'mosque', school: 'school', metro: 'metro', hospital: 'hospital', club: 'club' };
+export function location(content) {
+  const P = data.project, T = t(); let sel = null;
+  const stage = h('div.loc'), panel = h('div.panel');
+  content.classList.add('with-panel'); content.append(h('div.screen-wrap', {}, panel, h('div'), stage));
+  content.children[0].children[1].className = 'letters'; content.children[0].children[1].style.visibility = 'hidden';
+  function draw() {
+    const pin = P.mapPin, lm = P.landmarks.find(l => l.id === sel);
+    const route = lm ? (() => { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15; const len = 140;
+      return s('svg', { class: 'route', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, s('path', { class: 'route-line', style: `--len:${len}`, 'vector-effect': 'non-scaling-stroke', d: `M${pin.x} ${pin.y} Q${mx} ${my} ${lm.x} ${lm.y}` })); })() : null;
+    stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: 'url(assets/photos/map.webp)' } }), route,
+      ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind]) }), h('span', {}, T.lm[l.id]))),
+      h('div.pin', { style: { left: pin.x + '%', top: pin.y + '%' } }, h('div.c', { style: { backgroundImage: 'url(assets/photos/cover.webp)' } }), h('span', {}, P.name)),
+      lm ? h('div.dist', { style: { left: lm.x + '%', top: lm.y + '%' } }, T.by_car(lm.km, lm.min)) : null);
+    panel.replaceChildren(h('div.swap', {}, h('div.ph', {}, h('h2', {}, T.nearby)), h('div.rows', {}, P.landmarks.map(l =>
+      h('button.lm-row' + (l.id === sel ? '.on' : ''), { onclick: () => { sel = l.id; draw(); } }, h('span', { html: icon(KM[l.kind]) }), T.lm[l.id], h('span.d.num', {}, `${l.km} ${T.by_car(0, 0).includes('كم') ? 'كم' : 'km'}`))))));
+  }
+  draw(); return { update: draw };
+}
+
+/* ---------------- FLOORS ---------------- */
+export function floors(content) {
+  content.classList.add('with-panel');
+  const plan = {}; let sig = '', bubble;
+  const stageHead = h('div.stage-head'), planWrap = h('div.plan-wrap'), stage = h('div.stage', {}, stageHead, planWrap), panel = h('div.panel'); let letters = h('div');
+  content.append(h('div.screen-wrap', {}, panel, letters, stage));
+  function update() {
+    const T = t(), f = state.floor, us = floorUnits(f);
+    stageHead.replaceChildren(h('div', {}, h('h2', {}, T.floorNames[f]), h('div.sub', {}, `${T.unitsN(us.length)} · ${T.allUnits}`)), legend());
+    if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren((plan[f] = plan[f] || planView(f, { onPick: code => set({ selected: code, panel: code ? 'unit' : 'floor', showShortlist: false }) })).el); plan.cur = f; }
+    plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : .22, selected: u.code === state.selected }));
+    const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false })); letters.replaceWith(l2); letters = l2;
+    const key = [state.showShortlist, state.selected, state.panel, f, state.shortlist.length, t().home, state.selected && data.units[state.selected].status].join('|');
+    if (key !== sig) { sig = key; panel.replaceChildren(state.showShortlist ? shortlistPanel() : state.selected ? unitPanel(state.selected, state.panel) : floorPanel()); }
+  }
+  update(); return { update };
+}
+
+/* ---------------- CALCULATOR ---------------- */
+export function calc(content) {
+  content.classList.add('with-panel', 'wide');
+  const F = state.filters, T0 = () => t();
+  const plans = {}; let zoom = null, picked = null, sig = '', bubble = null;
+  const stage = h('div.stage'), panel = h('div.panel'); let letters = h('div'); const tilesEl = h('div.tiles'), head = h('div.stage-head');
+  stage.append(head, tilesEl);
+  content.append(h('div.screen-wrap', {}, panel, letters, stage));
+  const results = () => filterUnits(data.units, F, data.project.plans.filter(p => F.years == null || p.years === F.years));
+  const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
+  const fmtM = v => millions(v);
+
+  function dual(min, max, val, onchange, step) {
+    const a = h('input', { type: 'range', min, max, step, value: val[0] }), b = h('input', { type: 'range', min, max, step, value: val[1] }), fill = h('div.fill');
+    const paint = () => { const lo = +a.value, hi = +b.value; fill.style.left = ((lo - min) / (max - min) * 100) + '%'; fill.style.right = (100 - (hi - min) / (max - min) * 100) + '%'; };
+    const upd = () => { let lo = +a.value, hi = +b.value; if (lo > hi) [lo, hi] = [hi, lo]; paint(); onchange([lo, hi]); };
+    a.addEventListener('input', upd); b.addEventListener('input', upd); paint();
+    return h('div.dual', {}, h('div.track'), fill, a, b);
+  }
+  function buildPanel() {
+    const T = T0(), res = results();
+    const badge = h('span.pill.teal.num-badge', {}, T.matching(res.length));
+    const box = h('div.res-box', {}, h('table.res-table', {}, h('thead', {}, h('tr', {}, [T.unitCol, T.floor, T.area, T.price].map(x => h('th', {}, x)))),
+      h('tbody', {}, res.map(u => h('tr.rr', { onclick: () => { picked = u.code; zoom = u.floor; set({}); } }, h('td.cd.num', {}, u.code), h('td.num', {}, u.floor), h('td', {}, `${u.area} ${T.meter}`), h('td.pr', {}, `${millions(listPrice(u))} ${T.million}`))))));
+    const priceLbl = h('span.tiny.num'), areaLbl = h('span.tiny.num');
+    const lab = () => { priceLbl.textContent = `${fmtM(F.price[0])} - ${fmtM(F.price[1])} ${T.million}`; areaLbl.textContent = `${F.area[0]} - ${F.area[1]} ${T.meter}`; };
+    lab();
+    const refreshOnly = () => { lab(); const r = results(); badge.textContent = T.matching(r.length); box.replaceWith(); drawStage(); /* results table & stage update below */ panelTable(); };
+    let tableHost = box; const panelTable = () => { const nb = h('div.res-box', {}, h('table.res-table', {}, h('thead', {}, h('tr', {}, [T.unitCol, T.floor, T.area, T.price].map(x => h('th', {}, x)))), h('tbody', {}, results().map(u => h('tr.rr', { onclick: () => { picked = u.code; zoom = u.floor; drawStage(); } }, h('td.cd.num', {}, u.code), h('td.num', {}, u.floor), h('td', {}, `${u.area} ${T.meter}`), h('td.pr', {}, `${millions(listPrice(u))} ${T.million}`)))))); tableHost.replaceWith(nb); tableHost = nb; };
+    const actChips = Object.keys(T.actNames), floorsC = FLOORS();
+    const rowsEl = h('div.swap', { style: { gap: '1.4rem' } },
+      h('div.ph', {}, h('h2', {}, T.calc), badge), tableHost,
+      h('div.fl', {}, h('label', {}, T.price, priceLbl), dual(bounds.price[0], bounds.price[1], F.price, v => { F.price = v; refreshOnly(); }, 50000)),
+      h('div.fl', {}, h('label', {}, T.area, areaLbl), dual(bounds.area[0], bounds.area[1], F.area, v => { F.area = v; refreshOnly(); }, 1)),
+      h('div.fl', {}, h('label', {}, T.activity), h('div.chips', {}, chip(T.all, !F.acts.size, () => { F.acts.clear(); redraw(); }), actChips.map(a => chip(T.actNames[a], F.acts.has(a), () => { F.acts.has(a) ? F.acts.delete(a) : F.acts.add(a); redraw(); })))),
+      h('div.fl', {}, h('label', {}, T.floor), h('div.chips', {}, chip(T.all, !F.floor, () => { F.floor = null; zoom = null; redraw(); }), floorsC.map(c => chip(c, F.floor === c, () => { F.floor = c; zoom = null; redraw(); })))),
+      h('div.fl', {}, h('label', {}, T.position), h('div.chips', {}, chip(T.all, !F.pos, () => { F.pos = null; redraw(); }), chip(T.front, F.pos === 'front', () => { F.pos = 'front'; redraw(); }), chip(T.back, F.pos === 'back', () => { F.pos = 'back'; redraw(); }))),
+      h('div.fl', {}, h('label', {}, T.payYears), h('div.chips', {}, chip(T.all, F.years == null, () => { F.years = null; redraw(); }), data.project.plans.map(p => chip(p.kind === 'cash' ? T.cash : p.years, F.years === p.years, () => { F.years = p.years; redraw(); })))));
+    return rowsEl;
+  }
+  const redraw = () => { panel.replaceChildren(buildPanel()); drawStage(); };
+  function drawStage() {
+    const T = t(), res = results(), fl = [...new Set(res.map(u => u.floor))], shown = zoom ? [zoom] : fl;
+    head.replaceChildren(h('div', {}, h('h2', {}, zoom ? T.floorNames[zoom] : T.calc), h('div.sub', { style: { color: 'var(--teal)' } }, T.matching(zoom ? res.filter(u => u.floor === zoom).length : res.length))), legend());
+    tilesEl.className = 'tiles n' + Math.max(1, shown.length); bubble?.remove();
+    tilesEl.replaceChildren(...shown.map(f => {
+      const pv = planView(f, { onPick: async code => { picked = code && res.some(u => u.code === code) ? code : null; paint(); } });
+      const tile = h('div.tile', {}, pv.el, h('div.fb', {}, f)); tile._pv = pv; tile._f = f; return tile;
+    }));
+    paint();
+    letters.replaceWith(lettersEl(shown, c => { zoom = zoom === c ? null : c; picked = null; drawStage(); }, fl.length ? fl : FLOORS())); letters = content.querySelector('.letters');
+  }
+  async function paint() {
+    const res = results(), set_ = new Set(res.map(u => u.code));
+    for (const tile of tilesEl.children) tile._pv.update(u => set_.has(u.code) ? { opacity: u.code === picked ? 1 : .5, selected: u.code === picked } : { opacity: 0 });
+    bubble?.remove(); bubble = null;
+    if (picked) {
+      const tile = [...tilesEl.children].find(x => x._f === data.units[picked].floor); if (!tile) return;
+      const u = data.units[picked], T = t(), p = await tile._pv.anchor(picked, stage);
+      bubble = h('div.bubble', { style: { left: p.x + 'px', top: p.y + 'px' } }, h('div', {}, h('b.num', {}, `${T.unit} ${picked}`), ' ', h('span.status-badge.st-' + u.status, { style: { height: '2.4rem', fontSize: '1.3rem' } }, T[u.status])),
+        h('div', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back}`), h('div.pr', {}, money(listPrice(u))), h('div', {}, u.acts.map(a => T.actNames[a]).join(' · ')));
+      stage.append(bubble);
+    }
+  }
+  redraw(); return { update() { /* keep local state; refresh on live data change */ if (sig !== t().home + JSON.stringify(Object.values(data.units).map(u => u.status))) { sig = t().home + JSON.stringify(Object.values(data.units).map(u => u.status)); redraw(); } } };
+}
+export { shortlistPanel };

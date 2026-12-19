@@ -1,0 +1,11 @@
+# iSALES (prototype — phase 1)
+
+Sales-staff tool for a real-estate project. Static ES modules, no build step. Runs with `python3 -m http.server` inside this folder.
+
+- `css/` — iSALES design system (tokens → base → components/screens). Independent from iCATALOG's styling.
+- `js/core/` — pure business logic (pricing, payment plans, permissions, calculator filters). No DOM.
+- `js/data/` — mock project data (same shape the shared dashboard will serve).
+- `js/ui/` — screens and components.  `js/store.js` — state.  `js/i18n.js` — AR/EN.
+- Unit shapes come from the existing iCATALOG floor-plan masks (`assets/plans`, `assets/plan-bg`).
+
+Phase 1 uses local mock data; dashboard API, live sync, login and offline caching come in later phases.

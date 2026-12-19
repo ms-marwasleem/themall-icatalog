@@ -1,0 +1,16 @@
+/* iSALES design system — tokens. Independent from iCATALOG's design system. */
+:root{
+  --bg-top:#222C48; --bg-bottom:#141B2E;
+  --panel:rgba(22,29,48,.92); --panel-solid:#161D30; --panel-border:rgba(255,255,255,.16);
+  --card:#222B44; --line:rgba(255,255,255,.13);
+  --btn:#242E4A; --btn-border:rgba(255,255,255,.27); --primary:#5470BA;
+  --nav-bg:rgba(18,24,40,.92); --nav-active:#283352;
+  --text:#ECEFF7; --text-2:#96A0BA; --text-3:#6A7490; --silver:#B0B8CA;
+  --gold:#E2BC70; --gold-dark:#B08C4A; --teal:#56C8B0;
+  --st-available:#48C484; --st-sold:#DE5454; --st-reserved:#9CA2B2;
+  --plan-floor:#F7F4ED;
+  --unit-idle:.22; --unit-match:.5; --unit-selected:1;
+  --r-panel:2rem; --r-btn:1.2rem; --r-nav:2.2rem;
+  --font-ui:'Alexandria','Segoe UI',system-ui,sans-serif; --font-display:'Marcellus',serif;
+  --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;
+}

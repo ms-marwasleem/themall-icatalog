@@ -1,0 +1,15 @@
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:min(calc(100vw/176),calc(100vh/90));background:#0c1120}
+@media (orientation:portrait){html{font-size:calc(100vw/40)}}
+body{font-family:var(--font-ui);font-weight:300;color:var(--text);background:#0c1120;overflow:hidden;height:100vh;height:100dvh;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+[hidden]{display:none!important}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.display{font-family:var(--font-display);letter-spacing:.35rem}
+svg.i{width:2.2rem;height:2.2rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(1.2rem)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes kenburns{from{transform:scale(1.02)}to{transform:scale(1.12) translate(-1%,-1%)}}
+@keyframes glow{0%,100%{filter:drop-shadow(0 0 .6rem var(--glow,#48C484))}50%{filter:drop-shadow(0 0 1.6rem var(--glow,#48C484))}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
