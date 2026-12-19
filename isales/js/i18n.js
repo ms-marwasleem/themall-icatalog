@@ -38,7 +38,7 @@ const D = {
     feats: ['Play area', 'Prayer room', '300-car garage', 'Dancing fountain'], lm: { mosque: 'Al-Rahman Mosque', school: 'Excellence School', metro: 'Metro station', hospital: 'Salam Hospital', club: 'Sun Club' }
   }
 };
-let lang = localStorage.getItem('isales.lang') || 'ar';
+let lang = 'ar'; try { lang = localStorage.getItem('isales.lang') || 'ar'; } catch (e) {}
 export const getLang = () => lang;
-export function setLang(l) { lang = l; localStorage.setItem('isales.lang', l); document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; }
+export function setLang(l) { lang = l; try { localStorage.setItem('isales.lang', l); } catch (e) {} document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; }
 export const t = () => D[lang];
