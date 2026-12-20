@@ -6,8 +6,8 @@
   "description": "TheMall: iCATALOG + iSALES on one Cloudflare Worker",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "dev:isales": "npm run build && wrangler dev -c wrangler.isales.jsonc",
+    "dev:icatalog": "npm run build && wrangler dev -c wrangler.icatalog.jsonc"
   },
   "devDependencies": {
     "wrangler": "^4.45.0"

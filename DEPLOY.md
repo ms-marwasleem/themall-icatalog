@@ -1,15 +1,13 @@
-# Deploying THE MALL (iCATALOG + iSALES) on Cloudflare
+# Deploying THE MALL on Cloudflare
 
-One Cloudflare Worker serves both tools and the shared data:
+Two Cloudflare projects built from this repo, sharing ONE D1 database (`themall`):
 
-- `/icatalog/` — iCATALOG (files in the repo root)
-- `/isales/` — iSALES (folder `isales/`)
-- `/api/*` — shared data in a D1 database: iSALES users/units/plans/settings, iCATALOG catalog data. iCATALOG reads units, status, area, prices and plans from the iSALES dashboard.
+| Project (Worker) | Config | Site | Data |
+| --- | --- | --- | --- |
+| `isales` | `wrangler.isales.jsonc` | `isales/` | `/api/isales/*` (users, units, plans, settings) |
+| `icatalog` | `wrangler.icatalog.jsonc` | repo root files | `GET /api/data` (derived from the iSALES dashboard; no admin panel of its own) |
 
-Build: `npm run build` (assembles `dist/`). Deploy: `npm run deploy` or Cloudflare "Workers Builds" connected to this repo
-(build command `npm run build`, deploy command `npx wrangler deploy`).
+Each project: build command `npm run build`, deploy command `npx wrangler deploy -c wrangler.<name>.jsonc`.
+Secret `ADMIN_PASSWORD` on the `isales` project = first-time setup key (and signs sessions). First time only: open `https://<isales host>/setup.html`.
 
-Required secret: `ADMIN_PASSWORD` (iSALES first-time setup key; also signs login sessions).
-First time only: open `/isales/setup.html`, enter the key, and create the admin account.
-
-Known limits (next steps): no real email sending (forgot-password / email-change codes), uploaded photos live inside the D1 document (about 2 MB total) until R2 is enabled, near-real-time sync is by polling every 5 s.
+Known limits: no email sending yet, uploaded photos live in the D1 document (~2 MB) until R2, sync by polling every 5 s.
