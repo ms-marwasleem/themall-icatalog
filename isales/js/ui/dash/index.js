@@ -5,18 +5,20 @@ import { overview } from './overview.js';
 import { employees } from './employees.js';
 import { unitsPage } from './units.js';
 import { plansPage } from './plans.js';
+import { ppmPage } from './ppm.js';
+import { locationsPage } from './locations.js';
 import { customPage } from './custom.js';
 import { projectPage } from './project.js';
 import { approvals, pendingFor } from './approvals.js';
 import { auditPage } from './audit.js';
 import { profile } from './profile.js';
 
-const PAGES = { overview, employees, units: unitsPage, plans: plansPage, custom: customPage, project: projectPage, approvals, audit: auditPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, approvals, audit: auditPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'plans', 'custom', 'project', 'approvals', 'audit', 'profile'];
-  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'audit', 'profile'];
-  return ['units', ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'profile'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'approvals', 'audit', 'profile'];
+  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'audit', 'profile'];
+  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'profile'];
 };
 let lastTab = null;
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */

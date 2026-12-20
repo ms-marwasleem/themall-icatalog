@@ -6,12 +6,13 @@ import { notice } from './dialog.js';
 import { customQuote, customYears, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
 import { miniPlan } from './planView.js';
 import { openComparison } from './comparison.js';
-import { planOf, entryInfo, FREQ, defaultPickId, orderedPicks } from './planinfo.js';
+import { planOf, entryInfo, FREQ, defaultPickId, orderedPicks, locLabel } from './planinfo.js';
+import { ppmFor, discountPct } from '../data/db.js';
 
 export { planOf };
-const plans = () => data.project.plans;
+const plans = u => u ? data.project.plans.filter(p => ppmFor(u, p.id) > 0) : data.project.plans; // plans with no price for this unit are hidden
 const flat = (...k) => k.flat(Infinity).filter(x => x != null && x !== false);
-const planTab = p => p.kind === 'cash' ? [t().cash, t().discount(p.discountPct)] : [t().years(p.years), t().downPct(p.down)];
+const planTab = p => p.kind === 'cash' ? [t().cash, t().downPct(100)] : [t().years(p.years), t().downPct(p.down)];
 
 /* ---------- shortlist + picked plans (one source of truth for unit panel and shortlist) ---------- */
 export const inShortlist = code => state.shortlist.some(x => x.code === code);
@@ -61,7 +62,7 @@ function planCard(u, e) {
   const T = t(), i = entryInfo(u, e), q = i.q;
   return h('div.pcard', {}, h('div.pc-h', {}, h('b', {}, i.name), h('span', {}, i.sub)),
     kv(T.total, money(q.total)),
-    ...(q.count ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count}` : '')), kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : []));
+    ...(!q.cash ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count} · ${FREQ()[x.every]}` : '')), ...(q.count ? [kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : [kv(T.noInst, ''), ...(q.rest > 0 ? [kv(T.remaining, money(q.rest))] : [])])] : []));
 }
 
 /* ---------- custom plan builder (rules come from the dashboard) ---------- */
@@ -123,15 +124,16 @@ export function unitPanel(code, mode) {
     h('button.btn' + (it ? '.danger' : '.primary'), { onclick: () => toggleShort(code) }, it ? T.removeShort : T.addShort),
     h('button.btn', { onclick: () => { if (!it) toggleShort(code); if (inShortlist(code)) sendToClient(); } }, T.sendClient));
   if (mode === 'unit') {
-    const cards = h('div.cards3', {}, [[T.area, `${u.area}`, T.m2], [T.dims, `${u.dims[0]}×${u.dims[1]}`, ''], [T.position, u.front ? T.front : T.back, '']].map(([l, v, un], i) =>
+    const cards = h('div.cards3', {}, [[T.area, `${u.area}`, T.m2], [T.dims, `${u.dims[0]}×${u.dims[1]}`, ''], [T.position, locLabel(u), '']].map(([l, v, un], i) =>
       h('div.stat', { style: { animation: `fadeUp .4s ${i * .07}s var(--ease) both` } }, h('div.l', {}, l), h('div.v', {}, h('span' + (i === 2 ? '' : '.num'), {}, v), un ? h('small', {}, ' ' + un) : null))));
     wrap.append(unitHead(u, code), cards, h('div.sub', {}, T.activity), h('div.chips', {}, u.acts.map(a => h('span.pill', {}, T.actNames[a]))),
       h('button.btn.gold', { style: { marginTop: 'auto' }, onclick: () => set({ panel: 'price' }) }, T.priceAndPlans), actions);
     return wrap;
   }
   // price mode: ready plans on top (read-only details, multi-select); custom plan = its own button that slides a collapsed panel down
-  if (!picks(code).length && u.status === 'available') picks(code).push({ id: defaultPickId() });
-  const chosen = plans().filter(p => hasPick(code, p.id));
+  const okPlans = plans(u), dp = defaultPickId();
+  if (!picks(code).length && u.status === 'available') picks(code).push({ id: okPlans.some(p => p.id === dp) ? dp : (okPlans[0] || { id: dp }).id });
+  const chosen = okPlans.filter(p => hasPick(code, p.id));
   const custom = data.user.perms.customPlan ? (() => {
     const box = h('div.cpbox' + (state.cpOpen ? '.open' : ''), {}, h('div.cpin', {}, customBuilder(u, code)));
     const btn = h('button.btn.cpbtn' + (state.cpOpen ? '.on' : ''), { onclick: () => { state.cpOpen = !state.cpOpen; box.classList.toggle('open', state.cpOpen); btn.classList.toggle('on', state.cpOpen); btn.querySelector('span').textContent = state.cpOpen ? T.customClose : T.customOpen; } },
@@ -139,10 +141,11 @@ export function unitPanel(code, mode) {
     return [btn, box];
   })() : null;
   wrap.append(...flat(unitHead(u, code),
-    h('div.pricebox', {}, h('div.sub', {}, T.listPrice), h('div.price', {}, h('span.num', {}, nf(listPrice(u))), h('small', {}, T.egp)),
-      h('div.sub', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back} · ${T.pricePerM} `, h('span.num', {}, nf(u.ppm2)), ` ${T.egp}`)),
+    h('div.pricebox', {}, h('div.sub', {}, T.listPrice), h('div.price', {}, ...(discountPct(code) ? [h('s.was.num', {}, nf(listPrice(u))), ' '] : []), h('span.num', {}, nf(Math.round(listPrice(u) * (1 - discountPct(code) / 100)))), h('small', {}, T.egp)),
+      discountPct(code) ? h('div.sub.disc', {}, T.discApproved(discountPct(code))) : null,
+      h('div.sub', {}, `${u.area} ${T.m2} · ${locLabel(u)}`)),
     h('div.sub', {}, T.plansTitle),
-    h('div.tabs', {}, plans().map(p => { const [a, b] = planTab(p); return h('button.tab' + (hasPick(code, p.id) ? '.on' : ''), { onclick: () => togglePick(code, p.id) }, h('span', {}, a), h('small', {}, b)); })),
+    h('div.tabs', {}, okPlans.map(p => { const [a, b] = planTab(p); return h('button.tab' + (hasPick(code, p.id) ? '.on' : ''), { onclick: () => togglePick(code, p.id) }, h('span', {}, a), h('small', {}, b)); })),
     chosen.map(p => planCard(u, { id: p.id })),
     custom,
     h('button.btn.gold', { style: { marginTop: 'auto' }, onclick: () => set({ panel: 'unit' }) }, T.backUnit), actions));
@@ -155,9 +158,9 @@ export function shortlistPanel() {
   const wrap = h('div.swap.slp', {}, h('div.ph', {}, h('h2', {}, T.shortlist), list.length ? h('span.pill.teal', {}, T.toCompare(list.length)) : null));
   if (!list.length) wrap.append(h('div.empty', {}, T.emptyShort.split('\n').map((l, i) => [i ? h('br') : null, l])));
   for (const it of list) {
-    const u = data.units[it.code], opts = [...plans().map(p => [p.id, planTab(p)[0]]), ...(user.perms.customPlan || hasPick(it.code, 'custom') ? [['custom', T.customShort]] : [])];
+    const u = data.units[it.code], opts = [...plans(u).map(p => [p.id, planTab(p)[0]]), ...(user.perms.customPlan || hasPick(it.code, 'custom') ? [['custom', T.customShort]] : [])];
     wrap.append(h('div.sl-card', {},
-      h('div.top', {}, h('div', {}, h('h4', {}, h('span.num', {}, it.code)), h('div.m', {}, `${T.floorNames[u.floor]} · ${u.area} ${T.meter} · ${u.front ? T.front : T.back}`)), miniPlan(u)),
+      h('div.top', {}, h('div', {}, h('h4', {}, h('span.num', {}, it.code)), h('div.m', {}, `${T.floorNames[u.floor]} · ${u.area} ${T.meter} · ${locLabel(u)}`)), miniPlan(u)),
       h('div.sub', {}, T.pickPlans), h('div.chips', {}, opts.map(([id, label]) => h('button.pill' + (hasPick(it.code, id) ? '.on' : ''), { onclick: () => togglePick(it.code, id) }, label))),
       h('div.ent', {}, orderedPicks(plansOf(it.code)).map(e => { const i = entryInfo(u, e); return h('div.er', {}, h('span', {}, `${i.name} · ${i.sub}`), h('b.num', {}, money(i.q.total))); })),
       h('button.rm', { onclick: () => toggleShort(it.code) }, '✕')));

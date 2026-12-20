@@ -7,7 +7,7 @@ import { t } from '../../i18n.js';
 /** How many open items this user can act on (badge on the tab). */
 export const pendingFor = user => db.discounts.filter(d => d.state === 'pending' && canDecideDiscount(user, d)).length + db.conflicts.filter(c => c.state === 'open' && canResolveConflict(user, c)).length;
 const when = at => new Date(at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const fv = (D, k, v) => k === 'status' ? D.stOne[v] : k === 'dims' ? v.join('×') : k === 'front' ? (v ? D.un.front : D.un.back) : Array.isArray(v) ? v.join(',') : String(v);
+const fv = (D, k, v) => k === 'status' ? D.stOne[v] : k === 'dims' ? v.join('×') : k === 'loc' ? (db.project.locations.find(l => l.id === v)?.ar || '—') : Array.isArray(v) ? v.join(',') : String(v);
 /** Discount requests (approve/reject) and edit conflicts (first change wins, the second goes up the hierarchy). */
 export function approvals({ user }) {
   const D = dt(), A = D.ap, T = t(), mine = !isAdmin(user) && user.role === 'rep';

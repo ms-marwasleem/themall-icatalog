@@ -1,6 +1,8 @@
 import { h, s, countTo } from './dom.js';
 import { icon } from './icons.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
+import { locLabel } from './planinfo.js';
+import { compass } from './compass.js';
 import { state, data, set, bounds, floorUnits } from '../store.js';
 import { planView } from './planView.js';
 import { floorPanel, unitPanel, shortlistPanel, toggleShort, inShortlist } from './panels.js';
@@ -61,7 +63,7 @@ export function location(content) {
     const pin = P.mapPin, lm = P.landmarks.find(l => l.id === sel);
     const route = lm ? (() => { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15; const len = 140;
       return s('svg', { class: 'route', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, s('path', { class: 'route-line', style: `--len:${len}`, 'vector-effect': 'non-scaling-stroke', d: `M${pin.x} ${pin.y} Q${mx} ${my} ${lm.x} ${lm.y}` })); })() : null;
-    stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: 'url(assets/photos/map.webp)' } }), route,
+    stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: 'url(assets/photos/map.webp)' } }), route, compass(0, 'map'),
       ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind]) }), h('span', {}, T.lm[l.id]))),
       h('div.pin', { style: { left: pin.x + '%', top: pin.y + '%' } }, h('div.c', { style: { backgroundImage: 'url(assets/photos/cover.webp)' } }), h('span', {}, P.name)),
       lm ? h('div.dist', { style: { left: lm.x + '%', top: lm.y + '%' } }, T.by_car(lm.km, lm.min)) : null);
@@ -87,7 +89,7 @@ export function floors(content) {
   }
   function update() {
     const f = state.floor, us = floorUnits(f), filtering = state.fstatus || state.fact;
-    if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren((plan[f] = plan[f] || planView(f, { onPick: code => set(code ? { selected: code, panel: 'unit', showShortlist: false, fstatus: null, fact: null } : { selected: null, panel: 'floor', showShortlist: false }) })).el); plan.cur = f; }
+    if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren(compass(data.project.plan?.northDeg || 0), (plan[f] = plan[f] || planView(f, { onPick: code => set(code ? { selected: code, panel: 'unit', showShortlist: false, fstatus: null, fact: null } : { selected: null, panel: 'floor', showShortlist: false }) })).el); plan.cur = f; }
     plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : state.selected ? .15 : .22, selected: u.code === state.selected }));
     drawFilters(us);
     const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2;
@@ -130,7 +132,7 @@ export function calc(content) {
       h('div.fl.sl', {}, h('label', {}, T.price), dual(bounds.price[0], bounds.price[1], F.price, v => { F.price = v; refreshOnly(); }, 50000), priceLbl),
       h('div.fl.sl', {}, h('label', {}, T.area), dual(bounds.area[0], bounds.area[1], F.area, v => { F.area = v; refreshOnly(); }, 1), areaLbl),
       h('div.fl', {}, h('label', {}, T.floor), h('div.chips', {}, chip(T.all, !F.floor, () => { F.floor = null; zoom = null; redraw(); }), floorsC.map(c => chip(c, F.floor === c, () => { F.floor = c; zoom = null; redraw(); })))),
-      h('div.fl', {}, h('label', {}, T.position), h('div.chips', {}, chip(T.all, !F.pos, () => { F.pos = null; redraw(); }), chip(T.front, F.pos === 'front', () => { F.pos = 'front'; redraw(); }), chip(T.back, F.pos === 'back', () => { F.pos = 'back'; redraw(); }))),
+      h('div.fl', {}, h('label', {}, T.position), h('div.chips', {}, chip(T.all, !F.pos, () => { F.pos = null; redraw(); }), ...data.project.locations.map(l => chip(l[getLang()] || l.ar, F.pos === l.id, () => { F.pos = l.id; redraw(); })))),
       h('div.fl', {}, h('label', {}, T.activity), h('div.chips', {}, chip(T.all, !F.acts.size, () => { F.acts.clear(); redraw(); }), actChips.map(a => chip(T.actNames[a], F.acts.has(a), () => { F.acts.has(a) ? F.acts.delete(a) : F.acts.add(a); redraw(); })))));
     return rowsEl;
   }
@@ -163,7 +165,7 @@ export function calc(content) {
       const u = data.units[picked], T = t(), rc = await tile._pv.rect(picked, stage);
       const inS = inShortlist(picked);
       bubble = h('div.bubble', { style: { visibility: 'hidden' } }, h('div.bh', {}, h('b.num', {}, picked), h('span.status-badge.st-' + u.status, {}, T[u.status])),
-        h('div.bl', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back}`), h('div.bp', {}, money(listPrice(u))), h('div.bl', {}, u.acts.map(a => T.actNames[a]).join(' · ')),
+        h('div.bl', {}, `${u.area} ${T.m2} · ${locLabel(u)}`), h('div.bp', {}, money(listPrice(u))), h('div.bl', {}, u.acts.map(a => T.actNames[a]).join(' · ')),
         h('button.btn' + (inS ? '.danger' : '.primary'), { onclick: () => { toggleShort(picked); paint(); } }, inS ? T.removeShort : T.addShort));
       stage.append(bubble);
       const bw = bubble.offsetWidth, bh = bubble.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight, g = 14, cx = (rc.l + rc.r) / 2, cy = (rc.t + rc.b) / 2;

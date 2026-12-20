@@ -3,17 +3,18 @@ import { t, getLang } from '../i18n.js';
 import { state, data, plansOf } from '../store.js';
 import { money } from '../core/format.js';
 import { miniPlan, planThumb } from './planView.js';
-import { entryInfo, FREQ, orderedPicks } from './planinfo.js';
+import { entryInfo, FREQ, orderedPicks, locLabel } from './planinfo.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
 const planRows = i => { const T = t(), q = i.q;
-  return [[T.total, money(q.total)]].concat(q.count ? [[T.downPay, `${money(q.down)} (${q.downPct}%)`],
-    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), ...(q.payments || []).map(x => [x.mode === 'every' ? `${x.name} × ${x.count}` : x.name, money(x.each)]), [`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : []); };
+  return [[T.total, money(q.total)]].concat(!q.cash ? [[T.downPay, `${money(q.down)} (${q.downPct}%)`],
+    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), ...(q.payments || []).map(x => [x.mode === 'every' ? `${x.name} × ${x.count} (${FREQ()[x.every]})` : x.name, money(x.each)]),
+    ...(q.count ? [[`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : [[T.noInst, ''], ...(q.rest > 0 ? [[T.remaining, money(q.rest)]] : [])])] : []); };
 /** One unit's block: info table, then "Payment plans" title, then one bordered rectangle per plan. Shared by the sheet and the PDF. */
 export function unitBlock(r, thumb) {
   const T = t(), u = r.u;
   return h('div.ub', {}, h('h4.num', {}, u.code), thumb,
-    h('table.info', {}, [[T.floor, T.floorNames[u.floor]], [T.area, `${u.area} ${T.m2}`], [T.position, u.front ? T.front : T.back]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
+    h('table.info', {}, [[T.floor, T.floorNames[u.floor]], [T.area, `${u.area} ${T.m2}`], [T.dims, `${u.dims[0]} × ${u.dims[1]} ${T.meter}`], [T.position, locLabel(u)]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
     h('div.pt', {}, T.plansTitle),
     r.ents.map(i => h('div.ent-block', {}, h('div.en', {}, h('b', {}, i.name), h('span', {}, i.sub)),
       h('table', {}, planRows(i).map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))))));
@@ -30,7 +31,7 @@ async function buildPdf() {
   const link = rows.length > 1;
   if (link) {
     const list = h('div.pdfpage', {}, head(), h('div.pdf-sub', {}, T.toUnit),
-      h('div.lrows', {}, rows.map((r, k) => h('div.lrow', { 'data-page': String(k + 2) }, h('b.num', {}, r.u.code), h('span', {}, `${T.floorNames[r.u.floor]} · ${r.u.area} ${T.m2} · ${r.u.front ? T.front : T.back}`),
+      h('div.lrows', {}, rows.map((r, k) => h('div.lrow', { 'data-page': String(k + 2) }, h('b.num', {}, r.u.code), h('span', {}, `${T.floorNames[r.u.floor]} · ${r.u.area} ${T.m2} · ${r.u.dims[0]}×${r.u.dims[1]} · ${locLabel(r.u)}`),
         h('em', {}, r.ents.map(i => i.name).join(' · '))))));
     pages.push(list);
   }

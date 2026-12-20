@@ -19,13 +19,33 @@ function loadMask(code) {
   masks.set(code, p); return p;
 }
 
+/** Mark which side of the mall is the front (أمامي) and which is the back (خلفي), each as a word + an arrow pointing outside. Side is set in the dashboard. */
+function marks(vx, vy, vw, vh) {
+  const side = data.project.plan?.frontSide || 'bottom', horiz = side === 'left' || side === 'right', pad = horiz ? 340 : 165;
+  const view = horiz ? [vx - pad, vy, vw + 2 * pad, vh] : [vx, vy - pad, vw, vh + 2 * pad];
+  const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[side], node = s('g', { class: 'pmarks' });
+  const one = (sd, ar, en, front) => {
+    const cx = vx + vw / 2, cy = vy + vh / 2, v = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[sd];
+    const bx = sd === 'left' ? vx : sd === 'right' ? vx + vw : cx, by = sd === 'top' ? vy : sd === 'bottom' ? vy + vh : cy;
+    const x1 = bx + v[0] * 10, y1 = by + v[1] * 10, x2 = bx + v[0] * 80, y2 = by + v[1] * 80;
+    const ang = Math.atan2(v[1], v[0]), hd = (a) => `${x2 - Math.cos(ang + a) * 34},${y2 - Math.sin(ang + a) * 34}`;
+    const col = front ? '#E2BC70' : 'rgba(226,188,112,.6)';
+    const tx = horiz ? x2 + v[0] * 40 : cx, ty = horiz ? cy + 18 : (v[1] > 0 ? y2 + 62 : y2 - 24), anchor = horiz ? (v[0] > 0 ? 'start' : 'end') : 'middle';
+    const txt = (cls, str) => s('text', { class: 'pm-t ' + cls, x: tx, y: ty, 'text-anchor': anchor, fill: col, 'font-size': 54, 'font-weight': 600 }, document.createTextNode(str));
+    node.append(s('line', { x1, y1, x2, y2, stroke: col, 'stroke-width': 9, 'stroke-linecap': 'round' }), s('polyline', { points: `${hd(.5)} ${x2},${y2} ${hd(-.5)}`, fill: 'none', stroke: col, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), txt('lg-ar', ar), txt('lg-en', en));
+  };
+  one(side, 'أمامي · خارجية', 'Front · outside', true); one(opp, 'خلفي · خارجية', 'Back · outside', false);
+  return { view, node };
+}
+
 /**
  * Interactive floor plan.
  * opts: { floor, onPick(code), styleFor(unit) -> {opacity, selected} | null (null = hide) }
  */
 export function planView(floor, opts = {}) {
-  const g = data.geometry[floor], [vx, vy, vw, vh] = g.view;
-  const svg = s('svg', { class: 'plan-svg', viewBox: `${vx} ${vy} ${vw} ${vh}`, preserveAspectRatio: 'xMidYMid meet' });
+  const g = data.geometry[floor], [vx, vy, vw, vh] = g.view, mk = opts.marks === false ? null : marks(vx, vy, vw, vh);
+  const svg = s('svg', { class: 'plan-svg', viewBox: mk ? mk.view.join(' ') : `${vx} ${vy} ${vw} ${vh}`, preserveAspectRatio: 'xMidYMid meet' });
+  if (mk) svg.append(mk.node);
   const defs = s('defs'); svg.append(defs);
   svg.append(s('image', { href: `assets/plan-bg/${floor}.webp`, x: g.bg.x, y: g.bg.y, width: g.bg.w, height: g.bg.h }));
   const nodes = {};

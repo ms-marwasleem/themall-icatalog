@@ -1,11 +1,11 @@
 import { geometry } from './data/units-geometry.js';
-import { db, onChange, login as dbLogin, listPriceOf } from './data/db.js';
+import { db, onChange, login as dbLogin, listPriceOf, ppmFor } from './data/db.js';
 import { defaultCustom } from './core/pricing.js';
 import { setCurrency } from './i18n.js';
 const subs = new Set();
 const units = db.units, project = db.project; // live documents owned by the data layer
 const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const calcBounds = () => { const us = Object.values(units), p = us.map(listPriceOf), a = us.map(u => u.area); return { price: [Math.floor(Math.min(...p) / 1e5) * 1e5, Math.ceil(Math.max(...p) / 1e5) * 1e5], area: [Math.min(...a), Math.max(...a)] }; };
+const calcBounds = () => { const us = Object.values(units).filter(u => listPriceOf(u) > 0), p = us.map(listPriceOf), a = us.map(u => u.area); return { price: [Math.floor(Math.min(...p) / 1e5) * 1e5, Math.ceil(Math.max(...p) / 1e5) * 1e5], area: [Math.min(...a), Math.max(...a)] }; };
 export const bounds = calcBounds();
 const fresh = () => ({
   route: 'home', floor: 'G', selected: null, panel: 'floor', planId: project.defaultPlanId, downPct: null, freq: 'monthly', cp: defaultCustom(project.customPlan),
@@ -33,7 +33,7 @@ onChange(() => {
   if (f.area[0] === bounds.area[0] && f.area[1] === bounds.area[1]) f.area = [...nb.area]; else f.area = [Math.max(nb.area[0], f.area[0]), Math.min(nb.area[1], f.area[1])];
   Object.assign(bounds, nb);
   const ids = new Set(project.plans.map(p => p.id));
-  for (const c of Object.keys(state.picks)) { state.picks[c] = state.picks[c].filter(e => e.id === 'custom' || ids.has(e.id)); if (!state.picks[c].length) delete state.picks[c]; }
+  for (const c of Object.keys(state.picks)) { state.picks[c] = state.picks[c].filter(e => e.id === 'custom' || (ids.has(e.id) && units[c] && ppmFor(units[c], e.id) > 0)); if (!state.picks[c].length) delete state.picks[c]; }
   if (!ids.has(state.planId)) state.planId = project.defaultPlanId;
   { const C = project.customPlan, cp = state.cp, yrs = C.years.mode === 'list' ? C.years.list : null;
     if ((yrs && !yrs.includes(cp.years)) || (!yrs && (cp.years < C.years.min || cp.years > C.years.max)) || !C.frequencies.includes(cp.freq) || (cp.extra && !C.extras.kinds.includes(cp.extra.kind))) state.cp = defaultCustom(C); }

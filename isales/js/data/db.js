@@ -3,6 +3,7 @@
 // so swapping to the server only means re-implementing this file. UI code must never mutate data except through these functions.
 import { units as seedUnits } from './themall.units.js';
 import { project as seedProject, users as seedUsers } from './themall.project.js';
+import { payCount, PAY_FREQS } from '../core/plan.js';
 
 const KEY = 'isales.db.v2';
 const subs = new Set();
@@ -14,7 +15,26 @@ const num = () => String(Math.floor(100000 + Math.random() * 900000));
 /** Live documents. Identity of these objects never changes (reload merges in place) so the UI can hold references. */
 export const db = { rev: 0, units: {}, project: {}, users: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} };
 
+/** Bring any stored/seed document to the current shape (older builds: price per unit, front/back flag, % only payments). */
+function migrate(doc) {
+  const P = doc.project, us = Object.values(doc.units);
+  if (!P.locations) P.locations = [{ id: 'front', ar: 'أمامي', en: 'Front' }, { id: 'back', ar: 'خلفي', en: 'Back' }];
+  if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
+  if (!P.ppm) { // old model: one ppm2 per unit x plan factor -> average per floor+location+plan
+    P.ppm = {}; const acc = {};
+    for (const u of us) { const loc = u.loc ?? (u.front ? 'front' : 'back'); if (!(u.ppm2 > 0)) continue;
+      for (const pl of P.plans) { const f = pl.priceFactor ?? (pl.kind === 'cash' ? 1 - (pl.discountPct || 0) / 100 : 1), k = `${u.floor}|${loc}|${pl.id}`; (acc[k] ||= []).push(u.ppm2 * f); } }
+    for (const [k, v] of Object.entries(acc)) P.ppm[k] = Math.round(v.reduce((a, b) => a + b, 0) / v.length / 100) * 100;
+  }
+  for (const u of us) { if (u.loc === undefined) u.loc = u.front ? 'front' : 'back'; delete u.front; delete u.ppm2; }
+  for (const pl of P.plans) {
+    delete pl.priceFactor; delete pl.discountPct;
+    for (const x of pl.payments || []) { x.type ||= 'pct'; if (x.mode === 'every') { if (!PAY_FREQS.includes(x.every)) x.every = 'quarterly'; } delete x.count; }
+  }
+  return doc;
+}
 const fresh = () => ({ rev: 0, units: Object.fromEntries(Object.entries(clone(seedUnits)).map(([k, u]) => [k, { ...u, rev: 0 }])), project: clone(seedProject), users: clone(seedUsers), audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} });
+const freshDoc = () => migrate(fresh());
 function fill(dst, src) {
   if (Array.isArray(dst)) { dst.length = 0; dst.push(...src); return; }
   for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k];
@@ -34,18 +54,18 @@ function apply(doc) {
 function read() {
   try { const raw = JSON.parse(localStorage.getItem(KEY)); if (!raw || !raw.units) return null;
     const f = fresh(); // tolerate documents written by older builds
-    return { ...f, ...raw, units: { ...f.units, ...raw.units }, project: { ...f.project, ...raw.project } };
+    return migrate({ ...f, ...raw, units: { ...f.units, ...raw.units }, project: { ...f.project, ...raw.project } });
   } catch (e) { return null; }
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
-apply(read() || fresh());
+apply(read() || freshDoc());
 if (!localStorage.getItem(KEY)) save();
 window.addEventListener('storage', e => { if (e.key === KEY) { const d = read(); if (d) { apply(d); notify(); } } }); // live sync between open tabs/devices
 function notify() { subs.forEach(f => f(db)); }
 export const onChange = fn => (subs.add(fn), () => subs.delete(fn));
 const commit = () => { db.rev++; save(); notify(); };
 /** Reset the whole demo (admin tool for testing). */
-export function resetDemo() { apply(fresh()); commit(); }
+export function resetDemo() { apply(freshDoc()); commit(); }
 
 /* ---------------- helpers ---------------- */
 const ok = (x = {}) => ({ ok: true, ...x });
@@ -63,7 +83,16 @@ const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const normU = s => String(s || '').trim().toLowerCase();
 const normE = s => String(s || '').trim().toLowerCase();
 const pwOk = p => typeof p === 'string' && p.length >= 6;
-export const listPriceOf = u => u.area * u.ppm2;
+/** Price per m² of a unit under one plan: set in the dashboard by floor + location + plan (0 = not set yet). */
+export const ppmKey = (floor, loc, planId) => `${floor}|${loc}|${planId}`;
+export const ppmFor = (u, planId) => +db.project.ppm?.[ppmKey(u.floor, u.loc, planId)] || 0;
+/** The plan whose price is the unit's "list price": the admin's default plan (or the first plan that has a price). */
+export const basePlanId = u => { const P = db.project; if (ppmFor(u, P.defaultPlanId)) return P.defaultPlanId; return (P.plans.find(p => ppmFor(u, p.id)) || {}).id; };
+export const listPriceOf = u => { const id = basePlanId(u); return id ? Math.round(u.area * ppmFor(u, id)) : 0; };
+/** Latest APPROVED discount (%) on a unit, applied to every plan's price inside the tool. */
+export const discountPct = code => (db.discounts.find(d => d.code === code && d.state === 'approved') || {}).pct || 0;
+export const locById = id => db.project.locations.find(l => l.id === id);
+export const locName = (u, lang) => { const l = locById(u.loc); return l ? (l[lang] || l.ar) : '—'; };
 
 /* ---------------- auth & accounts ---------------- */
 export function login(id, password) {
@@ -143,15 +172,15 @@ export function deleteUser(actor, id) {
 }
 
 /* ---------------- units ---------------- */
-const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims: () => 'area', ppm2: () => 'price' };
+const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims: () => 'area' };
 /** Edit one unit. `baseRev` = the revision the editor saw: if someone else changed the unit meanwhile, the first change wins and this one goes to the higher-up (conflicts). */
 export function updateUnit(actor, code, patch, baseRev) {
   const u = db.units[code]; if (!u) return err('nf');
   for (const k of Object.keys(patch)) {
-    if (k === 'front' || k === 'acts') { if (!isAdmin(actor)) return err('denied'); continue; }
+    if (k === 'loc' || k === 'acts') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); continue; }
     if (!FIELD_PERM[k]) return err('badField'); if (!can(actor, FIELD_PERM[k](patch))) return err('denied');
   }
-  if ('area' in patch && !(patch.area > 0)) return err('numBad'); if ('ppm2' in patch && !(patch.ppm2 > 0)) return err('numBad');
+  if ('area' in patch && !(patch.area > 0)) return err('numBad');
   if ('dims' in patch && !(patch.dims[0] > 0 && patch.dims[1] > 0)) return err('numBad');
   if ('status' in patch && !['available', 'reserved', 'sold'].includes(patch.status)) return err('badField');
   if (baseRev != null && baseRev !== u.rev) {
@@ -189,19 +218,27 @@ export function decideDiscount(actor, id, approve) {
 
 /* ---------------- plans & project settings ---------------- */
 const planErr = p => {
-  if (p.kind === 'cash') return !(p.discountPct >= 0 && p.discountPct <= 60) ? 'numBad' : null;
+  if (p.kind === 'cash') return null; // its price comes only from the price-per-m² grid
   if (!(Number.isInteger(p.years) && p.years >= 1 && p.years <= 30)) return 'numBad';
-  if (!(p.down >= 0 && p.down <= 100) || !(p.priceFactor > 0.5 && p.priceFactor < 3)) return 'numBad';
-  if (!['monthly', 'quarterly', 'semi'].includes(p.freq)) return 'numBad';
-  const pays = (p.payments || []); if (pays.some(x => !String(x.name).trim() || !(x.pct > 0) || (x.mode === 'every' && !(x.count >= 1)))) return 'numBad';
-  const extra = pays.reduce((s, x) => s + x.pct * (x.mode === 'every' ? x.count : 1), 0);
-  return p.down + extra > 100 ? 'plan100' : null;
+  if (!(p.down >= 0 && p.down <= 100)) return 'numBad';
+  if (!['monthly', 'quarterly', 'semi', 'none'].includes(p.freq)) return 'numBad';
+  const pays = p.payments || [];
+  for (const x of pays) {
+    if (!String(x.name).trim() || !['pct', 'amt'].includes(x.type) || !['once', 'every'].includes(x.mode)) return 'numBad';
+    if (x.type === 'pct' ? !(x.pct > 0 && x.pct <= 100) : !(x.amt > 0)) return 'numBad';
+    if (x.mode === 'every' && !PAY_FREQS.includes(x.every)) return 'numBad';
+  }
+  const tot = planPayTotalPct(p) + p.down;
+  if (tot > 100.0001) return 'plan100';
+  return null;
 };
-export const planPayTotalPct = p => (p.payments || []).reduce((s, x) => s + x.pct * (x.mode === 'every' ? x.count : 1), 0);
+/** Total % of the price covered by percentage-type named payments (each repeated over the plan duration when recurring). */
+export const planPayTotalPct = p => (p.payments || []).reduce((s, x) => s + (x.type === 'pct' ? x.pct * payCount(x, p) : 0), 0);
 /** Create or update a registered plan. Cash plans: priceFactor follows the discount. */
 export function savePlan(actor, plan) {
   if (!can(actor, 'plans')) return err('denied');
-  const p = clone(plan); if (p.kind === 'cash') { p.years = 0; p.priceFactor = Math.round((1 - p.discountPct / 100) * 10000) / 10000; }
+  const p = clone(plan); if (p.kind === 'cash') { p.years = 0; delete p.payments; delete p.down; delete p.freq; }
+  delete p.priceFactor; delete p.discountPct;
   const e = planErr(p); if (e) return err(e);
   const list = db.project.plans, i = list.findIndex(x => x.id === p.id);
   if (i < 0) { p.id = p.id || uid('p'); list.push(p); log(actor, 'plan.add', p.id, { plan: p }); } else { log(actor, 'plan.update', p.id, { from: list[i], to: p }); list[i] = p; }
@@ -209,7 +246,7 @@ export function savePlan(actor, plan) {
 }
 export function deletePlan(actor, id) {
   if (!can(actor, 'plans')) return err('denied'); const list = db.project.plans; if (list.length < 2) return err('lastPlan');
-  const i = list.findIndex(x => x.id === id); if (i < 0) return err('nf'); const [gone] = list.splice(i, 1);
+  const i = list.findIndex(x => x.id === id); if (i < 0) return err('nf'); const [gone] = list.splice(i, 1); for (const k of Object.keys(db.project.ppm)) if (k.endsWith('|' + id)) delete db.project.ppm[k]; // its price column disappears
   if (db.project.defaultPlanId === id) db.project.defaultPlanId = (list.find(p => p.kind !== 'cash') || list[0]).id; log(actor, 'plan.delete', id, { plan: gone }); commit(); return ok();
 }
 export function movePlan(actor, id, dir) {
@@ -229,11 +266,40 @@ export function saveCustomPlan(actor, cfg) {
   if (!(c.extras.maxPctEach > 0 && c.extras.maxTotalPct > 0 && c.extras.maxPctEach <= 100 && c.extras.maxTotalPct <= 100)) return err('numBad');
   log(actor, 'custom.update', 'customPlan', { from: db.project.customPlan, to: c }); db.project.customPlan = c; commit(); return ok();
 }
+/* ---------------- unit locations & price per m² grid ---------------- */
+const locErr = l => !String(l.ar || '').trim() || !String(l.en || '').trim() ? 'nameEmpty' : null;
+export function addLocation(actor, { ar, en }) {
+  if (!isAdmin(actor)) return err('denied'); const e = locErr({ ar, en }); if (e) return err(e);
+  const l = { id: uid('l'), ar: ar.trim(), en: en.trim() }; db.project.locations.push(l); log(actor, 'loc.add', l.ar, { loc: l }); commit(); return ok({ loc: l });
+}
+export function renameLocation(actor, id, { ar, en }) {
+  if (!isAdmin(actor)) return err('denied'); const l = locById(id); if (!l) return err('nf'); const e = locErr({ ar, en }); if (e) return err(e);
+  const from = { ar: l.ar, en: l.en }; l.ar = ar.trim(); l.en = en.trim(); log(actor, 'loc.rename', l.ar, { from, to: { ar: l.ar, en: l.en } }); commit(); return ok();
+}
+/** Deleting a location: its units become "no location" (admin picks another) and its price rows disappear. */
+export function deleteLocation(actor, id) {
+  if (!isAdmin(actor)) return err('denied'); const L = db.project.locations, i = L.findIndex(l => l.id === id); if (i < 0) return err('nf'); if (L.length < 2) return err('lastLoc');
+  const [gone] = L.splice(i, 1); let n = 0;
+  for (const u of Object.values(db.units)) if (u.loc === id) { u.loc = ''; u.rev++; n++; }
+  for (const k of Object.keys(db.project.ppm)) if (k.split('|')[1] === id) delete db.project.ppm[k];
+  log(actor, 'loc.delete', gone.ar, { units: n }); commit(); return ok({ units: n });
+}
+export const unitsAt = id => Object.values(db.units).filter(u => u.loc === id).length;
+/** Set (or clear, with null/0) one cell of the price-per-m² grid: floor x location x plan. */
+export function setPpm(actor, floor, loc, planId, value) {
+  if (!can(actor, 'price')) return err('denied');
+  if (!db.project.floors.some(f => f.code === floor) || !locById(loc) || !db.project.plans.some(p => p.id === planId)) return err('nf');
+  const k = ppmKey(floor, loc, planId), v = value == null || value === 0 ? null : Math.round(+value); if (v != null && !(v > 0)) return err('numBad');
+  const from = db.project.ppm[k] ?? null; if (from === v) return ok({ same: true });
+  if (v == null) delete db.project.ppm[k]; else db.project.ppm[k] = v;
+  log(actor, 'ppm.set', `${floor} · ${locById(loc).ar} · ${planId}`, { from, to: v }); commit(); return ok();
+}
 export function saveProject(actor, patch) {
   if (!isAdmin(actor)) return err('denied'); const p = db.project;
   if ('name' in patch) { if (!String(patch.name).trim()) return err('nameEmpty'); p.name = String(patch.name).trim(); }
   if ('currency' in patch) { if (!patch.currency.ar.trim() || !patch.currency.en.trim()) return err('nameEmpty'); p.currency = { ar: patch.currency.ar.trim(), en: patch.currency.en.trim() }; }
   if ('highlights' in patch) p.highlights = clone(patch.highlights);
   if ('landmarks' in patch) p.landmarks = clone(patch.landmarks);
+  if ('plan' in patch) { const q = patch.plan; if (!['top', 'bottom', 'left', 'right'].includes(q.frontSide) || !isFinite(q.northDeg)) return err('numBad'); p.plan = { frontSide: q.frontSide, northDeg: ((Math.round(q.northDeg) % 360) + 360) % 360 }; }
   log(actor, 'project.update', p.name, { keys: Object.keys(patch) }); commit(); return ok();
 }

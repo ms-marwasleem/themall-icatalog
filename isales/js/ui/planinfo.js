@@ -1,9 +1,13 @@
 import { t } from '../i18n.js';
 import { data, state } from '../store.js';
 import { quote, customQuote } from '../core/pricing.js';
+import { getLang } from '../i18n.js';
+import { locName } from '../data/db.js';
+/** Name of the unit's location (front / back / ... as set by the admin), in the current language. */
+export const locLabel = u => locName(u, getLang());
 
 export const planOf = id => data.project.plans.find(p => p.id === id);
-export const FREQ = () => ({ monthly: t().monthly, quarterly: t().quarterly, semi: t().semi });
+export const FREQ = () => ({ monthly: t().monthly, quarterly: t().quarterly, semi: t().semi, yearly: t().yearly });
 /** Describe one picked payment plan (registered or custom) for a unit. */
 export function entryInfo(unit, e) {
   const T = t(), P = data.project;
@@ -13,7 +17,7 @@ export function entryInfo(unit, e) {
       extraText: q.extraCount ? `${T.extraEvery[e.cp.extra.kind]}: ${T.nPay(q.extraCount)}` : null };
   }
   const p = planOf(e.id), q = quote(unit, p, P.frequencies);
-  return p.kind === 'cash' ? { id: p.id, q, name: T.cash, sub: T.discount(p.discountPct), freq: null }
+  return p.kind === 'cash' ? { id: p.id, q, name: T.cash, sub: T.downPct(100), freq: null }
     : { id: p.id, q, name: T.years(p.years), sub: T.downPct(p.down), freq: p.freq };
 }
 export const defaultPickId = () => (data.project.plans.find(p => p.id === data.project.defaultPlanId) || data.project.plans.find(p => p.kind !== 'cash') || data.project.plans[0]).id;
