@@ -54,5 +54,8 @@ function render() {
   current.update?.();
 }
 setLang(getLang()); setCurrency(data.project.currency);
-subscribe(render); render();
+subscribe(render);
+import { detectServer } from './sync.js';
+window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
+detectServer().finally(render); render();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

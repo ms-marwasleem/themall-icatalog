@@ -2,6 +2,8 @@ import { geometry } from './data/units-geometry.js';
 import { db, onChange, login as dbLogin, listPriceOf, ppmFor, clearEmpDisc } from './data/db.js';
 import { defaultCustom } from './core/pricing.js';
 import { setCurrency } from './i18n.js';
+import { mode } from './data/db.js';
+import { serverLogin, endSession } from './sync.js';
 const subs = new Set();
 const units = db.units, project = db.project; // live documents owned by the data layer
 const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -17,8 +19,11 @@ export const state = fresh();
 export const resetSession = () => { clearEmpDisc(); Object.assign(state, fresh()); };
 export const data = { units, geometry, project, users: db.users, user: db.users.find(u => u.id === ls.get('isales.session')) || null };
 if (data.user && !data.user.active) data.user = null;
-export function login(id, password) { const r = dbLogin(id, password); if (r.err) return r; data.user = r.user; ls.set('isales.session', r.user.id); return r; }
-export function logout() { data.user = null; ls.set('isales.session', null); resetSession(); }
+const finishLogin = r => { if (r.err) return r; data.user = r.user; ls.set('isales.session', r.user.id); return r; };
+/** Sign in. With a server it is checked there (async); without one the local demo accounts are used. */
+export function login(id, password) { return mode.server ? serverLogin(id, password).then(finishLogin) : finishLogin(dbLogin(id, password)); }
+/** keepAuth: stay connected to the server (used while a forced password change is pending). */
+export function logout(keepAuth) { data.user = null; ls.set('isales.session', null); if (!keepAuth) endSession(); resetSession(); }
 export const subscribe = fn => (subs.add(fn), () => subs.delete(fn));
 export function set(patch, silent) { Object.assign(state, patch); if (!silent) subs.forEach(f => f(state)); }
 /** Payment plans picked for a unit (registered ids + optional custom). Single source for the unit panel AND the shortlist. */

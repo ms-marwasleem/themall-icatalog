@@ -2,9 +2,10 @@
 // Strategy: files are saved on first visit; afterwards they open instantly from the device
 // and are refreshed quietly in the background when online (new version shows on next open).
 // Bump VERSION when you want every device to drop old files at once.
-const VERSION = 'isales-v1';
+const VERSION = 'isales-v2';
 const FILES = [
  "./",
+ "_headers",
  "assets/fonts/Alexandria-200.ttf",
  "assets/fonts/Alexandria-300.ttf",
  "assets/fonts/Alexandria-400.ttf",
@@ -72,6 +73,7 @@ const FILES = [
  "js/data/units-geometry.js",
  "js/i18n.js",
  "js/store.js",
+ "js/sync.js",
  "js/ui/account.js",
  "js/ui/auth.js",
  "js/ui/comparison.js",
@@ -99,6 +101,7 @@ const FILES = [
  "js/ui/planinfo.js",
  "js/ui/screens.js",
  "manifest.json",
+ "setup.html",
  "vendor/html2canvas.min.js",
  "vendor/jspdf.umd.min.js"
 ];
@@ -116,7 +119,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const u = new URL(req.url);
+  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   e.respondWith(
     caches.open(VERSION).then(async cache => {
       const hit = await cache.match(req, { ignoreSearch: true });

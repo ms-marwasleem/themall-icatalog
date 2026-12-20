@@ -1,0 +1,100 @@
+// Server sync (Cloudflare). Works only when the app is served together with the /api/isales Worker; on plain static hosting it stays local-only.
+// - sign-in is checked by the server (passwords never reach the device); after the first online sign-in everything works offline
+// - every local change is sent to the server (queued while offline); other devices' changes arrive every few seconds
+// - if two people changed the same thing, the first change wins and the second goes to the conflicts list (manager / admin decides)
+import { db, mode, commitHooks, exportDoc, applyRemote } from './data/db.js';
+
+const API = '/api/isales';
+const K = { token: 'isales.token', rev: 'isales.srvRev', base: 'isales.srvBase', server: 'isales.server' };
+const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clone = o => JSON.parse(JSON.stringify(o));
+const listeners = new Set();
+export const onSyncStatus = fn => (listeners.add(fn), () => listeners.delete(fn));
+export const syncState = { server: false, online: true, pending: false, error: null };
+const emit = () => listeners.forEach(f => f(syncState));
+
+let token = ls.get(K.token), srvRev = ls.get(K.rev) || 0, base = ls.get(K.base), version = 0, busy = false, timer = null, pollT = null;
+
+async function call(path, opt = {}) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(API + path, { ...opt, signal: ctl.signal, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+    const j = await r.json().catch(() => ({})); syncState.online = true; return { status: r.status, ...j };
+  } catch (e) { syncState.online = false; return { status: 0, err: 'offline' }; } finally { clearTimeout(t); }
+}
+const remember = doc => { base = clone(doc); srvRev = doc.rev; ls.set(K.rev, srvRev); ls.set(K.base, base); };
+
+/** Is there a server behind this app? (remembered, so offline starts keep working) */
+export async function detectServer() {
+  if (location.protocol.startsWith('http')) { const r = await call('/status'); if (r.status === 200 && 'seeded' in r) { ls.set(K.server, true); syncState.server = mode.server = true; syncState.seeded = r.seeded; } else if (r.status !== 0) { ls.set(K.server, false); } }
+  if (!syncState.server && ls.get(K.server) && token) syncState.server = mode.server = true;
+  emit(); if (syncState.server && token) startSync(); return syncState.server;
+}
+/** Server sign-in. On success the server's data replaces the local demo data. */
+export async function serverLogin(id, password) {
+  const r = await call('/login', { method: 'POST', body: JSON.stringify({ id, password }) });
+  if (r.status === 0) return { err: 'needOnline' };
+  if (r.err) return { err: r.err };
+  token = r.token; ls.set(K.token, token); remember(r.doc); applyRemote(r.doc); startSync();
+  const user = db.users.find(u => u.id === r.userId); return { ok: true, user, mustChange: !!user?.mustChange };
+}
+export function endSession() { token = null; ls.set(K.token, null); stopSync(); }
+export const hasToken = () => !!token;
+
+function startSync() {
+  if (!commitHooks.has(onCommit)) commitHooks.add(onCommit);
+  clearInterval(pollT); pollT = setInterval(poll, 5000);
+  addEventListener('online', kick); addEventListener('focus', poll); document.addEventListener('visibilitychange', () => !document.hidden && poll());
+  kick();
+}
+function stopSync() { clearInterval(pollT); commitHooks.delete(onCommit); }
+function onCommit() { version++; syncState.pending = true; emit(); clearTimeout(timer); timer = setTimeout(kick, 350); }
+const dirty = () => !!base && !same(strip(exportDoc()), strip(base));
+const strip = d => { const c = { ...d, rev: 0 }; return c; };
+
+/** Send everything pending now and wait until the server has it. */
+export async function flush() { clearTimeout(timer); for (let i = 0; i < 20 && busy; i++) await new Promise(r => setTimeout(r, 150)); await kick(); }
+async function kick() { if (busy || !token) return; busy = true; try { await push(); } finally { busy = false; } await poll(); }
+async function push() {
+  for (let i = 0; i < 4; i++) {
+    if (!dirty() && !pendingPw()) { syncState.pending = false; emit(); return; }
+    const v = version, doc = exportDoc();
+    const r = await call('/doc', { method: 'PUT', body: JSON.stringify({ baseRev: srvRev, doc }) });
+    if (r.status === 0) { syncState.pending = true; emit(); return; }
+    if (r.status === 401) { onAuthLost(); return; }
+    if (r.status === 200) { remember(r.doc); if (v === version) applyRemote(r.doc); else { /* edited meanwhile: keep local, merge on next round */ } syncState.error = null; continue; }
+    if (r.status === 409) { const merged = merge3(base, exportDoc(), r.doc); remember(r.doc); applyRemote(merged); continue; }
+    syncState.error = r.err || 'denied'; remember(base || r.doc); if (r.doc) applyRemote(r.doc); else await pullNow(); syncState.pending = false; emit(); return;
+  }
+}
+const pendingPw = () => db.users.some(u => typeof u.password === 'string');
+async function pullNow() { const r = await call('/doc?rev=0'); if (r.doc) { remember(r.doc); applyRemote(r.doc); } }
+async function poll() {
+  if (!token || busy || dirty() || pendingPw()) return;
+  const r = await call('/doc?rev=' + srvRev); emit();
+  if (r.status === 401) return onAuthLost();
+  if (r.doc && !dirty()) { remember(r.doc); applyRemote(r.doc); }
+}
+function onAuthLost() { endSession(); syncState.error = 'auth'; emit(); window.dispatchEvent(new CustomEvent('isales:authlost')); }
+
+/** Three-way merge: base = what this device last got from the server, local = now, server = latest on the server. */
+function merge3(base, local, server) {
+  const out = clone(server); out.conflicts ||= []; out.audit ||= [];
+  const roleOf = id => (out.users.find(u => u.id === id) || {}).role, nameOf = id => (out.users.find(u => u.id === id) || {}).name || '—';
+  for (const [code, l] of Object.entries(local.units)) {
+    const b = base.units[code]; if (!b || same(l, b)) continue;
+    const s = server.units[code]; if (!s) continue;
+    if (same(s, b) || s.rev === b.rev) { out.units[code] = l; continue; }       // nobody else touched it: our change goes in
+    const patch = {}, from = {};                                                // someone was faster: ours becomes a conflict for the higher-up
+    for (const k of ['status', 'area', 'dims', 'loc', 'acts']) if (!same(l[k], b[k])) { patch[k] = l[k]; from[k] = s[k]; }
+    if (Object.keys(patch).length) out.conflicts.unshift({ id: 'c' + Math.random().toString(36).slice(2, 9), at: Date.now(), code, by: l.updatedBy, byName: nameOf(l.updatedBy), byRole: roleOf(l.updatedBy) || 'rep', patch, from, state: 'open' });
+  }
+  for (const k of ['project', 'users', 'discounts']) if (!same(local[k], base[k])) out[k] = local[k];
+  for (const k of ['audit', 'conflicts']) {
+    const ids = new Set((out[k] || []).map(x => x.id)), bm = new Map((base[k] || []).map(x => [x.id, x]));
+    for (const x of local[k] || []) { if (!ids.has(x.id)) (out[k] ||= []).push(x); else if (!same(x, bm.get(x.id))) out[k] = out[k].map(y => y.id === x.id ? x : y); }
+    out[k].sort((a, b) => b.at - a.at);
+  }
+  return out;
+}

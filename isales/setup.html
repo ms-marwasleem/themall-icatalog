@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iSALES · إعداد أول مرة</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#141B2E;color:#fff;font-family:system-ui,sans-serif}
+form{width:min(380px,92vw);display:flex;flex-direction:column;gap:10px;background:#1c2540;padding:24px;border-radius:16px}
+input,button{padding:12px;border-radius:10px;border:1px solid #3a4770;background:#0f1526;color:#fff;font-size:16px}
+button{background:#E8D5A8;color:#141B2E;border:0;font-weight:700;cursor:pointer}small{color:#9aa6c8}#msg{min-height:20px}</style></head>
+<body><form id="f"><h2>إعداد iSALES أول مرة</h2>
+<small>الصفحة دي بتتعمل مرة واحدة بس، وبعدها بتقفل لوحدها.</small>
+<input id="key" type="password" placeholder="مفتاح الإعداد (ADMIN_PASSWORD من كلاود فلير)" dir="ltr" required>
+<input id="name" placeholder="اسم الأدمن" required>
+<input id="user" placeholder="اسم المستخدم (إنجليزي، 3 حروف أو أكتر)" dir="ltr" autocapitalize="off" required>
+<input id="email" type="email" placeholder="الإيميل" dir="ltr" required>
+<input id="pw" type="password" placeholder="كلمة المرور (6 أو أكتر)" dir="ltr" minlength="6" required>
+<button>إنشاء</button><div id="msg"></div></form>
+<script type="module">
+import { seedDoc } from './js/data/db.js';
+const $ = id => document.getElementById(id), msg = $('msg');
+$('f').onsubmit = async e => {
+  e.preventDefault(); msg.textContent = '...';
+  const doc = seedDoc({ username: $('user').value.trim().toLowerCase(), name: $('name').value.trim(), email: $('email').value.trim().toLowerCase(), password: $('pw').value });
+  const r = await fetch('/api/isales/seed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': $('key').value }, body: JSON.stringify({ doc }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) { try { localStorage.removeItem('isales.db.v2'); } catch (e) {} msg.textContent = 'تم. هتتحول لصفحة الدخول...'; setTimeout(() => location.href = './', 1200); }
+  else msg.textContent = r.status === 401 ? 'مفتاح الإعداد غلط' : r.status === 409 ? 'اتعمل قبل كده' : 'حصل خطأ (' + r.status + ')';
+};
+</script></body></html>

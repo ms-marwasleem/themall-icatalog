@@ -79,7 +79,20 @@ if (!localStorage.getItem(KEY)) save();
 window.addEventListener('storage', e => { if (e.key === KEY) { const d = read(); if (d) { apply(d); notify(); } } }); // live sync between open tabs/devices
 function notify() { subs.forEach(f => f(db)); }
 export const onChange = fn => (subs.add(fn), () => subs.delete(fn));
-const commit = () => { db.rev++; save(); notify(); };
+export const commitHooks = new Set(); // the sync layer listens here and sends every change to the server
+const commit = () => { db.rev++; save(); notify(); commitHooks.forEach(f => f()); };
+/** Server mode: data and logins live on the server (set by sync.js). Passwords never reach this device. */
+export const mode = { server: false };
+/** Whole document (what is sent to the server). */
+export const exportDoc = () => clone(db);
+/** A document that came from the server replaces local data (objects keep their identity so the UI keeps working). */
+export function applyRemote(doc) { apply(migrate(clone(doc))); save(); notify(); }
+/** First-time setup of a real server: demo data + ONE admin account. */
+export function seedDoc({ username, name, email, password }) {
+  const d = freshDoc(), a = d.users.find(u => u.role === 'admin') || d.users[0];
+  Object.assign(a, { username, name, email, password, mustChange: false, active: true, role: 'admin' });
+  d.users = [a]; d.audit = []; d.conflicts = []; d.discounts = []; return d;
+}
 /** Reset the whole demo (admin tool for testing). */
 export function resetDemo() { apply(freshDoc()); commit(); }
 
@@ -119,6 +132,7 @@ export const locName = (u, lang) => { const l = locById(u.loc); return l ? (l[la
 /* ---------------- auth & accounts ---------------- */
 export function login(id, password) {
   const k = normU(id), u = db.users.find(x => x.username === k || (x.email && normE(x.email) === k));
+  if (mode.server) return err('badLogin');
   if (!u || u.password !== password) return err('badLogin');
   if (!u.active) return err('disabled');
   log(u, 'auth.login', u.username); commit();
@@ -126,8 +140,8 @@ export function login(id, password) {
 }
 /** Change own password: needs the old one. */
 export function changePassword(userId, oldPw, newPw) {
-  const u = userById(userId); if (!u) return err('nf'); if (u.password !== oldPw) return err('oldWrong'); if (!pwOk(newPw)) return err('pwShort'); if (newPw === oldPw) return err('pwSame');
-  u.password = newPw; u.mustChange = false; log(u, 'pw.change', u.username); commit(); return ok();
+  const u = userById(userId); if (!u) return err('nf'); if (!mode.server && u.password !== oldPw) return err('oldWrong'); if (!pwOk(newPw)) return err('pwShort'); if (newPw === oldPw) return err('pwSame');
+  u.password = newPw; if (mode.server) u.oldPassword = oldPw; u.mustChange = false; log(u, 'pw.change', u.username); commit(); return ok();
 }
 /** Admin sets a temporary password; the user must change it at next sign-in. */
 export function adminResetPassword(actor, userId) {
@@ -136,6 +150,7 @@ export function adminResetPassword(actor, userId) {
 }
 /** Forgot password: a code goes to the user's email (demo returns it so the UI can show it; a server will only email it). */
 export function requestPasswordReset(email) {
+  if (mode.server) return err('noEmailYet');
   const u = db.users.find(x => x.email && normE(x.email) === normE(email));
   if (!u || !u.active) return ok({ sent: true }); // never reveal whether an email exists
   const code = num(); db.resets[u.id] = { code, exp: now() + 15 * 60 * 1000 }; log(u, 'pw.forgot', u.username); commit(); return ok({ sent: true, demoCode: code });
@@ -148,6 +163,7 @@ export function completePasswordReset(email, code, newPw) {
 const emailTaken = (e, exceptId) => db.users.some(x => x.id !== exceptId && x.email && normE(x.email) === normE(e));
 /** Own email change: if an email exists, a confirmation code goes to the EXISTING email first. */
 export function requestEmailChange(user, newEmail) {
+  if (mode.server && user.email) return err('noEmailYet');
   const e = normE(newEmail); if (!emailOk(e)) return err('emailBad'); if (emailTaken(e, user.id)) return err('emailTaken');
   if (!user.email) { user.email = e; log(user, 'email.set', user.username, { to: e }); commit(); return ok({ done: true }); }
   const code = num(); db.pendingEmail[user.id] = { email: e, code, exp: now() + 15 * 60 * 1000 }; commit(); return ok({ sentTo: user.email, demoCode: code });
