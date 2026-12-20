@@ -9,3 +9,6 @@ Sales-staff tool for a real-estate project. Static ES modules, no build step. Ru
 - Unit shapes come from the existing iCATALOG floor-plan masks (`assets/plans`, `assets/plan-bg`).
 
 Phase 1 uses local mock data; dashboard API, live sync, login and offline caching come in later phases.
+
+## Dashboard (phase 2)
+`js/data/db.js` is the single data layer (users, permissions, units, plans, custom-plan rules, audit log, discount approvals, edit conflicts). It persists to localStorage and syncs between open tabs; each function maps to a future Cloudflare API endpoint. UI lives in `js/ui/dash/` (one file per page). Demo logins: admin/admin123, ahmed/1234 (manager), sara/1234 (rep). Passwords are plain text in the demo only; the server will store hashes and send the reset / email-change codes by email.

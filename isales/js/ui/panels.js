@@ -61,7 +61,7 @@ function planCard(u, e) {
   const T = t(), i = entryInfo(u, e), q = i.q;
   return h('div.pcard', {}, h('div.pc-h', {}, h('b', {}, i.name), h('span', {}, i.sub)),
     kv(T.total, money(q.total)),
-    ...(q.count ? [kv(T.downPay, money(q.down), q.downPct + '%'), kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : []));
+    ...(q.count ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count}` : '')), kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : []));
 }
 
 /* ---------- custom plan builder (rules come from the dashboard) ---------- */

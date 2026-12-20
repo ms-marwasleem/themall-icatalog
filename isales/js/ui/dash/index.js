@@ -1,0 +1,35 @@
+import { h } from '../dom.js';
+import { db, onChange, isAdmin } from '../../data/db.js';
+import { dt } from './dt.js';
+import { overview } from './overview.js';
+import { employees } from './employees.js';
+import { unitsPage } from './units.js';
+import { plansPage } from './plans.js';
+import { customPage } from './custom.js';
+import { projectPage } from './project.js';
+import { approvals, pendingFor } from './approvals.js';
+import { auditPage } from './audit.js';
+import { profile } from './profile.js';
+
+const PAGES = { overview, employees, units: unitsPage, plans: plansPage, custom: customPage, project: projectPage, approvals, audit: auditPage, profile };
+/** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
+export const tabsFor = user => {
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'plans', 'custom', 'project', 'approvals', 'audit', 'profile'];
+  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'audit', 'profile'];
+  return ['units', ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'profile'];
+};
+let lastTab = null;
+/** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
+export function dashboard(user) {
+  const tabs = tabsFor(user); let tab = tabs.includes(lastTab) ? lastTab : tabs[0];
+  const bar = h('div.chips.adm-tabs'), body = h('div.adm-body');
+  const draw = () => { const D = dt();
+    bar.replaceChildren(...tabs.map(k => { const n = k === 'approvals' ? pendingFor(user) : 0;
+      return h('button.pill' + (tab === k ? '.on' : ''), { onclick: () => { tab = lastTab = k; draw(); } }, D.tabs[k], n ? h('b.dot', {}, String(n)) : null); }));
+    const page = PAGES[tab]({ user, go: k => { tab = lastTab = k; draw(); }, redraw: draw });
+    body.replaceChildren(page);
+  };
+  const off = onChange(() => { if (!document.contains(body)) return off(); if (body.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; draw(); });
+  draw();
+  return h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title)), bar, body);
+}

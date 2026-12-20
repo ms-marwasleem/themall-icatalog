@@ -11,7 +11,10 @@ export function quote(unit, plan, frequencies) {
   const total = Math.round(listPrice(unit) * plan.priceFactor);
   if (plan.kind === 'cash') return { total, down: total, installment: 0, count: 0, downPct: 100 };
   const down = Math.round(total * plan.down / 100), count = plan.years * frequencies[plan.freq];
-  return { total, down, installment: Math.round((total - down) / count), count, downPct: plan.down, freq: plan.freq };
+  // Named extra payments set in the dashboard (one-time or recurring every X); they come out of the installments.
+  const payments = (plan.payments || []).map(x => ({ name: x.name, mode: x.mode, every: x.every, count: x.mode === 'every' ? x.count : 1, each: Math.round(total * x.pct / 100) }));
+  const payTotal = payments.reduce((s, x) => s + x.each * x.count, 0);
+  return { total, down, installment: Math.round((total - down - payTotal) / count), count, downPct: plan.down, freq: plan.freq, payments, payTotal };
 }
 export const customYears = cfg => cfg.years.mode === 'list' ? cfg.years.list : null;
 /** Total price of a custom plan: list price x years factor x frequency factor x extra-payment factor (all set by the admin). */

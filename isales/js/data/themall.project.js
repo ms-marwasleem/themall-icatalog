@@ -37,9 +37,11 @@ export const project = {
     extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxPctEach: 50, maxTotalPct: 70, factor: { yearly: 1.01, semi: 1.015, quarterly: 1.02 } }
   }
 };
-/** Mock accounts (the real ones will come from the dashboard API). Passwords are demo only. */
+/** Seed accounts (first run only; afterwards the data layer, db.js, owns them). Passwords are demo only: the real server will store hashes. */
+const P = (statuses, editArea, editPrice, managePlans, customPlan, maxDiscountPct) => ({ statuses, editArea, editPrice, managePlans, customPlan, maxDiscountPct });
+const ALL = ['available', 'reserved', 'sold'];
 export const users = [
-  { id: 'u0', username: 'admin', password: 'admin123', name: 'مدير النظام', role: 'admin', perms: { statuses: ['available', 'reserved', 'sold'], editArea: true, customPlan: true, maxDiscountPct: 100 } },
-  { id: 'u1', username: 'ahmed', password: '1234', name: 'أحمد', role: 'manager', perms: { statuses: ['available', 'reserved', 'sold'], editArea: true, customPlan: true, maxDiscountPct: 5 } },
-  { id: 'u2', username: 'sara', password: '1234', name: 'سارة', role: 'rep', perms: { statuses: ['reserved'], editArea: false, customPlan: false, maxDiscountPct: 2 } }
+  { id: 'u0', username: 'admin', password: 'admin123', name: 'مدير النظام', email: 'admin@isales.demo', role: 'admin', active: true, perms: P(ALL, true, true, true, true, 100) },
+  { id: 'u1', username: 'ahmed', password: '1234', name: 'أحمد', email: 'ahmed@isales.demo', role: 'manager', active: true, perms: P(ALL, true, false, false, true, 5) },
+  { id: 'u2', username: 'sara', password: '1234', name: 'سارة', email: 'sara@isales.demo', role: 'rep', active: true, perms: P(['reserved'], false, false, false, false, 2) }
 ];

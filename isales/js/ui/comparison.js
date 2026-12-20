@@ -8,7 +8,7 @@ import { entryInfo, FREQ, orderedPicks } from './planinfo.js';
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
 const planRows = i => { const T = t(), q = i.q;
   return [[T.total, money(q.total)]].concat(q.count ? [[T.downPay, `${money(q.down)} (${q.downPct}%)`],
-    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), [`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : []); };
+    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), ...(q.payments || []).map(x => [x.mode === 'every' ? `${x.name} × ${x.count}` : x.name, money(x.each)]), [`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : []); };
 /** One unit's block: info table, then "Payment plans" title, then one bordered rectangle per plan. Shared by the sheet and the PDF. */
 export function unitBlock(r, thumb) {
   const T = t(), u = r.u;

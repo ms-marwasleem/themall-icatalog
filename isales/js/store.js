@@ -1,25 +1,23 @@
-import { units as rawUnits, geometry } from './data/themall.units.js';
-import { project, users as mockUsers } from './data/themall.project.js';
-import { listPrice, defaultCustom } from './core/pricing.js';
+import { geometry } from './data/units-geometry.js';
+import { db, onChange, login as dbLogin, listPriceOf } from './data/db.js';
+import { defaultCustom } from './core/pricing.js';
+import { setCurrency } from './i18n.js';
 const subs = new Set();
-const units = structuredClone(rawUnits); // live (mutable) copy; dashboard sync will replace this
-const prices = Object.values(units).map(listPrice), areas = Object.values(units).map(u => u.area);
-export const bounds = { price: [Math.floor(Math.min(...prices) / 1e5) * 1e5, Math.ceil(Math.max(...prices) / 1e5) * 1e5], area: [Math.min(...areas), Math.max(...areas)] };
+const units = db.units, project = db.project; // live documents owned by the data layer
+const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const calcBounds = () => { const us = Object.values(units), p = us.map(listPriceOf), a = us.map(u => u.area); return { price: [Math.floor(Math.min(...p) / 1e5) * 1e5, Math.ceil(Math.max(...p) / 1e5) * 1e5], area: [Math.min(...a), Math.max(...a)] }; };
+export const bounds = calcBounds();
 const fresh = () => ({
-  route: 'home', floor: 'G', selected: null, panel: 'floor', planId: 'y5', downPct: null, freq: 'monthly', cp: defaultCustom(project.customPlan),
+  route: 'home', floor: 'G', selected: null, panel: 'floor', planId: project.defaultPlanId, downPct: null, freq: 'monthly', cp: defaultCustom(project.customPlan),
   shortlist: [], picks: {}, cpOpen: false, showShortlist: false, zoomFloor: null, fstatus: null, fact: null,
   filters: { price: [...bounds.price], area: [...bounds.area], acts: new Set(), floor: null, pos: null, years: null }
 });
 export const state = fresh();
 /** New client: clears every selection/input (not the unit data). */
 export const resetSession = () => Object.assign(state, fresh());
-const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const users = ls.get('isales.users') || structuredClone(mockUsers);
-if (ls.get('isales.defaultPlan')) project.defaultPlanId = ls.get('isales.defaultPlan');
-export const data = { units, geometry, project, users, user: users.find(u => u.id === ls.get('isales.session')) || null };
-export const saveUsers = () => ls.set('isales.users', users);
-export const saveDefaultPlan = id => { project.defaultPlanId = id; ls.set('isales.defaultPlan', id); };
-export function login(username, password) { const u = users.find(x => x.username === username.trim().toLowerCase() && x.password === password); if (!u) return false; data.user = u; ls.set('isales.session', u.id); return true; }
+export const data = { units, geometry, project, users: db.users, user: db.users.find(u => u.id === ls.get('isales.session')) || null };
+if (data.user && !data.user.active) data.user = null;
+export function login(id, password) { const r = dbLogin(id, password); if (r.err) return r; data.user = r.user; ls.set('isales.session', r.user.id); return r; }
 export function logout() { data.user = null; ls.set('isales.session', null); resetSession(); }
 export const subscribe = fn => (subs.add(fn), () => subs.delete(fn));
 export function set(patch, silent) { Object.assign(state, patch); if (!silent) subs.forEach(f => f(state)); }
@@ -27,3 +25,21 @@ export function set(patch, silent) { Object.assign(state, patch); if (!silent) s
 export const plansOf = code => state.picks[code] || [];
 export const emit = () => subs.forEach(f => f(state));
 export const floorUnits = code => Object.values(units).filter(u => u.floor === code);
+
+/** Live data changed (this tab or another device): keep the tool consistent without touching its look. */
+onChange(() => {
+  const nb = calcBounds(), f = state.filters;
+  if (f.price[0] === bounds.price[0] && f.price[1] === bounds.price[1]) f.price = [...nb.price]; else f.price = [Math.max(nb.price[0], f.price[0]), Math.min(nb.price[1], f.price[1])];
+  if (f.area[0] === bounds.area[0] && f.area[1] === bounds.area[1]) f.area = [...nb.area]; else f.area = [Math.max(nb.area[0], f.area[0]), Math.min(nb.area[1], f.area[1])];
+  Object.assign(bounds, nb);
+  const ids = new Set(project.plans.map(p => p.id));
+  for (const c of Object.keys(state.picks)) { state.picks[c] = state.picks[c].filter(e => e.id === 'custom' || ids.has(e.id)); if (!state.picks[c].length) delete state.picks[c]; }
+  if (!ids.has(state.planId)) state.planId = project.defaultPlanId;
+  { const C = project.customPlan, cp = state.cp, yrs = C.years.mode === 'list' ? C.years.list : null;
+    if ((yrs && !yrs.includes(cp.years)) || (!yrs && (cp.years < C.years.min || cp.years > C.years.max)) || !C.frequencies.includes(cp.freq) || (cp.extra && !C.extras.kinds.includes(cp.extra.kind))) state.cp = defaultCustom(C); }
+  state.shortlist = state.shortlist.filter(it => units[it.code]);
+  setCurrency(project.currency);
+  const me = data.user && db.users.find(u => u.id === data.user.id);
+  if (data.user && (!me || !me.active)) { data.user = null; ls.set('isales.session', null); } else if (me) data.user = me;
+  subs.forEach(f => f(state));
+});
