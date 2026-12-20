@@ -95,7 +95,7 @@ table.dt td,table.dt th{text-align:start}input.dc,input.dc.n,.numin.sm{direction
 /* project tab: north setter, map picker, photos */
 .northset{display:flex;gap:2rem;align-items:center;flex-wrap:wrap}
 .ns-planbox{position:relative;width:min(26rem,100%);aspect-ratio:1659/2000;max-height:34rem;border:1px solid var(--panel-border);border-radius:1.4rem;background:rgba(255,255,255,.03);overflow:hidden}
-.ns-plan{width:100%;height:100%;display:block}.ns-planbox .compass{width:max(6rem,52px);height:max(6rem,52px)}
+.ns-plan{width:100%;height:100%;display:block}.ns-planbox .compass{width:max(7.6rem,64px);height:max(7.6rem,64px)}
 .ns-ctl{display:flex;flex-direction:column;align-items:center;gap:1rem}.ns-compass{width:max(19rem,150px);height:max(19rem,150px);cursor:grab;touch-action:none;user-select:none}.ns-compass:active{cursor:grabbing}
 .ns-read{font-size:max(1.8rem,15px);color:var(--gold)}.ns-read b{font-weight:400}
 .payrow .ic{width:2.6rem;height:2.6rem;color:var(--gold);flex:none}.payrow .ic svg{width:100%;height:100%}
@@ -108,3 +108,11 @@ table.dt td,table.dt th{text-align:start}input.dc,input.dc.n,.numin.sm{direction
 .phcard button{position:absolute;top:.6rem;width:3.4rem;height:3.4rem;border-radius:50%;background:rgba(8,14,28,.75);border:1px solid rgba(255,255,255,.3);color:#fff;display:grid;place-items:center;padding:0}.phcard button span{width:2rem;height:2rem;display:block}.phcard button span svg{width:100%;height:100%}
 .phcard .star{inset-inline-start:.6rem}.phcard .del{inset-inline-end:.6rem}.phcard .star.on{background:#E2BC70;color:#0b1220;border-color:#E2BC70}.phcard .star.on svg{fill:currentColor}
 .warnline{font-size:max(1.5rem,13px)!important;color:#ff9a9a!important}
+
+/* icon chooser (dashboard: mall features) */
+.iconpick{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:var(--text);cursor:pointer}
+.iconpick .ic .i{width:20px;height:20px}.iconpick .caret{font-size:11px;opacity:.7}
+.iconpop{position:fixed;z-index:9999;display:grid;grid-template-columns:repeat(4,44px);gap:6px;padding:10px;border-radius:12px;background:#161D30;border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.iconopt{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--text);cursor:pointer}
+.iconopt:hover{background:rgba(255,255,255,.1)}.iconopt.on{border-color:#E2BC70;background:rgba(226,188,112,.15)}
+.iconopt .i{width:24px;height:24px}

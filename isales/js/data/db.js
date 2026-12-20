@@ -22,7 +22,9 @@ function migrate(doc) {
   const P = doc.project, us = Object.values(doc.units);
   if (!P.locations) P.locations = [{ id: 'front', ar: 'أمامي', en: 'Front' }, { id: 'back', ar: 'خلفي', en: 'Back' }];
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
-  P.plan.streets = { top: { ar: 'شارع الخدمة الخلفي', en: 'Rear Service St.' }, bottom: { ar: 'شارع التسعين الرئيسي', en: 'Main 90th St.' }, left: { ar: 'شارع الأمل', en: 'Al Amal St.' }, right: { ar: 'شارع النخيل', en: 'Al Nakheel St.' }, ...(P.plan.streets || {}) };
+  { const st = P.plan.streets, E = { ar: '', en: '' }; P.plan.streets = (st && 'front' in st) ? { front: { ...E, ...st.front }, right: { ...E, ...st.right }, left: { ...E, ...st.left }, back: { ...E, ...st.back } } : { front: { ...E }, right: { ...E }, left: { ...E }, back: { ...E } }; }
+  /* demo logins changed: upgrade saved copies that still carry the old defaults (never touches credentials someone changed) */
+  for (const u of doc.users || []) { if (u.id === 'u0' && u.username === 'admin' && u.password === 'admin123') u.password = 'admin'; if (u.id === 'u1' && u.username === 'ahmed' && u.password === '1234') { u.username = 'test'; u.password = 'test'; } }
   P.frequencies = { monthly: 12, quarterly: 4, semi: 2, yearly: 1, ...(P.frequencies || {}) };
   for (const x of P.highlights || []) if (!x.name) x.name = HL_NAMES[x.id] || { ar: x.id, en: x.id };
   for (const l of P.landmarks || []) { if (!l.name) l.name = LM_NAMES[l.id] || { ar: l.id, en: l.id }; if (!l.x && l.x !== 0) { l.x = 50; l.y = 50; } }
@@ -275,7 +277,6 @@ export function saveCustomPlan(actor, cfg) {
   if (!(c.down.min >= 0 && c.down.max <= 100 && c.down.min < c.down.max && c.down.def >= c.down.min && c.down.def <= c.down.max)) return err('numBad');
   if (!(+c.downDrop.perPct > 0 && +c.downDrop.perPct <= 100 && +c.downDrop.dropPct >= 0 && +c.downDrop.dropPct <= 100)) return err('numBad');
   if (!c.frequencies.length || !c.extras.kinds.length) return err('numBad');
-  if (!(c.extras.maxPctEach > 0 && c.extras.maxTotalPct > 0 && c.extras.maxPctEach <= 100 && c.extras.maxTotalPct <= 100)) return err('numBad');
   delete c.maintenance;
   log(actor, 'custom.update', 'customPlan', { from: db.project.customPlan, to: c }); db.project.customPlan = c; commit(); return ok();
 }
@@ -317,9 +318,10 @@ export function saveProject(actor, patch) {
   if (!isAdmin(actor)) return err('denied'); const p = db.project;
   if ('name' in patch) { if (!String(patch.name).trim()) return err('nameEmpty'); p.name = String(patch.name).trim(); }
   if ('currency' in patch) { if (!patch.currency.ar.trim() || !patch.currency.en.trim()) return err('nameEmpty'); p.currency = { ar: patch.currency.ar.trim(), en: patch.currency.en.trim() }; }
+  if ('mapImage' in patch) p.mapImage = patch.mapImage ? String(patch.mapImage) : null;
   if ('highlights' in patch) p.highlights = clone(patch.highlights);
   if ('landmarks' in patch) p.landmarks = clone(patch.landmarks);
-  if ('plan' in patch) { const q = patch.plan; if (!['top', 'bottom', 'left', 'right'].includes(q.frontSide) || !isFinite(q.northDeg)) return err('numBad'); const st = {}; for (const k of ['top', 'bottom', 'left', 'right']) { const v = q.streets?.[k] || p.plan.streets?.[k] || { ar: '', en: '' }; st[k] = { ar: String(v.ar || '').trim(), en: String(v.en || '').trim() }; } p.plan = { frontSide: q.frontSide, northDeg: ((Math.round(q.northDeg) % 360) + 360) % 360, streets: st }; }
+  if ('plan' in patch) { const q = patch.plan; if (!['top', 'bottom', 'left', 'right'].includes(q.frontSide) || !isFinite(q.northDeg)) return err('numBad'); const st = {}; for (const k of ['front', 'right', 'left', 'back']) { const v = q.streets?.[k] || p.plan.streets?.[k] || { ar: '', en: '' }; st[k] = { ar: String(v.ar || '').trim(), en: String(v.en || '').trim() }; } p.plan = { frontSide: q.frontSide, northDeg: ((Math.round(q.northDeg) % 360) + 360) % 360, streets: st }; }
   log(actor, 'project.update', p.name, { keys: Object.keys(patch) }); commit(); return ok();
 }
 
