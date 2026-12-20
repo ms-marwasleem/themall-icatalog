@@ -14,19 +14,26 @@ export const project = {
     { id: 'hospital', kind: 'hospital', x: 78, y: 70, km: 1.6, min: 5 },
     { id: 'club', kind: 'club', x: 50, y: 20, km: 2.8, min: 9 }
   ],
-  // Payment plans: priceFactor = uplift/discount applied on the cash list price. No interest.
+  currency: { ar: 'ج.م', en: 'EGP' }, // set by the dashboard admin per project
+  // Highlights shown as cards on the home screen: n = count, label comes from i18n (hl.<id>)
+  highlights: [
+    { id: 'floors', icon: 'layers', n: 2 }, { id: 'units', icon: 'store', n: 26 }, { id: 'wc', icon: 'wc', n: 8 }, { id: 'escalators', icon: 'escalator', n: 4 },
+    { id: 'games', icon: 'gamepad', n: 1 }, { id: 'prayer', icon: 'mosque', n: 1 }, { id: 'garage', icon: 'car', n: 300 }, { id: 'fountain', icon: 'drop', n: 1 }
+  ],
+  // Registered payment plans (defined in the dashboard). Down payment and installment frequency are FIXED per plan. No interest.
   plans: [
     { id: 'cash', kind: 'cash', years: 0, priceFactor: 0.9, discountPct: 10 },
-    { id: 'y5', kind: 'installment', years: 5, down: 20, downMin: 10, downMax: 50, priceFactor: 1 },
-    { id: 'y7', kind: 'installment', years: 7, down: 10, downMin: 10, downMax: 40, priceFactor: 1.08 }
+    { id: 'y5', kind: 'installment', years: 5, down: 20, freq: 'monthly', priceFactor: 1 },
+    { id: 'y7', kind: 'installment', years: 7, down: 10, freq: 'quarterly', priceFactor: 1.08 }
   ],
   frequencies: { monthly: 12, quarterly: 4, semi: 2 },
-  // Rules for the custom plan. In production the dashboard admin defines these per company/employee.
+  // Rules for the custom plan (dashboard admin sets them; mock values here).
+  // years: {mode:'list', list:[..]} -> buttons, or {mode:'range', min, max} -> slider.
   customPlan: {
-    years: [3, 5, 7, 10], priceFactor: { 3: 1, 5: 1, 7: 1.08, 10: 1.15 },
-    down: { min: 10, max: 50, def: 20 }, frequencies: ['monthly', 'quarterly', 'semi'],
-    extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxTotalPct: 30 }
+    years: { mode: 'list', list: [3, 5, 7, 10] }, yearsFactor: { 3: 1, 5: 1, 7: 1.08, 10: 1.15 },
+    freqFactor: { monthly: 1, quarterly: 0.99, semi: 0.98 },
+    down: { min: 10, max: 100, def: 20 }, frequencies: ['monthly', 'quarterly', 'semi'],
+    extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxPctEach: 50, maxTotalPct: 70, factor: { yearly: 1.01, semi: 1.015, quarterly: 1.02 } }
   }
 };
-// Mock signed-in employee: permissions are defined by the dashboard admin.
 export const currentUser = { id: 'u1', name: 'أحمد', role: 'manager', perms: { statuses: ['available', 'reserved', 'sold'], editPrice: false, customPlan: true, maxDiscountPct: 5 } };

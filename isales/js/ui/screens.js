@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { t } from '../i18n.js';
 import { state, data, set, bounds, floorUnits } from '../store.js';
 import { planView } from './planView.js';
-import { floorPanel, unitPanel, shortlistPanel } from './panels.js';
+import { floorPanel, unitPanel, shortlistPanel, toggleShort, inShortlist } from './panels.js';
 import { filterUnits } from '../core/filters.js';
 import { listPrice } from '../core/pricing.js';
 import { money, millions, nf } from '../core/format.js';
@@ -18,12 +18,10 @@ export function home(content) {
   const T = t(), P = data.project; let i = 0;
   const slides = P.cover.map((n, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url(assets/photos/${n}.webp)` } }));
   const dots = P.cover.map((_, k) => h('i' + (k ? '' : '.on')));
-  const total = Object.keys(data.units).length, FI = ['gamepad', 'mosque', 'car', 'drop'];
-  const tiles = [[P.stats.floors, T.stat_floors], [total, T.stat_units], [P.stats.restrooms, T.stat_wc], [P.stats.fountain, T.stat_fountain]].map(([n, l]) => h('div.sc', {}, h('b.num', {}, String(n)), h('span', {}, l)))
-    .concat(T.feats.map((f, k) => h('div.sc.ft', {}, h('div.ic', { html: icon(FI[k] || 'star') }), h('span', {}, f))));
-  tiles.forEach((el, k) => el.style.animationDelay = .15 + k * .08 + 's');
+  const total = Object.keys(data.units).length;
+  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(x.id === 'units' ? total : x.n))), h('span', {}, T.hl[x.id])));
   const el = h('div.home.screen', {}, h('div.slides', {}, slides), h('div.tilecol', {}, h('div.tilegrid', {}, tiles)),
-    h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.stat_floors === 'floors' ? P.stats.floors + ' floors' : P.stats.floors + ' أدوار'} · ${T.unitsN(total)}`)), h('div.dots', {}, dots));
+    h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.unitsN(total)}`)), h('div.dots', {}, dots));
   const timer = setInterval(() => { slides[i].classList.remove('on'); dots[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); dots[i].classList.add('on'); }, 5000);
   content.append(el); return { update() {}, destroy: () => clearInterval(timer) };
 }
@@ -84,8 +82,8 @@ export function floors(content) {
   function drawFilters(us) {
     const T = t(), acts = [...new Set(us.flatMap(u => u.acts))];
     filters.replaceChildren(
-      h('div.fline', {}, h('span.fl-t', {}, T.unitStatuses), ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length))))),
-      acts.length ? h('div.fline', {}, h('span.fl-t', {}, T.actsAvail), acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a)))) : null);
+      h('div.fline', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length))))),
+      acts.length ? h('div.fline', {}, acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a)))) : null);
   }
   /* Overlay on the plan's side when the filter lines are short enough to fit beside it (plan keeps the full height);
      otherwise dock them under the plan so they never cover it. */
@@ -100,11 +98,11 @@ export function floors(content) {
     plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : state.selected ? .15 : .22, selected: u.code === state.selected }));
     drawFilters(us); layoutFilters();
     const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2;
-    const key = [state.showShortlist, state.selected, state.panel, f, JSON.stringify(state.shortlist), JSON.stringify(state.cp), state.planId, t().home, state.selected && data.units[state.selected].status].join('|');
+    const key = [state.showShortlist, state.selected, state.panel, f, JSON.stringify(state.shortlist), JSON.stringify(state.picks), t().home, state.selected && data.units[state.selected].status].join('|');
     if (key !== sig) { sig = key; panel.replaceChildren(state.showShortlist ? shortlistPanel() : state.selected ? unitPanel(state.selected, state.panel) : floorPanel()); }
   }
-  const onResize = () => layoutFilters(); addEventListener('resize', onResize);
-  update(); return { update, destroy: () => removeEventListener('resize', onResize) };
+  const ro = new ResizeObserver(() => layoutFilters()); ro.observe(planWrap); ro.observe(filters);
+  update(); return { update, destroy: () => ro.disconnect() };
 }
 
 /* ---------------- CALCULATOR ---------------- */
@@ -112,10 +110,10 @@ export function calc(content) {
   content.classList.add('with-panel', 'wide');
   const F = state.filters, T0 = () => t();
   const plans = {}; let zoom = null, picked = null, sig = '', bubble = null;
-  const stage = h('div.stage.cst'), panel = h('div.panel'); let letters = h('div'); const tilesEl = h('div.tiles'), tbox = h('div.tbox');
+  const stage = h('div.stage.cst'), panel = h('div.panel'), rail = h('div.rail'); const tilesEl = h('div.tiles'), tbox = h('div.tbox');
   let showTable = false;
   stage.append(tbox, tilesEl);
-  content.append(h('div.screen-wrap', {}, panel, letters, stage));
+  content.append(h('div.screen-wrap', {}, panel, rail, stage));
   const results = () => filterUnits(data.units, F, data.project.plans.filter(p => F.years == null || p.years === F.years));
   const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
   const fmtM = v => millions(v);
@@ -139,10 +137,9 @@ export function calc(content) {
       h('div.ph', {}, badge),
       h('div.fl.sl', {}, h('label', {}, T.price), dual(bounds.price[0], bounds.price[1], F.price, v => { F.price = v; refreshOnly(); }, 50000), priceLbl),
       h('div.fl.sl', {}, h('label', {}, T.area), dual(bounds.area[0], bounds.area[1], F.area, v => { F.area = v; refreshOnly(); }, 1), areaLbl),
-      h('div.fl', {}, h('label', {}, T.activity), h('div.chips', {}, chip(T.all, !F.acts.size, () => { F.acts.clear(); redraw(); }), actChips.map(a => chip(T.actNames[a], F.acts.has(a), () => { F.acts.has(a) ? F.acts.delete(a) : F.acts.add(a); redraw(); })))),
       h('div.fl', {}, h('label', {}, T.floor), h('div.chips', {}, chip(T.all, !F.floor, () => { F.floor = null; zoom = null; redraw(); }), floorsC.map(c => chip(c, F.floor === c, () => { F.floor = c; zoom = null; redraw(); })))),
       h('div.fl', {}, h('label', {}, T.position), h('div.chips', {}, chip(T.all, !F.pos, () => { F.pos = null; redraw(); }), chip(T.front, F.pos === 'front', () => { F.pos = 'front'; redraw(); }), chip(T.back, F.pos === 'back', () => { F.pos = 'back'; redraw(); }))),
-      h('div.fl', {}, h('label', {}, T.payYears), h('div.chips', {}, chip(T.all, F.years == null, () => { F.years = null; redraw(); }), data.project.plans.map(p => chip(p.kind === 'cash' ? T.cash : p.years, F.years === p.years, () => { F.years = p.years; redraw(); })))));
+      h('div.fl', {}, h('label', {}, T.activity), h('div.chips', {}, chip(T.all, !F.acts.size, () => { F.acts.clear(); redraw(); }), actChips.map(a => chip(T.actNames[a], F.acts.has(a), () => { F.acts.has(a) ? F.acts.delete(a) : F.acts.add(a); redraw(); })))));
     return rowsEl;
   }
   const redraw = () => { panel.replaceChildren(buildPanel()); drawStage(); };
@@ -156,8 +153,7 @@ export function calc(content) {
     }));
     paint();
     const lt = lettersEl(shown, c => { zoom = zoom === c ? null : c; picked = null; drawStage(); }, fl.length ? fl : FLOORS());
-    lt.prepend(h('button.tb' + (showTable ? '.on' : ''), { title: T.unitCol, html: icon('table'), onclick: () => { showTable = !showTable; if (!showTable) { zoom = F.floor || null; } drawStage(); } }));
-    letters.replaceWith(lt); letters = lt;
+    rail.replaceChildren(h('button.tblbtn' + (showTable ? '.on' : ''), { title: T.unitCol, html: icon('table'), onclick: () => { showTable = !showTable; if (!showTable) zoom = F.floor || null; drawStage(); } }), lt);
   }
   function drawTable(res) {
     const T = t(); stage.classList.toggle('withtable', showTable); tbox.hidden = !showTable; if (!showTable) return;
@@ -172,10 +168,19 @@ export function calc(content) {
     bubble?.remove(); bubble = null;
     if (picked) {
       const tile = [...tilesEl.children].find(x => x._f === data.units[picked].floor); if (!tile) return;
-      const u = data.units[picked], T = t(), p = await tile._pv.anchor(picked, stage);
-      bubble = h('div.bubble', { style: { left: p.x + 'px', top: p.y + 'px' } }, h('div', {}, h('b.num', {}, `${T.unit} ${picked}`), ' ', h('span.status-badge.st-' + u.status, { style: { height: '2.4rem', fontSize: '1.3rem' } }, T[u.status])),
-        h('div', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back}`), h('div.pr', {}, money(listPrice(u))), h('div', {}, u.acts.map(a => T.actNames[a]).join(' · ')));
-      stage.append(bubble); const bw = bubble.offsetWidth, sw = stage.clientWidth; bubble.style.left = Math.min(Math.max(p.x, bw / 2 + 4), sw - bw / 2 - 4) + 'px';
+      const u = data.units[picked], T = t(), rc = await tile._pv.rect(picked, stage);
+      const inS = inShortlist(picked);
+      bubble = h('div.bubble', { style: { visibility: 'hidden' } }, h('div.bh', {}, h('b.num', {}, picked), h('span.status-badge.st-' + u.status, {}, T[u.status])),
+        h('div.bl', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back}`), h('div.bp', {}, money(listPrice(u))), h('div.bl', {}, u.acts.map(a => T.actNames[a]).join(' · ')),
+        h('button.btn' + (inS ? '.danger' : '.primary'), { onclick: () => { toggleShort(picked); paint(); } }, inS ? T.removeShort : T.addShort));
+      stage.append(bubble);
+      const bw = bubble.offsetWidth, bh = bubble.offsetHeight, sw = stage.clientWidth, sh = stage.clientHeight, g = 14, cx = (rc.l + rc.r) / 2, cy = (rc.t + rc.b) / 2;
+      const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const cands = [[rc.r + g, cl(cy - bh / 2, 0, sh - bh)], [rc.l - g - bw, cl(cy - bh / 2, 0, sh - bh)], [cl(cx - bw / 2, 0, sw - bw), rc.t - g - bh], [cl(cx - bw / 2, 0, sw - bw), rc.b + g]];
+      const fits = ([x, y]) => x >= 0 && y >= 0 && x + bw <= sw && y + bh <= sh;
+      const [bx, by] = cands.find(fits) || cands.map(([x, y]) => [cl(x, 0, sw - bw), cl(y, 0, sh - bh)]).sort((a, b) => overlap(a) - overlap(b))[0];
+      function overlap([x, y]) { const ox = Math.max(0, Math.min(x + bw, rc.r) - Math.max(x, rc.l)), oy = Math.max(0, Math.min(y + bh, rc.b) - Math.max(y, rc.t)); return ox * oy; }
+      Object.assign(bubble.style, { left: bx + 'px', top: by + 'px', visibility: '' });
     }
   }
   redraw(); return { update() { /* keep local state; refresh on live data change */ if (sig !== t().home + JSON.stringify(Object.values(data.units).map(u => u.status))) { sig = t().home + JSON.stringify(Object.values(data.units).map(u => u.status)); redraw(); } } };

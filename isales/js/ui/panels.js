@@ -1,33 +1,33 @@
 import { h, countTo } from './dom.js';
-import { icon } from './icons.js';
 import { t } from '../i18n.js';
-import { state, data, set, floorUnits } from '../store.js';
+import { state, data, set, floorUnits, plansOf } from '../store.js';
 import { money, nf } from '../core/format.js';
-import { quote, customQuote, listPrice, maxExtraPct } from '../core/pricing.js';
+import { customQuote, customYears, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
 import { miniPlan } from './planView.js';
 import { openComparison } from './comparison.js';
-import { planOf, entryInfo } from './planinfo.js';
+import { planOf, entryInfo, FREQ, defaultPickId } from './planinfo.js';
 
 export { planOf };
 const plans = () => data.project.plans;
-const FREQ = () => ({ monthly: t().monthly, quarterly: t().quarterly, semi: t().semi });
+const flat = (...k) => k.flat(Infinity).filter(x => x != null && x !== false);
 const planTab = p => p.kind === 'cash' ? [t().cash, t().discount(p.discountPct)] : [t().years(p.years), t().downPct(p.down)];
 
-/* ---------- shortlist data ---------- */
-const sameEntry = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* ---------- shortlist + picked plans (one source of truth for unit panel and shortlist) ---------- */
 export const inShortlist = code => state.shortlist.some(x => x.code === code);
-const currentEntry = mode => mode === 'custom' ? { id: 'custom', cp: structuredClone(state.cp) }
-  : mode === 'price' ? { id: state.planId, downPct: state.downPct, freq: state.freq } : { id: 'y5', downPct: null, freq: 'monthly' };
-/** Add a unit (with the plan being viewed) or remove it. Returns nothing; re-renders. */
-export function toggleShort(code, entry = currentEntry('unit')) {
-  const it = state.shortlist.find(x => x.code === code);
-  if (!it) state.shortlist.push({ code, plans: [entry] });
-  else state.shortlist.splice(state.shortlist.indexOf(it), 1);
-  set({}); document.querySelector('.tbtn.star .badge')?.classList.add('pop');
+const picks = code => (state.picks[code] ||= []);
+const hasPick = (code, id) => picks(code).some(p => p.id === id);
+const pop = () => document.querySelector('.tbtn.star .badge')?.classList.add('pop');
+export function toggleShort(code) {
+  const i = state.shortlist.findIndex(x => x.code === code);
+  if (i >= 0) { state.shortlist.splice(i, 1); delete state.picks[code]; }
+  else { if (!picks(code).length) picks(code).push({ id: defaultPickId() }); state.shortlist.push({ code }); pop(); }
+  set({});
 }
-function addPlanTo(code, entry) {
-  const it = state.shortlist.find(x => x.code === code), i = it.plans.findIndex(p => p.id === entry.id);
-  if (i >= 0) it.plans[i] = entry; else it.plans.push(entry); set({});
+function togglePick(code, id) {
+  const l = picks(code), i = l.findIndex(p => p.id === id);
+  if (i >= 0) { if (inShortlist(code) && l.length === 1) return; l.splice(i, 1); }
+  else l.push(id === 'custom' ? { id, cp: structuredClone(state.cp) } : { id });
+  set({});
 }
 export const sendToClient = () => openComparison();
 
@@ -44,17 +44,77 @@ export function floorPanel() {
     h('div.hint', {}, T.tapUnit));
 }
 
-/* ---------- unit details / price / custom ---------- */
 const unitHead = (u, code) => { const T = t();
   return h('div.uh', {}, h('b.code.num', {}, code), h('span.fname', {}, T.floorNames[u.floor]), h('span.status-badge.st-' + u.status, {}, T[u.status])); };
+/** key / value line: value (white) then an optional gold note at the end */
+const kv = (label, value, note) => h('div.kv', {}, h('span', {}, label), h('div.vv', {}, h('b.num', {}, value), note ? h('em', {}, note) : null));
 
+/* ---------- registered plan details (read-only: fixed by the dashboard) ---------- */
+function planCard(u, e) {
+  const T = t(), i = entryInfo(u, e), q = i.q;
+  return h('div.pcard', {}, h('div.pc-h', {}, h('b', {}, i.name), h('span', {}, i.sub)),
+    kv(T.total, money(q.total)),
+    ...(q.count ? [kv(T.downPay, money(q.down), q.downPct + '%'), kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : []));
+}
+
+/* ---------- custom plan builder (rules come from the dashboard) ---------- */
+function customBuilder(u, code) {
+  const T = t(), C = data.project.customPlan, ex = C.extras, F = data.project.frequencies;
+  const entry = () => picks(code).find(p => p.id === 'custom'), cp = () => entry()?.cp ?? state.cp;
+  const root = h('div.cbuilder'), sum = h('div.csum');
+  const sync = () => { if (entry()) state.cp = structuredClone(entry().cp); };
+  const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
+  const seg = (mode, fn) => h('div.seg', {}, [['pct', T.byPct], ['amt', T.byAmt]].map(([m, l]) => h('button' + (mode === m ? '.on' : ''), { onclick: () => fn(m) }, l)));
+  const sliderRow = (label, min, max, step, val, fmt, on) => { const dv = h('b.num', {}, fmt(val)), inp = h('input', { type: 'range', min, max, step, value: val });
+    const paint = () => inp.style.setProperty('--p', ((inp.value - min) / ((max - min) || 1) * 100) + '%'); paint();
+    inp.addEventListener('input', () => { paint(); dv.textContent = fmt(+inp.value); on(+inp.value); });
+    return h('div.slider-row', {}, h('div.top', {}, h('span', {}, label), dv), inp); };
+  const numRow = (label, val, on) => { const inp = h('input.numin', { type: 'text', inputmode: 'numeric', value: val ? nf(val) : '', placeholder: T.amountPh });
+    inp.addEventListener('input', () => { const v = +inp.value.replace(/[^\d]/g, ''); on(v); });
+    inp.addEventListener('blur', () => { inp.value = inp.value ? nf(+inp.value.replace(/[^\d]/g, '')) : ''; });
+    return h('div.slider-row', {}, h('div.top', {}, h('span', {}, label), h('b', {}, T.egp)), inp); };
+  const quoteNow = () => customQuote(u, cp(), C, F);
+  function drawSum() {
+    const q = quoteNow(), c = cp();
+    sum.replaceChildren(...flat(kv(T.total, money(q.total)), kv(T.downPay, money(q.down), q.downPct + '%'),
+      q.cash ? h('div.sub', {}, T.customCash) : [
+        q.extraCount ? kv(`${T.extraEvery[c.extra.kind]} (${T.nPay(q.extraCount)})`, money(q.extraAmt), T.perPay) : null,
+        kv(T.installment, money(q.installment), FREQ()[c.freq]), kv(T.instalments, T.nInst(q.count))]));
+  }
+  function draw() {
+    const c = cp(), total = customTotal(u, c, C), q = quoteNow();
+    const head = h('div.cb-h', {}, h('b', {}, T.customTitle), h('button.pill' + (entry() ? '.on' : ''), { onclick: () => togglePick(code, 'custom') }, entry() ? T.picked : T.selectIt));
+    const yrs = customYears(C);
+    const yearsEl = yrs ? [h('div.sub', {}, T.yearsLbl), h('div.chips', {}, yrs.map(y => chip(T.years(y), c.years === y, () => { c.years = y; sync(); draw(); })))]
+      : sliderRow(T.yearsLbl, C.years.min, C.years.max, 1, c.years, v => T.years(v), v => { c.years = v; sync(); drawSum(); });
+    const downEl = [h('div.sub.rowsp', {}, T.downPay, seg(c.downMode, m => { c.downMode = m; if (m === 'amt') c.downAmt = quoteNow().down; sync(); draw(); })),
+      c.downMode === 'amt' ? numRow('', c.downAmt, v => { c.downAmt = v; sync(); drawSum(); })
+        : sliderRow('', C.down.min, C.down.max, 1, c.downPct, v => v + '%', v => { c.downPct = v; sync(); drawSum(); })];
+    let extraEl = [];
+    if (c.extra) {
+      const n = c.years * ex.perYear[c.extra.kind], maxAmt = Math.max(1, maxExtraAmt(u, c, C)), maxPct = Math.max(.5, Math.floor(maxAmt / total * 1000) / 10);
+      c.extra.mode ||= 'pct';
+      extraEl = [h('div.sub.rowsp', {}, T.eachPay, seg(c.extra.mode, m => { c.extra.mode = m; if (m === 'amt') c.extra.amt = quoteNow().extraAmt; sync(); draw(); })),
+        c.extra.mode === 'amt' ? numRow('', c.extra.amt, v => { c.extra.amt = Math.min(v, maxAmt); sync(); drawSum(); })
+          : sliderRow('', .5, maxPct, .5, Math.min(c.extra.pct, maxPct), v => v + '%', v => { c.extra.pct = v; sync(); drawSum(); })];
+    }
+    root.replaceChildren(...flat(head,
+      yearsEl, downEl,
+      h('div.sub', {}, T.freqLbl), h('div.chips', {}, C.frequencies.map(f => chip(FREQ()[f], c.freq === f, () => { c.freq = f; sync(); draw(); }))),
+      h('div.sub', {}, T.extraLbl), h('div.chips', {}, chip(T.none, !c.extra, () => { c.extra = null; sync(); draw(); }),
+        ex.kinds.map(k => chip(T.extraKind[k], c.extra?.kind === k, () => { c.extra = { kind: k, mode: 'pct', pct: 5, amt: 0 }; sync(); draw(); }))),
+      extraEl, sum));
+    drawSum();
+  }
+  draw(); return root;
+}
+
+/* ---------- unit details / price ---------- */
 export function unitPanel(code, mode) {
-  const T = t(), u = data.units[code], wrap = h('div.swap.unitp');
-  const entry = currentEntry(mode), it = state.shortlist.find(x => x.code === code);
-  const exists = it && it.plans.some(p => sameEntry(p, entry)), partial = it && mode !== 'unit' && !exists;
+  const T = t(), u = data.units[code], wrap = h('div.swap.unitp'), it = inShortlist(code);
   const actions = h('div.btn-row', {},
-    h('button.btn.primary', { onclick: () => partial ? addPlanTo(code, entry) : toggleShort(code, entry) }, partial ? T.addPlan : it ? T.inShort : T.addShort),
-    h('button.btn', { onclick: () => { if (!it) toggleShort(code, entry); sendToClient(); } }, T.sendClient));
+    h('button.btn' + (it ? '.danger' : '.primary'), { onclick: () => toggleShort(code) }, it ? T.removeShort : T.addShort),
+    h('button.btn', { onclick: () => { if (!it) toggleShort(code); sendToClient(); } }, T.sendClient));
   if (mode === 'unit') {
     const cards = h('div.cards3', {}, [[T.area, `${u.area}`, T.m2], [T.dims, `${u.dims[0]}×${u.dims[1]}`, ''], [T.position, u.front ? T.front : T.back, '']].map(([l, v, un], i) =>
       h('div.stat', { style: { animation: `fadeUp .4s ${i * .07}s var(--ease) both` } }, h('div.l', {}, l), h('div.v', {}, h('span' + (i === 2 ? '' : '.num'), {}, v), un ? h('small', {}, ' ' + un) : null))));
@@ -62,59 +122,16 @@ export function unitPanel(code, mode) {
       h('button.btn.gold', { style: { marginTop: 'auto' }, onclick: () => set({ panel: 'price' }) }, T.priceAndPlans), actions);
     return wrap;
   }
-  const priceEl = h('span.num'), priceBlock = () => h('div.pricebox', {}, h('div.price', {}, priceEl, h('small', {}, T.egp)),
-    h('div.sub', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back} · ${T.pricePerM} `, h('span.num', {}, nf(u.ppm2)), ` ${T.egp}`));
-  const setPrice = (v, anim) => { priceEl.dataset.v ??= v; if (anim) countTo(priceEl, v, 450, nf); else priceEl.textContent = nf(v); };
-
-  if (mode === 'custom') {
-    const C = data.project.customPlan, cp = state.cp, ex = C.extras;
-    const body = h('div.plan-card'), sum = h('div');
-    const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
-    const slider = (label, val, min, max, step, fn) => { const dv = h('b.num', {}, val.display), inp = h('input', { type: 'range', min, max, step, value: val.v });
-      inp.style.setProperty('--p', ((val.v - min) / (max - min || 1) * 100) + '%');
-      inp.addEventListener('input', () => { inp.style.setProperty('--p', ((+inp.value - min) / (max - min || 1) * 100) + '%'); dv.textContent = fn(+inp.value); });
-      return h('div.slider-row', {}, h('div.top', {}, h('span', {}, label), dv), inp); };
-    const quoteNow = () => customQuote(u, cp, C, data.project.frequencies);
-    const drawSum = anim => { const q = quoteNow(); setPrice(q.total, anim); sum.replaceChildren(
-      h('div.kv', {}, h('span', {}, T.down), h('b.num', {}, money(q.down))),
-      q.extraCount ? h('div.kv', {}, h('span', {}, T.extraN(q.extraCount, T.extraKind[cp.extra.kind], q.extraAmt)), h('b.num', {}, money(q.extraTotal))) : null,
-      h('div.kv', {}, h('span', {}, `${T.installment} (${FREQ()[cp.freq]})`), h('b.num', {}, money(q.installment))),
-      h('div.kv.dim', {}, h('span', {}, `${q.count} ${T.installment}`), h('span', {}))); };
-    const draw = () => {
-      const maxX = cp.extra ? maxExtraPct(C, cp.years, cp.extra.kind) : 0;
-      if (cp.extra && cp.extra.pct > maxX) cp.extra.pct = maxX;
-      body.replaceChildren(
-        h('div.sub', {}, T.yearsLbl), h('div.chips', {}, C.years.map(y => chip(T.years(y), cp.years === y, () => { cp.years = y; draw(); }))),
-        slider(T.down, { v: cp.downPct, display: cp.downPct + '%' }, C.down.min, C.down.max, 1, v => { cp.downPct = v; drawSum(); return v + '%'; }),
-        h('div.sub', {}, T.freqLbl), h('div.chips', {}, C.frequencies.map(f => chip(FREQ()[f], cp.freq === f, () => { cp.freq = f; draw(); }))),
-        h('div.sub', {}, T.extraLbl), h('div.chips', {}, chip(T.none, !cp.extra, () => { cp.extra = null; draw(); }),
-          ex.kinds.map(k => chip(T.extraKind[k], cp.extra?.kind === k, () => { cp.extra = { kind: k, pct: Math.min(cp.extra?.pct || 5, maxExtraPct(C, cp.years, k)) }; draw(); }))),
-        cp.extra ? slider(T.extraAmt, { v: cp.extra.pct, display: cp.extra.pct + '%' }, .5, Math.max(.5, maxX), .5, v => { cp.extra.pct = v; drawSum(); return v + '%'; }) : null, sum);
-      drawSum(true);
-    };
-    draw();
-    wrap.append(unitHead(u, code), priceBlock(), h('div.sub', {}, T.customTitle), body,
-      h('button.btn.gold', { style: { marginTop: 'auto' }, onclick: () => set({ panel: 'price' }) }, T.backPlans), actions);
-    return wrap;
-  }
-  // price mode: ONLY the plans registered in the dashboard
-  const slider = h('input', { type: 'range' }), dpEl = h('b'), tabs = h('div.tabs'), freqEl = h('div.chips'), downEl = h('b.num'), instEl = h('b.num'), instLbl = h('span');
-  const inst = h('div.instbox', {}, h('div.slider-row', {}, h('div.top', {}, h('span', {}, T.down), dpEl), slider), freqEl,
-    h('div.kv', {}, h('span', {}, T.down), downEl), h('div.kv', {}, instLbl, instEl));
-  function refresh(anim) {
-    const p = planOf(state.planId), q = quote(u, p, { downPct: state.downPct ?? p.down, freq: state.freq }, data.project.frequencies);
-    setPrice(q.total, anim); inst.style.display = p.kind === 'cash' ? 'none' : '';
-    if (p.kind !== 'cash') {
-      slider.min = p.downMin; slider.max = p.downMax; slider.value = q.downPct; slider.style.setProperty('--p', ((q.downPct - p.downMin) / (p.downMax - p.downMin) * 100) + '%');
-      dpEl.textContent = q.downPct + '%'; downEl.textContent = money(q.down); instLbl.textContent = `${T.installment} (${FREQ()[state.freq]})`; instEl.textContent = money(q.installment);
-    }
-  }
-  const drawTabs = () => tabs.replaceChildren(...plans().map(p => { const [a, b] = planTab(p); return h('button.tab' + (p.id === state.planId ? '.on' : ''), { onclick: () => { state.planId = p.id; state.downPct = null; drawTabs(); refresh(true); } }, h('span', {}, a), h('small', {}, b)); }));
-  const drawFreq = () => freqEl.replaceChildren(...Object.keys(FREQ()).map(f => h('button.pill' + (state.freq === f ? '.on' : ''), { onclick: () => { state.freq = f; drawFreq(); refresh(); } }, FREQ()[f])));
-  slider.addEventListener('input', () => { state.downPct = +slider.value; refresh(); });
-  drawTabs(); drawFreq(); refresh();
-  wrap.append(unitHead(u, code), priceBlock(), h('div.plan-card', {}, h('div.sub', {}, T.plans), tabs, inst),
-    data.user.perms.customPlan ? h('button.btn.gold', { onclick: () => set({ panel: 'custom' }) }, T.customPlan) : null, actions);
+  // price mode: registered plans (read-only details, multi-select) + optional custom builder underneath
+  const chosen = plans().filter(p => hasPick(code, p.id));
+  wrap.append(...flat(unitHead(u, code),
+    h('div.pricebox', {}, h('div.sub', {}, T.listPrice), h('div.price', {}, h('span.num', {}, nf(listPrice(u))), h('small', {}, T.egp)),
+      h('div.sub', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back} · ${T.pricePerM} `, h('span.num', {}, nf(u.ppm2)), ` ${T.egp}`)),
+    h('div.sub', {}, T.plansTitle),
+    h('div.tabs', {}, plans().map(p => { const [a, b] = planTab(p); return h('button.tab' + (hasPick(code, p.id) ? '.on' : ''), { onclick: () => togglePick(code, p.id) }, h('span', {}, a), h('small', {}, b)); })),
+    chosen.map(p => planCard(u, { id: p.id })),
+    data.user.perms.customPlan ? customBuilder(u, code) : null,
+    h('button.btn.gold', { style: { marginTop: 'auto' }, onclick: () => set({ panel: 'unit' }) }, T.backUnit), actions));
   return wrap;
 }
 
@@ -124,17 +141,14 @@ export function shortlistPanel() {
   const wrap = h('div.swap.slp', {}, h('div.ph', {}, h('h2', {}, T.shortlist), list.length ? h('span.pill.teal', {}, T.toCompare(list.length)) : null));
   if (!list.length) wrap.append(h('div.empty', {}, T.emptyShort.split('\n').map((l, i) => [i ? h('br') : null, l])));
   for (const it of list) {
-    const u = data.units[it.code], has = id => it.plans.some(p => p.id === id);
-    const toggle = id => { if (has(id)) { if (it.plans.length === 1) return; it.plans = it.plans.filter(p => p.id !== id); }
-      else it.plans.push(id === 'custom' ? { id, cp: structuredClone(state.cp) } : { id, downPct: null, freq: 'monthly' }); set({}); };
-    const opts = [...plans().map(p => [p.id, planTab(p)[0]]), ...(has('custom') || user.perms.customPlan ? [['custom', T.customShort]] : [])];
+    const u = data.units[it.code], opts = [...plans().map(p => [p.id, planTab(p)[0]]), ...(user.perms.customPlan || hasPick(it.code, 'custom') ? [['custom', T.customShort]] : [])];
     wrap.append(h('div.sl-card', {},
-      h('div.top', {}, h('div', {}, h('h4', {}, `${T.unit} `, h('span.num', {}, it.code)), h('div.m', {}, `${T.floorNames[u.floor]} · ${u.area} ${T.meter} · ${u.front ? T.front : T.back}`)), miniPlan(u)),
-      h('div.sub', {}, T.pickPlans), h('div.chips', {}, opts.map(([id, label]) => h('button.pill' + (has(id) ? '.on' : ''), { onclick: () => toggle(id) }, label))),
-      h('div.ent', {}, it.plans.map(e => { const i = entryInfo(u, e); return h('div.er', {}, h('span', {}, `${i.name} · ${i.sub}`), h('b.num', {}, money(i.q.total))); })),
+      h('div.top', {}, h('div', {}, h('h4', {}, h('span.num', {}, it.code)), h('div.m', {}, `${T.floorNames[u.floor]} · ${u.area} ${T.meter} · ${u.front ? T.front : T.back}`)), miniPlan(u)),
+      h('div.sub', {}, T.pickPlans), h('div.chips', {}, opts.map(([id, label]) => h('button.pill' + (hasPick(it.code, id) ? '.on' : ''), { onclick: () => togglePick(it.code, id) }, label))),
+      h('div.ent', {}, plansOf(it.code).map(e => { const i = entryInfo(u, e); return h('div.er', {}, h('span', {}, `${i.name} · ${i.sub}`), h('b.num', {}, money(i.q.total))); })),
       h('button.rm', { onclick: () => toggleShort(it.code) }, '✕')));
   }
-  wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn', { disabled: !list.length, onclick: () => openComparison('mail') }, T.email),
-    h('button.btn.teal', { disabled: !list.length, onclick: () => openComparison() }, T.whatsapp)));
+  wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn', { disabled: !list.length, onclick: () => openComparison('mail') }, T.sendEmail),
+    h('button.btn.teal', { disabled: !list.length, onclick: () => openComparison('wa') }, T.sendWa)));
   return wrap;
 }

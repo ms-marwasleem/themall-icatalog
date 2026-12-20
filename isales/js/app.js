@@ -1,6 +1,6 @@
 import { h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
-import { t, getLang, setLang } from './i18n.js';
+import { t, getLang, setLang, setCurrency } from './i18n.js';
 import { state, set, subscribe, data, resetSession } from './store.js';
 import * as S from './ui/screens.js';
 import { shortlistPanel } from './ui/panels.js';
@@ -14,7 +14,7 @@ function shell() {
   const badge = h('span.badge', {}, String(state.shortlist.length));
   badge.hidden = !state.shortlist.length;
   const top = h('div.topbar', {}, h('div.brand', {}, h('div.proj', {}, data.project.name)),
-    h('div.tools', {}, h('button.tbtn.star', { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn' + (state.route === 'account' ? '.on' : ''), { onclick: () => go('account'), html: icon('user') })));
+    h('div.tools', {}, h('button.tbtn.star' + (state.shortlist.length ? '.has' : ''), { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn' + (state.route === 'account' ? '.on' : ''), { onclick: () => go('account'), html: icon('user') })));
   const content = h('div.content');
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
   const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
@@ -38,9 +38,9 @@ function render() {
     const content = shell(); current = S[state.route](content);
     return;
   }
-  const b = root.querySelector('.tbtn.star .badge'); if (b) { b.textContent = state.shortlist.length; b.hidden = !state.shortlist.length; }
+  const b = root.querySelector('.tbtn.star .badge'); if (b) { b.textContent = state.shortlist.length; b.hidden = !state.shortlist.length; b.parentElement.classList.toggle('has', !!state.shortlist.length); }
   current.update?.();
 }
-setLang(getLang());
+setLang(getLang()); setCurrency(data.project.currency);
 subscribe(render); render();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

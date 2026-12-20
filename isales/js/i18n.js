@@ -16,8 +16,13 @@ const D = {
     million: 'مليون', status: 'الحالة', setStatus: 'تغيير الحالة', noPerm: 'بدون صلاحية تغيير الحالة',
     nearby: 'أماكن قريبة', by_car: (d, m) => `${d} كم · ${m} دقايق بالعربية`, tagline: 'مول تجاري إداري', sent: 'تم الفتح للإرسال ✓', close: 'إغلاق', sendWa: 'ابعت على واتساب', savePdf: 'حفظ PDF (قريبًا)',
     stat_floors: 'أدوار', stat_units: 'وحدة تجارية', stat_wc: 'دورة مياه', stat_fountain: 'نافورة راقصة', roleManager: 'مدير مبيعات',
+    hl: { floors: 'أدوار', units: 'وحدة تجارية', wc: 'دورة مياه', escalators: 'سلالم كهربا', games: 'منطقة ألعاب', prayer: 'مصلى', garage: 'جراج سيارات', fountain: 'نافورة راقصة' },
+    backUnit: 'بيانات الوحدة', picked: 'محددة ✓', selectIt: 'تحديد',
+    plansTitle: 'خطط السداد', listPrice: 'السعر الأساسي', total: 'إجمالي السعر', downPay: 'المقدم', instalments: 'الأقساط', nInst: n => `${n} قسط`, removeShort: 'حذف من المختارة', customCash: 'سداد كاش (مقدم 100%)',
+    byPct: 'نسبة %', byAmt: 'قيمة', amountPh: 'القيمة بالجنيه', extraEvery: { yearly: 'دفعات سنوية', semi: 'دفعات نصف سنوية', quarterly: 'دفعات ربع سنوية' }, eachPay: 'قيمة كل دفعة', nPay: n => `${n} دفعة`, perPay: 'للدفعة',
+    sendMsg: name => `مقارنة الوحدات المختارة لمشروع ${name}`, sendEmail: 'ابعت على الإيميل', preparing: 'جاري تجهيز ملف PDF…', pdfFail: 'تعذر تجهيز الملف، حاولي تاني', pdfSaved: 'تم حفظ الملف، ارفقيه في الرسالة', unitsList: 'الوحدات المختارة', pdfPage: 'صفحة', toUnit: 'اضغط على الوحدة للانتقال لتفاصيلها', addOne: 'إضافة للمختارة',
     fst: { available: 'متاح', reserved: 'محجوز', sold: 'مباع' }, unitStatuses: 'حالات الوحدات', actsAvail: 'النشاطات المتاحة',
-    customPlan: 'عمل خطة مخصصة', customShort: 'مخصصة', customTitle: 'خطة مخصصة', backPlans: 'رجوع للخطط', yearsLbl: 'عدد السنين', freqLbl: 'نظام القسط', extraLbl: 'دفعة إضافية', extraAmt: 'قيمة الدفعة', none: 'بدون', total: 'الإجمالي',
+    customPlan: 'عمل خطة مخصصة', customShort: 'مخصصة', customTitle: 'خطة مخصصة', backPlans: 'رجوع للخطط', yearsLbl: 'عدد السنين', freqLbl: 'نظام القسط', extraLbl: 'دفعة إضافية', extraAmt: 'قيمة الدفعة', none: 'بدون',
     extraKind: { yearly: 'سنوية', semi: 'نصف سنوية', quarterly: 'ربع سنوية' }, extraN: (n, k, a) => `${n} دفعة ${k} × ${Math.round(a).toLocaleString('en-US')}`,
     account: 'حسابي', roleName: { manager: 'مدير مبيعات' }, statusPerm: 'صلاحية تغيير حالة الوحدات', changeStatus: 'تغيير حالة الوحدات', changeHint: 'غيّر الحالة من هنا فقط، علشان ما يحصلش تغيير بالغلط أثناء العرض على العميل.',
     allowedSt: 'مسموح لك', maxDisc: 'أقصى خصم', customPerm: 'الخطة المخصصة', yes: 'متاحة', no: 'غير متاحة',
@@ -42,8 +47,13 @@ const D = {
     million: 'M', status: 'Status', setStatus: 'Change status', noPerm: 'No permission to change status',
     nearby: 'Nearby places', by_car: (d, m) => `${d} km · ${m} min by car`, tagline: 'Commercial & admin mall', sent: 'Opened for sending ✓', close: 'Close', sendWa: 'Send on WhatsApp', savePdf: 'Save PDF (soon)',
     stat_floors: 'floors', stat_units: 'retail units', stat_wc: 'restrooms', stat_fountain: 'dancing fountain', roleManager: 'Sales manager',
+    hl: { floors: 'Floors', units: 'Retail units', wc: 'Restrooms', escalators: 'Escalators', games: 'Play area', prayer: 'Prayer room', garage: 'Car garage', fountain: 'Dancing fountain' },
+    backUnit: 'Unit details', picked: 'Selected ✓', selectIt: 'Select',
+    plansTitle: 'Payment plans', listPrice: 'List price', total: 'Total price', downPay: 'Down payment', instalments: 'Installments', nInst: n => `${n} installments`, removeShort: 'Remove from shortlist', customCash: 'Cash payment (100% down)',
+    byPct: '% of price', byAmt: 'Amount', amountPh: 'Amount', extraEvery: { yearly: 'Yearly payments', semi: 'Semi-annual payments', quarterly: 'Quarterly payments' }, eachPay: 'Each payment', nPay: n => `${n} payments`, perPay: 'each',
+    sendMsg: name => `Comparison of the selected units for ${name}`, sendEmail: 'Send by email', preparing: 'Preparing the PDF…', pdfFail: 'Could not prepare the file, try again', pdfSaved: 'File saved, attach it to the message', unitsList: 'Selected units', pdfPage: 'Page', toUnit: 'Tap a unit to jump to its details', addOne: 'Add to shortlist',
     fst: { available: 'Available', reserved: 'Reserved', sold: 'Sold' }, unitStatuses: 'Unit status', actsAvail: 'Available activities',
-    customPlan: 'Build custom plan', customShort: 'Custom', customTitle: 'Custom plan', backPlans: 'Back to plans', yearsLbl: 'Years', freqLbl: 'Installment frequency', extraLbl: 'Extra payment', extraAmt: 'Payment amount', none: 'None', total: 'Total',
+    customPlan: 'Build custom plan', customShort: 'Custom', customTitle: 'Custom plan', backPlans: 'Back to plans', yearsLbl: 'Years', freqLbl: 'Installment frequency', extraLbl: 'Extra payment', extraAmt: 'Payment amount', none: 'None',
     extraKind: { yearly: 'yearly', semi: 'semi-annual', quarterly: 'quarterly' }, extraN: (n, k, a) => `${n} ${k} × ${Math.round(a).toLocaleString('en-US')}`,
     account: 'My account', roleName: { manager: 'Sales manager' }, statusPerm: 'Unit status permission', changeStatus: 'Change unit status', changeHint: 'Change status here only, so nothing changes by accident while presenting to a client.',
     allowedSt: 'Allowed', maxDisc: 'Max discount', customPerm: 'Custom plan', yes: 'Available', no: 'Not available',
@@ -56,3 +66,5 @@ let lang = 'ar'; try { lang = localStorage.getItem('isales.lang') || 'ar'; } cat
 export const getLang = () => lang;
 export function setLang(l) { lang = l; try { localStorage.setItem('isales.lang', l); } catch (e) {} document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; }
 export const t = () => D[lang];
+/** Currency comes from the dashboard (per project). */
+export function setCurrency(c) { D.ar.egp = c.ar; D.en.egp = c.en; }

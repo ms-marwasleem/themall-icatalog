@@ -1,25 +1,70 @@
 import { h } from './dom.js';
-import { t } from '../i18n.js';
-import { state, data } from '../store.js';
+import { t, getLang } from '../i18n.js';
+import { state, data, plansOf } from '../store.js';
 import { money } from '../core/format.js';
-import { miniPlan } from './planView.js';
-import { entryInfo } from './planinfo.js';
+import { miniPlan, planThumb } from './planView.js';
+import { entryInfo, FREQ } from './planinfo.js';
+
+const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: plansOf(it.code).map(e => entryInfo(u, e)) }; });
+const planRows = i => { const T = t(), q = i.q;
+  return [[T.total, money(q.total)]].concat(q.count ? [[T.downPay, `${money(q.down)} (${q.downPct}%)`],
+    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), [`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : []); };
+/** One unit's block: info table, then "Payment plans" title, then one bordered rectangle per plan. Shared by the sheet and the PDF. */
+export function unitBlock(r, thumb) {
+  const T = t(), u = r.u;
+  return h('div.ub', {}, h('h4.num', {}, u.code), thumb,
+    h('table.info', {}, [[T.floor, T.floorNames[u.floor]], [T.area, `${u.area} ${T.m2}`], [T.position, u.front ? T.front : T.back]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
+    h('div.pt', {}, T.plansTitle),
+    r.ents.map(i => h('div.ent-block', {}, h('div.en', {}, h('b', {}, i.name), h('span', {}, i.sub)),
+      h('table', {}, planRows(i).map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))))));
+}
+
+/* ---------- PDF (images of pages + link annotations: the list page links to each unit's page) ---------- */
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL(src, import.meta.url).href; s.onload = ok; s.onerror = no; document.head.append(s); });
+async function buildPdf() {
+  if (!window.jspdf) await loadScript('../../vendor/jspdf.umd.min.js');
+  if (!window.html2canvas) await loadScript('../../vendor/html2canvas.min.js');
+  const T = t(), rows = rowsData(), W = 794, H = 1123, root = h('div.pdfroot', { dir: getLang() === 'ar' ? 'rtl' : 'ltr' }); document.body.append(root);
+  const head = () => h('div.pdf-h', {}, h('span', {}, `iSALES · ${data.project.name}`), h('b', {}, T.comparison));
+  const pages = [];
+  const link = rows.length > 1;
+  if (link) {
+    const list = h('div.pdfpage', {}, head(), h('div.pdf-sub', {}, T.toUnit),
+      h('div.lrows', {}, rows.map((r, k) => h('div.lrow', { 'data-page': String(k + 2) }, h('b.num', {}, r.u.code), h('span', {}, `${T.floorNames[r.u.floor]} · ${r.u.area} ${T.m2} · ${r.u.front ? T.front : T.back}`),
+        h('em', {}, r.ents.map(i => i.name).join(' · '))))));
+    pages.push(list);
+  }
+  for (const r of rows) { const img = h('img.thumb', { src: await planThumb(r.u) });
+    pages.push(h('div.pdfpage', {}, head(), link ? h('div.back', { 'data-page': '1' }, '‹ ' + T.unitsList) : null, unitBlock(r, img))); }
+  root.append(...pages); await document.fonts?.ready; await new Promise(r => setTimeout(r, 150));
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'px', format: [W, H], hotfixes: ['px_scaling'], compress: true });
+  for (let k = 0; k < pages.length; k++) {
+    const cv = await window.html2canvas(pages[k], { scale: 1.6, backgroundColor: '#ffffff', useCORS: true, logging: false });
+    if (k) doc.addPage([W, H]); doc.addImage(cv.toDataURL('image/jpeg', .88), 'JPEG', 0, 0, W, H);
+    const pr = pages[k].getBoundingClientRect();
+    pages[k].querySelectorAll('[data-page]').forEach(el => { const r = el.getBoundingClientRect(); doc.link(r.left - pr.left, r.top - pr.top, r.width, r.height, { pageNumber: +el.dataset.page }); });
+  }
+  root.remove(); return doc.output('blob');
+}
 
 export function openComparison(channel) {
-  const T = t(), F = { monthly: T.monthly, quarterly: T.quarterly, semi: T.semi };
-  const rows = state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: it.plans.map(e => ({ i: entryInfo(u, e) })) }; });
-  const entLines = i => [`${i.name} · ${i.sub}`, `${T.price}: ${money(i.q.total)}`].concat(i.q.count ? [`${T.down}: ${money(i.q.down)}`, ...(i.extraText ? [i.extraText] : []), `${T.installment} (${F[i.freq]}): ${money(i.q.installment)}`] : []);
-  const msg = `${T.comparison} — iSALES · ${data.project.name}\n` + rows.map(r => `\n${r.u.code} · ${r.u.area} ${T.m2} · ${r.u.front ? T.front : T.back}\n` + r.ents.map(e => entLines(e.i).map(l => '  ' + l).join('\n')).join('\n  —\n')).join('\n');
+  const T = t(), rows = rowsData(), name = data.project.name, msg = T.sendMsg(name);
   const close = () => bg.remove();
-  const toast = () => { const e = h('div.toast', {}, T.sent); document.body.append(e); setTimeout(() => e.remove(), 2200); };
-  const entBlock = ({ i }) => h('div.ent-block', {}, h('div.en', {}, h('b', {}, i.name), h('span', {}, i.sub)),
-    h('table', {}, [[T.price, money(i.q.total)]].concat(i.q.count ? [[T.down, money(i.q.down)], ...(i.extraText ? [[T.extraLbl, i.extraText]] : []), [`${T.installment} (${F[i.freq]})`, money(i.q.installment)]] : []).map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))));
+  const toast = txt => { const e = h('div.toast', {}, txt); document.body.append(e); setTimeout(() => e.remove(), 2800); };
+  const busy = { v: false };
+  async function send(kind) {
+    if (busy.v) return; busy.v = true; const wait = h('div.toast', {}, T.preparing); document.body.append(wait);
+    try {
+      const blob = await buildPdf(), fname = `iSALES-${name.replace(/\s+/g, '-')}.pdf`, file = new File([blob], fname, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: msg, title: msg }); }
+      else { const a = h('a', { href: URL.createObjectURL(blob), download: fname }); document.body.append(a); a.click(); a.remove(); toast(T.pdfSaved);
+        if (kind === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank'); else location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg)}`; }
+    } catch (e) { if (e?.name !== 'AbortError') toast(T.pdfFail); }
+    wait.remove(); busy.v = false;
+  }
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
-    h('div.sheet', {}, h('header', {}, h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${data.project.name}`)),
-      h('div.cols', {}, rows.map(r => h('div.col', {}, h('h4.num', {}, r.u.code), miniPlan(r.u), h('table', {},
-        [[T.floor, T.floorNames[r.u.floor]], [T.area, `${r.u.area} ${T.m2}`], [T.position, r.u.front ? T.front : T.back]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))), r.ents.map(entBlock)))),
-      h('footer', {}, h('button.b.g', { onclick: close }, T.close), h('button.b.g', { disabled: true }, T.savePdf),
-        channel === 'mail' ? h('button.b', { onclick: () => { location.href = `mailto:?subject=${encodeURIComponent(T.comparison)}&body=${encodeURIComponent(msg)}`; toast(); } }, T.email)
-          : h('button.b.t', { onclick: () => { window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank'); toast(); } }, T.sendWa))));
+    h('div.sheet', {}, h('header', {}, h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
+      h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u))))),
+      h('footer', {}, h('button.b.g', { onclick: close }, T.close), h('button.b' + (channel === 'mail' ? '' : '.t'), { onclick: () => send('wa') }, T.sendWa), h('button.b' + (channel === 'mail' ? '.t' : ''), { onclick: () => send('mail') }, T.sendEmail))));
   document.body.append(bg);
 }

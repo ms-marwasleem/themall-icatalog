@@ -11,9 +11,9 @@ function loadMask(code) {
     const img = new Image(); img.onload = () => {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
-      const d = cx.getImageData(0, 0, c.width, c.height).data; let sx = 0, sy = 0, n = 0, top = 1e9;
-      for (let y = 0; y < c.height; y += 3) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 128) { sx += x; sy += y; n++; if (y < top) top = y; }
-      res({ w: c.width, h: c.height, d, cx: sx / n, cy: sy / n, top });
+      const d = cx.getImageData(0, 0, c.width, c.height).data; let sx = 0, sy = 0, n = 0, top = 1e9, x0 = 1e9, x1 = 0, y1 = 0;
+      for (let y = 0; y < c.height; y += 3) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 128) { sx += x; sy += y; n++; if (y < top) top = y; if (y > y1) y1 = y; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+      res({ w: c.width, h: c.height, d, cx: sx / n, cy: sy / n, top, x0, x1, y1 });
     }; img.src = `assets/plans/${code}.png`;
   });
   masks.set(code, p); return p;
@@ -62,8 +62,14 @@ export function planView(floor, opts = {}) {
     const sp = pt.matrixTransform(svg.getScreenCTM()), r = rel.getBoundingClientRect();
     return { x: sp.x - r.left, y: sp.y - r.top };
   }
+  /** tight screen rectangle of a unit relative to `rel` (for placing popups next to it, never over it) */
+  async function rect(code, rel) {
+    const m = g.masks[code], mk = await loadMask(code), k = m.w / mk.w, r = rel.getBoundingClientRect();
+    const pt = (x, y) => { const p = svg.createSVGPoint(); p.x = m.x + x * k; p.y = m.y + y * k; const q = p.matrixTransform(svg.getScreenCTM()); return [q.x - r.left, q.y - r.top]; };
+    const [l, t] = pt(mk.x0, mk.top), [rr, b] = pt(mk.x1, mk.y1); return { l, t, r: rr, b };
+  }
   update(opts.styleFor || (() => ({ opacity: .2 })));
-  return { el: svg, update, anchor };
+  return { el: svg, update, anchor, rect };
 }
 
 /** Small static thumbnail with one unit highlighted (shortlist / comparison). */
@@ -75,4 +81,18 @@ export function miniPlan(unit) {
     s('image', { href: `assets/plan-bg/${unit.floor}.webp`, x: g.bg.x, y: g.bg.y, width: g.bg.w, height: g.bg.h }),
     s('rect', { x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#${id})`, fill: COLORS[unit.status] }),
     s('circle', { cx: m.x + m.w / 2, cy: m.y + m.h / 2, r: Math.max(m.w, m.h) * .62, fill: 'none', stroke: '#E2BC70', 'stroke-width': 16 }));
+}
+
+/** Flat PNG thumbnail (data URL) of a unit on its floor, drawn with canvas (used by the PDF, where SVG <image> can't load files). */
+export async function planThumb(unit, w = 700) {
+  const g = data.geometry[unit.floor], [vx, vy, vw, vh] = g.view, m = g.masks[unit.code];
+  const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  const [bg, mk] = await Promise.all([load(`assets/plan-bg/${unit.floor}.webp`), load(`assets/plans/${unit.code}.png`)]);
+  const sc = w / vw, c = document.createElement('canvas'); c.width = w; c.height = Math.round(vh * sc);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(sc, sc); x.translate(-vx, -vy);
+  if (bg) x.drawImage(bg, g.bg.x, g.bg.y, g.bg.w, g.bg.h);
+  if (mk) { const o = document.createElement('canvas'); o.width = m.w; o.height = m.h; const ox = o.getContext('2d'); ox.drawImage(mk, 0, 0, m.w, m.h);
+    ox.globalCompositeOperation = 'source-in'; ox.fillStyle = COLORS[unit.status]; ox.fillRect(0, 0, m.w, m.h); x.drawImage(o, m.x, m.y); }
+  x.beginPath(); x.arc(m.x + m.w / 2, m.y + m.h / 2, Math.max(m.w, m.h) * .62, 0, 7); x.strokeStyle = '#E2BC70'; x.lineWidth = 16; x.stroke();
+  return c.toDataURL('image/png');
 }
