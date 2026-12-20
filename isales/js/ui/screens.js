@@ -77,26 +77,34 @@ export function location(content) {
 export function floors(content) {
   content.classList.add('with-panel');
   const plan = {}; let sig = '';
-  const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, filters, planWrap), panel = h('div.panel'); let letters = h('div');
+  const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, planWrap, filters), panel = h('div.panel'); let letters = h('div');
   content.append(h('div.screen-wrap', {}, panel, letters, stage));
   const match = u => (!state.fstatus || u.status === state.fstatus) && (!state.fact || u.acts.includes(state.fact));
-  const toggle = (k, v) => set({ [k]: state[k] === v ? null : v });
+  const toggle = (k, v) => set({ [k]: state[k] === v ? null : v, selected: null, panel: 'floor' });
   function drawFilters(us) {
     const T = t(), acts = [...new Set(us.flatMap(u => u.acts))];
     filters.replaceChildren(
-      h('div.fg', {}, h('div.fl-t', {}, T.unitStatuses), h('div.fbtns.st', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length)))))),
-      acts.length ? h('div.fg', {}, h('div.fl-t', {}, T.actsAvail), h('div.fbtns', {}, acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a))))) : null);
+      h('div.fline', {}, h('span.fl-t', {}, T.unitStatuses), ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length))))),
+      acts.length ? h('div.fline', {}, h('span.fl-t', {}, T.actsAvail), acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a)))) : null);
+  }
+  /* Overlay on the plan's side when the filter lines are short enough to fit beside it (plan keeps the full height);
+     otherwise dock them under the plan so they never cover it. */
+  function layoutFilters() {
+    stage.classList.add('ov'); const g = data.geometry[state.floor], [, , vw, vh] = g.view, rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const W = planWrap.clientWidth, H = planWrap.clientHeight, planW = Math.min(W, H * vw / vh), side = (W - planW) / 2;
+    if (matchMedia('(orientation:portrait)').matches || filters.scrollWidth + 3 * rem > side) stage.classList.remove('ov');
   }
   function update() {
     const f = state.floor, us = floorUnits(f), filtering = state.fstatus || state.fact;
-    if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren((plan[f] = plan[f] || planView(f, { onPick: code => set({ selected: code, panel: code ? 'unit' : 'floor', showShortlist: false }) })).el); plan.cur = f; }
-    plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : .22, selected: u.code === state.selected }));
-    drawFilters(us);
+    if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren((plan[f] = plan[f] || planView(f, { onPick: code => set(code ? { selected: code, panel: 'unit', showShortlist: false, fstatus: null, fact: null } : { selected: null, panel: 'floor', showShortlist: false }) })).el); plan.cur = f; }
+    plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : state.selected ? .15 : .22, selected: u.code === state.selected }));
+    drawFilters(us); layoutFilters();
     const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2;
     const key = [state.showShortlist, state.selected, state.panel, f, JSON.stringify(state.shortlist), JSON.stringify(state.cp), state.planId, t().home, state.selected && data.units[state.selected].status].join('|');
     if (key !== sig) { sig = key; panel.replaceChildren(state.showShortlist ? shortlistPanel() : state.selected ? unitPanel(state.selected, state.panel) : floorPanel()); }
   }
-  update(); return { update };
+  const onResize = () => layoutFilters(); addEventListener('resize', onResize);
+  update(); return { update, destroy: () => removeEventListener('resize', onResize) };
 }
 
 /* ---------------- CALCULATOR ---------------- */
@@ -104,8 +112,9 @@ export function calc(content) {
   content.classList.add('with-panel', 'wide');
   const F = state.filters, T0 = () => t();
   const plans = {}; let zoom = null, picked = null, sig = '', bubble = null;
-  const stage = h('div.stage'), panel = h('div.panel'); let letters = h('div'); const tilesEl = h('div.tiles'), head = h('div.stage-head');
-  stage.append(head, tilesEl);
+  const stage = h('div.stage.cst'), panel = h('div.panel'); let letters = h('div'); const tilesEl = h('div.tiles'), tbox = h('div.tbox');
+  let showTable = false;
+  stage.append(tbox, tilesEl);
   content.append(h('div.screen-wrap', {}, panel, letters, stage));
   const results = () => filterUnits(data.units, F, data.project.plans.filter(p => F.years == null || p.years === F.years));
   const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
@@ -121,18 +130,15 @@ export function calc(content) {
   function buildPanel() {
     const T = T0(), res = results();
     const badge = h('span.pill.teal.num-badge', {}, T.matching(res.length));
-    const box = h('div.res-box', {}, h('table.res-table', {}, h('thead', {}, h('tr', {}, [T.unitCol, T.floor, T.area, T.price].map(x => h('th', {}, x)))),
-      h('tbody', {}, res.map(u => h('tr.rr', { onclick: () => { picked = u.code; zoom = u.floor; set({}); } }, h('td.cd.num', {}, u.code), h('td.num', {}, u.floor), h('td', {}, `${u.area} ${T.meter}`), h('td.pr', {}, `${millions(listPrice(u))} ${T.million}`))))));
     const priceLbl = h('span.tiny.num'), areaLbl = h('span.tiny.num');
     const lab = () => { priceLbl.textContent = `${fmtM(F.price[0])} - ${fmtM(F.price[1])} ${T.million}`; areaLbl.textContent = `${F.area[0]} - ${F.area[1]} ${T.meter}`; };
     lab();
-    const refreshOnly = () => { lab(); const r = results(); badge.textContent = T.matching(r.length); box.replaceWith(); drawStage(); /* results table & stage update below */ panelTable(); };
-    let tableHost = box; const panelTable = () => { const nb = h('div.res-box', {}, h('table.res-table', {}, h('thead', {}, h('tr', {}, [T.unitCol, T.floor, T.area, T.price].map(x => h('th', {}, x)))), h('tbody', {}, results().map(u => h('tr.rr', { onclick: () => { picked = u.code; zoom = u.floor; drawStage(); } }, h('td.cd.num', {}, u.code), h('td.num', {}, u.floor), h('td', {}, `${u.area} ${T.meter}`), h('td.pr', {}, `${millions(listPrice(u))} ${T.million}`)))))); tableHost.replaceWith(nb); tableHost = nb; };
+    const refreshOnly = () => { lab(); badge.textContent = T.matching(results().length); drawStage(); };
     const actChips = Object.keys(T.actNames), floorsC = FLOORS();
     const rowsEl = h('div.swap', { style: { gap: '1.4rem' } },
-      h('div.ph', {}, h('h2', {}, T.calc), badge), tableHost,
-      h('div.fl', {}, h('label', {}, T.price, priceLbl), dual(bounds.price[0], bounds.price[1], F.price, v => { F.price = v; refreshOnly(); }, 50000)),
-      h('div.fl', {}, h('label', {}, T.area, areaLbl), dual(bounds.area[0], bounds.area[1], F.area, v => { F.area = v; refreshOnly(); }, 1)),
+      h('div.ph', {}, badge),
+      h('div.fl.sl', {}, h('label', {}, T.price), dual(bounds.price[0], bounds.price[1], F.price, v => { F.price = v; refreshOnly(); }, 50000), priceLbl),
+      h('div.fl.sl', {}, h('label', {}, T.area), dual(bounds.area[0], bounds.area[1], F.area, v => { F.area = v; refreshOnly(); }, 1), areaLbl),
       h('div.fl', {}, h('label', {}, T.activity), h('div.chips', {}, chip(T.all, !F.acts.size, () => { F.acts.clear(); redraw(); }), actChips.map(a => chip(T.actNames[a], F.acts.has(a), () => { F.acts.has(a) ? F.acts.delete(a) : F.acts.add(a); redraw(); })))),
       h('div.fl', {}, h('label', {}, T.floor), h('div.chips', {}, chip(T.all, !F.floor, () => { F.floor = null; zoom = null; redraw(); }), floorsC.map(c => chip(c, F.floor === c, () => { F.floor = c; zoom = null; redraw(); })))),
       h('div.fl', {}, h('label', {}, T.position), h('div.chips', {}, chip(T.all, !F.pos, () => { F.pos = null; redraw(); }), chip(T.front, F.pos === 'front', () => { F.pos = 'front'; redraw(); }), chip(T.back, F.pos === 'back', () => { F.pos = 'back'; redraw(); }))),
@@ -142,14 +148,23 @@ export function calc(content) {
   const redraw = () => { panel.replaceChildren(buildPanel()); drawStage(); };
   function drawStage() {
     const T = t(), res = results(), fl = [...new Set(res.map(u => u.floor))], shown = zoom ? [zoom] : fl;
-    head.replaceChildren(h('div', {}, h('h2', {}, zoom ? T.floorNames[zoom] : T.calc), h('div.sub', { style: { color: 'var(--teal)' } }, T.matching(zoom ? res.filter(u => u.floor === zoom).length : res.length))), legend());
+    drawTable(res);
     tilesEl.className = 'tiles n' + Math.max(1, shown.length); bubble?.remove();
     tilesEl.replaceChildren(...shown.map(f => {
       const pv = planView(f, { onPick: async code => { picked = code && res.some(u => u.code === code) ? code : null; paint(); } });
       const tile = h('div.tile', {}, pv.el, h('div.fb', {}, f)); tile._pv = pv; tile._f = f; return tile;
     }));
     paint();
-    letters.replaceWith(lettersEl(shown, c => { zoom = zoom === c ? null : c; picked = null; drawStage(); }, fl.length ? fl : FLOORS())); letters = content.querySelector('.letters');
+    const lt = lettersEl(shown, c => { zoom = zoom === c ? null : c; picked = null; drawStage(); }, fl.length ? fl : FLOORS());
+    lt.prepend(h('button.tb' + (showTable ? '.on' : ''), { title: T.unitCol, html: icon('table'), onclick: () => { showTable = !showTable; if (!showTable) { zoom = F.floor || null; } drawStage(); } }));
+    letters.replaceWith(lt); letters = lt;
+  }
+  function drawTable(res) {
+    const T = t(); stage.classList.toggle('withtable', showTable); tbox.hidden = !showTable; if (!showTable) return;
+    tbox.replaceChildren(h('table.res-table', {}, h('thead', {}, h('tr', {}, [T.unitCol, T.floor, T.area, T.price].map(x => h('th', {}, x)))),
+      h('tbody', {}, res.map(u => h('tr.rr' + (u.code === picked ? '.on' : ''), { onclick: () => { picked = u.code; zoom = u.floor; drawStage(); } },
+        h('td.cd.num', {}, u.code), h('td.num', {}, u.floor), h('td', {}, `${u.area} ${T.meter}`), h('td.pr', {}, `${millions(listPrice(u))} ${T.million}`))))));
+    if (!res.length) tbox.append(h('div.empty', {}, T.matching(0)));
   }
   async function paint() {
     const res = results(), set_ = new Set(res.map(u => u.code));
@@ -160,7 +175,7 @@ export function calc(content) {
       const u = data.units[picked], T = t(), p = await tile._pv.anchor(picked, stage);
       bubble = h('div.bubble', { style: { left: p.x + 'px', top: p.y + 'px' } }, h('div', {}, h('b.num', {}, `${T.unit} ${picked}`), ' ', h('span.status-badge.st-' + u.status, { style: { height: '2.4rem', fontSize: '1.3rem' } }, T[u.status])),
         h('div', {}, `${u.area} ${T.m2} · ${u.front ? T.front : T.back}`), h('div.pr', {}, money(listPrice(u))), h('div', {}, u.acts.map(a => T.actNames[a]).join(' · ')));
-      stage.append(bubble);
+      stage.append(bubble); const bw = bubble.offsetWidth, sw = stage.clientWidth; bubble.style.left = Math.min(Math.max(p.x, bw / 2 + 4), sw - bw / 2 - 4) + 'px';
     }
   }
   redraw(); return { update() { /* keep local state; refresh on live data change */ if (sig !== t().home + JSON.stringify(Object.values(data.units).map(u => u.status))) { sig = t().home + JSON.stringify(Object.values(data.units).map(u => u.status)); redraw(); } } };
