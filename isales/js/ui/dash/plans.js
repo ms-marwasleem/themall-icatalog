@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { db, savePlan, deletePlan, movePlan, setDefaultPlan, isAdmin, can, planPayTotalPct } from '../../data/db.js';
+import { db, saveMaintenance, savePlan, deletePlan, movePlan, setDefaultPlan, isAdmin, can, planPayTotalPct } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
 import { formDlg, ask, toast } from '../dialog.js';
@@ -41,5 +41,12 @@ export function plansPage({ user, redraw }) {
     { key: 'freq', label: P.freq, type: 'select', value: 'monthly', options: FREQ.map(f => ({ value: f, label: P.freqs[f] })) },
   ], v => { const plan = v.kind === 'cash' ? { kind: 'cash', years: 0 } : { kind: 'installment', years: Math.round(v.years), down: v.down, freq: v.freq, payments: [] };
     const r = savePlan(user, plan); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add }) }, '+ ' + P.add);
-  return h('div.plans', {}, h('div.dt-bar', {}, h('span.sub', {}, P.hint), addBtn), ...P_.plans.map(card));
+  const C = D.cp, M = JSON.parse(JSON.stringify(P_.maintenance || { on: false, type: 'pct', pct: 5, amt: 0, due: '' })), cur = P_.currency[getLang()];
+  const msave = mut => { mut(M); const r = saveMaintenance(user, M); if (r.err) { setTimeout(redraw, 0); return r; } return { msg: D.saved }; };
+  const maint = !admin ? null : h('div.card2', {}, h('h4', {}, C.maint), h('div.sub.dim', {}, C.maintHint),
+    h('div.plbody', {}, fld(C.maintOn, selIn(M.on ? '1' : '0', [['1', C.on], ['0', C.off]], v => { const r = msave(c => c.on = v === '1'); redraw(); return r; })),
+      M.on ? [fld(C.val, selIn(M.type, [['pct', C.byPct], ['amt', C.byAmt]], v => { const r = msave(c => { c.type = v; if (v === 'pct') c.pct ||= 5; else c.amt ||= 10000; }); redraw(); return r; })),
+        fld(M.type === 'pct' ? '%' : cur, numIn(M.type === 'pct' ? M.pct : M.amt, v => msave(c => c[M.type] = v), { w: '10rem' })),
+        fld(C.due, txtIn(M.due || '', v => msave(c => c.due = v.trim()), { w: '20rem', ph: C.duePh }))] : null));
+  return h('div.plans', {}, maint, h('div.dt-bar', {}, h('span.sub', {}, P.hint), addBtn), ...P_.plans.map(card));
 }

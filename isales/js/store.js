@@ -1,5 +1,5 @@
 import { geometry } from './data/units-geometry.js';
-import { db, onChange, login as dbLogin, listPriceOf, ppmFor } from './data/db.js';
+import { db, onChange, login as dbLogin, listPriceOf, ppmFor, clearEmpDisc } from './data/db.js';
 import { defaultCustom } from './core/pricing.js';
 import { setCurrency } from './i18n.js';
 const subs = new Set();
@@ -14,7 +14,7 @@ const fresh = () => ({
 });
 export const state = fresh();
 /** New client: clears every selection/input (not the unit data). */
-export const resetSession = () => Object.assign(state, fresh());
+export const resetSession = () => { clearEmpDisc(); Object.assign(state, fresh()); };
 export const data = { units, geometry, project, users: db.users, user: db.users.find(u => u.id === ls.get('isales.session')) || null };
 if (data.user && !data.user.active) data.user = null;
 export function login(id, password) { const r = dbLogin(id, password); if (r.err) return r; data.user = r.user; ls.set('isales.session', r.user.id); return r; }

@@ -4,7 +4,7 @@ import { state, data, plansOf } from '../store.js';
 import { money } from '../core/format.js';
 import { miniPlan, planThumb } from './planView.js';
 import { compass } from './compass.js';
-import { logQuote } from '../data/db.js';
+import { logQuote, discountPct } from '../data/db.js';
 import { entryInfo, FREQ, orderedPicks, locLabel } from './planinfo.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
@@ -16,7 +16,7 @@ const planRows = i => { const T = t(), q = i.q;
 export function unitBlock(r, thumb) {
   const T = t(), u = r.u;
   return h('div.ub', {}, h('h4.num', {}, u.code), h('div.thw', {}, thumb, compass(data.project.plan?.northDeg || 0, 'cl')),
-    h('table.info', {}, [[T.floor, T.floorNames[u.floor]], [T.area, `${u.area} ${T.m2}`], [T.dims, `${u.dims[0]} × ${u.dims[1]} ${T.meter}`], [T.position, locLabel(u)]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
+    h('table.info', {}, [[T.floor, T.floorNames[u.floor]], [T.area, `${u.area} ${T.m2}`], [T.dims, `${u.dims[0]} × ${u.dims[1]} ${T.meter}`], [T.position, locLabel(u)], ...(discountPct(u.code) ? [[T.discBtn, `${discountPct(u.code)}%`]] : [])].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
     h('div.pt', {}, T.plansTitle),
     r.ents.map(i => h('div.ent-block', {}, h('div.en', {}, h('b', {}, i.name), h('span', {}, i.sub)),
       h('table', {}, planRows(i).map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))))));

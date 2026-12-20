@@ -2,12 +2,12 @@ import { h, countTo } from './dom.js';
 import { t } from '../i18n.js';
 import { state, data, set, floorUnits, plansOf } from '../store.js';
 import { money, nf, iso } from '../core/format.js';
-import { notice } from './dialog.js';
+import { notice, formDlg } from './dialog.js';
 import { customQuote, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
 import { miniPlan } from './planView.js';
 import { openComparison } from './comparison.js';
 import { planOf, entryInfo, FREQ, defaultPickId, orderedPicks, locLabel } from './planinfo.js';
-import { ppmFor, discountPct } from '../data/db.js';
+import { ppmFor, discountPct, empDisc, setEmpDisc } from '../data/db.js';
 
 export { planOf };
 const plans = u => u ? data.project.plans.filter(p => ppmFor(u, p.id) > 0) : data.project.plans; // plans with no price for this unit are hidden
@@ -62,7 +62,8 @@ function planCard(u, e) {
   const T = t(), i = entryInfo(u, e), q = i.q;
   return h('div.pcard', {}, h('div.pc-h', {}, h('b', {}, i.name), h('span', {}, i.sub)),
     kv(T.total, money(q.total)),
-    ...(!q.cash ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count} · ${FREQ()[x.every]}` : (x.due || ''))), ...(q.count ? [kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : [kv(T.noInst, ''), ...(q.rest > 0 ? [kv(T.remaining, money(q.rest))] : [])])] : []));
+    ...(!q.cash ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count} · ${FREQ()[x.every]}` : (x.due || ''))), ...(q.count ? [kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : [kv(T.noInst, ''), ...(q.rest > 0 ? [kv(T.remaining, money(q.rest))] : [])])] : []),
+    q.maint ? kv(T.maint, money(q.maint.amt), q.maint.due) : null);
 }
 
 /* ---------- custom plan builder (rules come from the dashboard) ---------- */
@@ -116,6 +117,14 @@ function customBuilder(u, code) {
   draw(); return root;
 }
 
+/** Employee discount: a small "%" button (only for employees with a max-discount allowance). Opens a field for the percentage up to their max; prices recalculate everywhere. */
+function discBtn(code) {
+  const T = t(), max = data.user?.perms.maxDiscountPct || 0; if (!(max > 0) || data.units[code].status !== 'available') return null;
+  return h('button.pill.sm.discbtn' + (empDisc[code] ? '.on' : ''), { title: T.discTitle, 'aria-label': T.discTitle, onclick: () => formDlg(T.discTitle, [
+    { key: 'pct', label: `${T.discLbl} — ${T.discMax(max)}`, type: 'number', value: empDisc[code] || '' }],
+    v => { const p = +v.pct || 0; if (p < 0 || p > max) return T.discBad(max); setEmpDisc(code, p); set({}); }, { okLabel: T.discOk }) }, '%');
+}
+
 /* ---------- unit details / price ---------- */
 export function unitPanel(code, mode) {
   const T = t(), u = data.units[code], wrap = h('div.swap.unitp'), it = inShortlist(code);
@@ -140,7 +149,7 @@ export function unitPanel(code, mode) {
     return [btn, box];
   })() : null;
   wrap.append(...flat(unitHead(u, code),
-    h('div.pricebox', {}, h('div.sub', {}, T.listPrice), h('div.price', {}, ...(discountPct(code) ? [h('s.was.num', {}, nf(listPrice(u))), ' '] : []), h('span.num', {}, nf(Math.round(listPrice(u) * (1 - discountPct(code) / 100)))), h('small', {}, T.egp)),
+    h('div.pricebox', {}, h('div.sub.rowsp', {}, T.listPrice, discBtn(code)), h('div.price', {}, ...(discountPct(code) ? [h('s.was.num', {}, nf(listPrice(u))), ' '] : []), h('span.num', {}, nf(Math.round(listPrice(u) * (1 - discountPct(code) / 100)))), h('small', {}, T.egp)),
       discountPct(code) ? h('div.sub.disc', {}, T.discApproved(discountPct(code))) : null,
       h('div.sub', {}, `${u.area} ${T.m2} · ${locLabel(u)}`)),
     h('div.sub', {}, T.plansTitle),

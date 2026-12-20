@@ -28,12 +28,14 @@ function migrate(doc) {
   for (const l of P.landmarks || []) { if (!l.name) l.name = LM_NAMES[l.id] || { ar: l.id, en: l.id }; if (!l.x && l.x !== 0) { l.x = 50; l.y = 50; } }
   if (P.photos?.length && typeof P.photos[0] === 'string') { const home = new Set(P.cover || []); P.photos = P.photos.map(n => ({ id: 'ph_' + n, src: `assets/photos/${n}.webp`, home: home.has(n) })); }
   delete P.cover; if (P.photos?.length && !P.photos.some(x => x.home)) P.photos[0].home = true;
+  if (!P.maintenance) P.maintenance = P.customPlan?.maintenance ? { ...P.customPlan.maintenance } : { on: false, type: 'pct', pct: 5, amt: 0, due: '' };
+  if (P.customPlan) delete P.customPlan.maintenance; // maintenance now lives at project level (all plans)
   { const C = P.customPlan; // older shape (list of years + factor tables) -> current shape (year range, one % per year, down-payment price drop, maintenance)
     if (C && !('yearPct' in C)) { const ys = C.yearsFactor ? Object.keys(C.yearsFactor).map(Number).sort((a, b) => a - b) : [3, 10];
       C.years = { min: C.years?.mode === 'range' ? C.years.min : ys[0], max: C.years?.mode === 'range' ? C.years.max : ys[ys.length - 1] }; C.yearPct = 3;
       C.down = { min: 0, max: 100, def: C.down?.def ?? 20 }; C.downDrop = { perPct: 10, dropPct: 2 };
       C.frequencies = [...new Set((C.frequencies || []).map(f => f === 'semi' ? 'yearly' : f))]; if (!C.frequencies.length) C.frequencies = ['monthly', 'quarterly', 'yearly'];
-      delete C.yearsFactor; delete C.freqFactor; if (C.extras) delete C.extras.factor; C.maintenance = { on: false, type: 'pct', pct: 5, amt: 0, due: '' }; } }
+      delete C.yearsFactor; delete C.freqFactor; if (C.extras) delete C.extras.factor; } }
   if (!P.ppm) { // old model: one ppm2 per unit x plan factor -> average per floor+location+plan
     P.ppm = {}; const acc = {};
     for (const u of us) { const loc = u.loc ?? (u.front ? 'front' : 'back'); if (!(u.ppm2 > 0)) continue;
@@ -104,7 +106,13 @@ export const ppmFor = (u, planId) => +db.project.ppm?.[ppmKey(u.floor, u.loc, pl
 export const basePlanId = u => { const P = db.project; if (ppmFor(u, P.defaultPlanId)) return P.defaultPlanId; return (P.plans.find(p => ppmFor(u, p.id)) || {}).id; };
 export const listPriceOf = u => { const id = basePlanId(u); return id ? Math.round(u.area * ppmFor(u, id)) : 0; };
 /** Latest APPROVED discount (%) on a unit, applied to every plan's price inside the tool. */
-export const discountPct = code => (db.discounts.find(d => d.code === code && d.state === 'approved') || {}).pct || 0;
+const approvedPct = code => (db.discounts.find(d => d.code === code && d.state === 'approved') || {}).pct || 0;
+/** Discount the employee applied himself inside the tool, per unit (this device/session only; reset with a new client). */
+export const empDisc = {};
+export const setEmpDisc = (code, pct) => { if (pct > 0) empDisc[code] = pct; else delete empDisc[code]; };
+export const clearEmpDisc = () => { for (const k of Object.keys(empDisc)) delete empDisc[k]; };
+/** Total discount (%) applied to a unit's prices: the approved one and the employee's own, combined. */
+export const discountPct = code => { const a = approvedPct(code), e = empDisc[code] || 0; return Math.round((1 - (1 - a / 100) * (1 - e / 100)) * 10000) / 100; };
 export const locById = id => db.project.locations.find(l => l.id === id);
 export const locName = (u, lang) => { const l = locById(u.loc); return l ? (l[lang] || l.ar) : '—'; };
 
@@ -268,8 +276,14 @@ export function saveCustomPlan(actor, cfg) {
   if (!(+c.downDrop.perPct > 0 && +c.downDrop.perPct <= 100 && +c.downDrop.dropPct >= 0 && +c.downDrop.dropPct <= 100)) return err('numBad');
   if (!c.frequencies.length || !c.extras.kinds.length) return err('numBad');
   if (!(c.extras.maxPctEach > 0 && c.extras.maxTotalPct > 0 && c.extras.maxPctEach <= 100 && c.extras.maxTotalPct <= 100)) return err('numBad');
-  const m = c.maintenance; if (!['pct', 'amt'].includes(m.type) || (m.on && !(m.type === 'pct' ? m.pct > 0 && m.pct <= 100 : m.amt > 0))) return err('numBad');
+  delete c.maintenance;
   log(actor, 'custom.update', 'customPlan', { from: db.project.customPlan, to: c }); db.project.customPlan = c; commit(); return ok();
+}
+/** Maintenance payment (admin only): paid on top of the unit price, in every plan (registered + custom). Enable/disable, % or fixed amount, due-when text. */
+export function saveMaintenance(actor, cfg) {
+  if (!isAdmin(actor)) return err('denied'); const m = clone(cfg);
+  if (!['pct', 'amt'].includes(m.type) || (m.on && !(m.type === 'pct' ? m.pct > 0 && m.pct <= 100 : m.amt > 0))) return err('numBad');
+  log(actor, 'maint.update', 'maintenance', { from: db.project.maintenance, to: m }); db.project.maintenance = m; commit(); return ok();
 }
 /* ---------------- unit locations & price per m² grid ---------------- */
 const locErr = l => !String(l.ar || '').trim() || !String(l.en || '').trim() ? 'nameEmpty' : null;
