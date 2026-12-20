@@ -1,6 +1,7 @@
 // Mock project config (will come from the dashboard API). Shape = the shared data contract.
 export const project = {
-  id: 'themall', name: 'THE MALL', photos: ['cover', '1', '2', '3', '4', '5', '6', '7', '8', '9'], cover: ['cover', '2', '8'],
+  id: 'themall', name: 'THE MALL', // Gallery photos (starred = home:true also rotate on the home page). src = file path or an uploaded image (data URL).
+  photos: ['cover', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => ({ id: 'ph_' + n, src: `assets/photos/${n}.webp`, home: ['cover', '2', '8'].includes(n) })),
   stats: { floors: 2, restrooms: 8, fountain: 1 },
   floors: [
     { code: 'G', services: ['cafe', 'gym'], restrooms: 4, prayer: 1, escalators: 2 },
@@ -27,14 +28,14 @@ export const project = {
     { id: 'y7', kind: 'installment', years: 7, down: 10, freq: 'quarterly', priceFactor: 1.08 }
   ],
   defaultPlanId: 'y5', // chosen by the dashboard admin
-  frequencies: { monthly: 12, quarterly: 4, semi: 2 },
-  // Rules for the custom plan (dashboard admin sets them; mock values here).
-  // years: {mode:'list', list:[..]} -> buttons, or {mode:'range', min, max} -> slider.
+  frequencies: { monthly: 12, quarterly: 4, semi: 2, yearly: 1 },
+  // Rules for the custom plan (set by the dashboard admin).
   customPlan: {
-    years: { mode: 'list', list: [3, 5, 7, 10] }, yearsFactor: { 3: 1, 5: 1, 7: 1.08, 10: 1.15 },
-    freqFactor: { monthly: 1, quarterly: 0.99, semi: 0.98 },
-    down: { min: 10, max: 100, def: 20 }, frequencies: ['monthly', 'quarterly', 'semi'],
-    extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxPctEach: 50, maxTotalPct: 70, factor: { yearly: 1.01, semi: 1.015, quarterly: 1.02 } }
+    years: { min: 3, max: 10 }, yearPct: 3,                              // 1 year = list price; every extra year adds yearPct %
+    down: { min: 0, max: 100, def: 20 }, downDrop: { perPct: 10, dropPct: 2 }, // every +perPct % of down payment above the default lowers the price by dropPct %
+    frequencies: ['monthly', 'quarterly', 'yearly'],                     // installment systems: no price effect
+    extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxPctEach: 50, maxTotalPct: 70 }, // extra payments: no price effect
+    maintenance: { on: true, type: 'pct', pct: 5, amt: 0, due: 'عند الاستلام' } // always part of the custom plan when enabled
   }
 };
 /** Seed accounts (first run only; afterwards the data layer, db.js, owns them). Passwords are demo only: the real server will store hashes. */

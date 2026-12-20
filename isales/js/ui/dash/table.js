@@ -16,14 +16,14 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
   const val = (r, c) => c.get ? c.get(r) : r[c.key];
   const commit = async (r, c, v) => { const res = await onEdit(r, c, v); if (res?.err) toast(errMsg(res.err), true); else if (res?.ok && res.toast) toast(res.toast); draw(); };
   function cell(r, c) {
-    const edit = c.editable ? c.editable(r) : false, v = val(r, c);
-    if (c.type === 'node' || c.render) return h('td', {}, c.render(r));
-    if (!edit || c.type === 'ro') return h('td.ro', {}, v == null || v === '' ? '—' : String(v));
-    if (c.type === 'select') return h('td', {}, h('select.dsel.dc', { onchange: e => commit(r, c, e.target.value) }, c.options(r).map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))));
-    const inp = h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.type === 'num' ? 'decimal' : null, value: v ?? '', placeholder: c.ph || '', dir: c.type === 'num' ? 'ltr' : 'auto', autocomplete: 'off' });
+    const edit = c.editable ? c.editable(r) : false, v = val(r, c), k = c.cls ? c.cls(r) : '', T = 'td' + (k ? '.' + k : '');
+    if (c.type === 'node' || c.render) return h(T, {}, c.render(r));
+    if (!edit || c.type === 'ro') return h(T + '.ro', {}, v == null || v === '' ? '—' : String(v));
+    if (c.type === 'select') return h(T, {}, h('select.dsel.dc', { onchange: e => commit(r, c, e.target.value) }, c.options(r).map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))));
+    const inp = h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.type === 'num' ? 'decimal' : null, value: v ?? '', placeholder: c.ph || '', autocomplete: 'off' });
     inp.addEventListener('change', () => commit(r, c, c.type === 'num' ? parseFloat(inp.value.replace(',', '.')) : inp.value));
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
-    return h('td', {}, inp);
+    return h(T, {}, inp);
   }
   function drawHead() {
     head.replaceChildren(h('tr', {}, cols.map(c => h('th' + (c.sort || c.get || c.key ? '.s' : ''), { style: c.w ? { minWidth: c.w } : null, onclick: () => { if (c.type === 'node' && !c.sort) return; if (sk === c.key) sd = -sd; else { sk = c.key; sd = 1; } draw(); } },

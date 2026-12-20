@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { state, data, set, floorUnits, plansOf } from '../store.js';
 import { money, nf, iso } from '../core/format.js';
 import { notice } from './dialog.js';
-import { customQuote, customYears, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
+import { customQuote, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
 import { miniPlan } from './planView.js';
 import { openComparison } from './comparison.js';
 import { planOf, entryInfo, FREQ, defaultPickId, orderedPicks, locLabel } from './planinfo.js';
@@ -62,7 +62,7 @@ function planCard(u, e) {
   const T = t(), i = entryInfo(u, e), q = i.q;
   return h('div.pcard', {}, h('div.pc-h', {}, h('b', {}, i.name), h('span', {}, i.sub)),
     kv(T.total, money(q.total)),
-    ...(!q.cash ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count} · ${FREQ()[x.every]}` : '')), ...(q.count ? [kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : [kv(T.noInst, ''), ...(q.rest > 0 ? [kv(T.remaining, money(q.rest))] : [])])] : []));
+    ...(!q.cash ? [kv(T.downPay, money(q.down), q.downPct + '%'), ...(q.payments || []).map(x => kv(x.name, money(x.each), x.mode === 'every' ? `× ${x.count} · ${FREQ()[x.every]}` : (x.due || ''))), ...(q.count ? [kv(T.installment, money(q.installment), FREQ()[i.freq]), kv(T.instalments, T.nInst(q.count))] : [kv(T.noInst, ''), ...(q.rest > 0 ? [kv(T.remaining, money(q.rest))] : [])])] : []));
 }
 
 /* ---------- custom plan builder (rules come from the dashboard) ---------- */
@@ -87,14 +87,13 @@ function customBuilder(u, code) {
     sum.replaceChildren(...flat(kv(T.total, money(q.total)), kv(T.downPay, money(q.down), q.downPct + '%'),
       q.cash ? h('div.sub', {}, T.customCash) : [
         q.extraCount ? kv(`${T.extraEvery[c.extra.kind]} (${T.nPay(q.extraCount)})`, money(q.extraAmt), T.perPay) : null,
-        kv(T.installment, money(q.installment), FREQ()[c.freq]), kv(T.instalments, T.nInst(q.count))]));
+        kv(T.installment, money(q.installment), FREQ()[c.freq]), kv(T.instalments, T.nInst(q.count))],
+      q.maint ? kv(T.maint, money(q.maint.amt), q.maint.due) : null));
   }
   function draw() {
     const c = cp(), total = customTotal(u, c, C), q = quoteNow();
     const head = h('div.cb-h', {}, h('b', {}, T.customTitle), h('button.pill' + (entry() ? '.on' : ''), { onclick: () => togglePick(code, 'custom') }, entry() ? T.picked : T.selectIt));
-    const yrs = customYears(C);
-    const yearsEl = yrs ? [h('div.sub', {}, T.yearsLbl), h('div.chips', {}, yrs.map(y => chip(T.years(y), c.years === y, () => { c.years = y; sync(); draw(); })))]
-      : sliderRow(T.yearsLbl, C.years.min, C.years.max, 1, c.years, v => T.years(v), v => { c.years = v; sync(); drawSum(); });
+    const yearsEl = sliderRow(T.yearsLbl, C.years.min, C.years.max, 1, c.years, v => T.years(v), v => { c.years = v; sync(); drawSum(); });
     const downEl = [h('div.sub.rowsp', {}, T.downPay, seg(c.downMode, m => { c.downMode = m; if (m === 'amt') c.downAmt = quoteNow().down; sync(); draw(); })),
       c.downMode === 'amt' ? numRow('', c.downAmt, v => { c.downAmt = v; sync(); drawSum(); })
         : sliderRow('', C.down.min, C.down.max, 1, c.downPct, v => v + '%', v => { c.downPct = v; sync(); drawSum(); })];

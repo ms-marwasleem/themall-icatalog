@@ -510,9 +510,9 @@ input[type=range]::-moz-range-thumb{width:2.4rem;height:2.4rem;border:0;border-r
 html[lang=en] .pm-t.lg-ar{display:none}
 html:not([lang=en]) .pm-t.lg-en{display:none}
 .plan-wrap{position:relative}
-.compass{position:absolute;top:.4rem;inset-inline-end:.4rem;width:clamp(44px,6.2rem,60px);height:clamp(44px,6.2rem,60px);z-index:3;pointer-events:none;filter:drop-shadow(0 .4rem .8rem rgba(0,0,0,.45))}
+.compass{position:absolute;top:.4rem;inset-inline-end:.4rem;width:clamp(50px,7.2rem,68px);height:clamp(50px,7.2rem,68px);z-index:3;pointer-events:none;filter:drop-shadow(0 .4rem .8rem rgba(0,0,0,.45))}
 .compass .cp-svg{width:100%;height:100%;display:block}
-.compass .cp-n{position:absolute;left:50%;top:50%;margin:-.7rem 0 0 -.5rem;width:1rem;height:1.4rem;font-size:clamp(9px,1.2rem,11px);font-weight:700;color:#E2BC70;text-align:center;line-height:1.4rem;transform-origin:center}
+.compass .cp-n-old{position:absolute;left:50%;top:50%;margin:-.7rem 0 0 -.5rem;width:1rem;height:1.4rem;font-size:clamp(9px,1.2rem,11px);font-weight:700;color:#E2BC70;text-align:center;line-height:1.4rem;transform-origin:center}
 .compass.map{top:auto;bottom:1rem;inset-inline-end:auto;inset-inline-start:1rem}
 .pricebox .was{font-size:.62em;opacity:.55;margin-inline-end:.4rem;text-decoration:line-through}
 .pricebox .disc{color:#48C484;font-weight:600}
@@ -524,4 +524,9 @@ html:not([lang=en]) .pm-t.lg-en{display:none}
 .ppm-grid td.cell.miss input{border-color:#E2BC70;background:rgba(226,188,112,.1)}
 .ppm-grid th small{display:block;font-weight:400;opacity:.65}
 .warnline{color:#E2BC70;font-size:.95em;margin:.3rem 0}
-@media (max-width:760px){.compass{width:38px;height:38px}.compass .cp-n{font-size:9px;margin-top:-.4rem}}
+@media (max-width:760px){.compass{width:44px;height:44px}.compass .cp-n-old{font-size:9px;margin-top:-.4rem}}
+
+/* compass inside client files (opposite side of the unit code) */
+.thw{position:relative}
+.thw .compass{top:6px;inset-inline-end:6px;width:54px;height:54px}
+.pdfpage .thw .compass{inset-inline-end:auto;right:8px;top:6px;width:84px;height:84px}

@@ -18,6 +18,7 @@ export function plansPage({ user, redraw }) {
     selIn(x.mode, [['once', P.once], ['every', P.every]], v => { const r = save(p, c => { c.payments[i].mode = v; if (v === 'every') c.payments[i].every ||= 'yearly'; }); redraw(); return r; }),
     selIn(x.type || 'pct', [['pct', P.byPct], ['amt', P.byAmt]], v => { const r = save(p, c => { const y = c.payments[i]; y.type = v; if (v === 'amt') { y.amt ||= 10000; delete y.pct; } else { y.pct ||= 5; delete y.amt; } }); redraw(); return r; }),
     (x.type || 'pct') === 'pct' ? numIn(x.pct, v => save(p, c => c.payments[i].pct = v), { w: '7rem', suffix: P.payPct }) : numIn(x.amt, v => save(p, c => c.payments[i].amt = v), { w: '10rem', suffix: db.project.currency[getLang()] }),
+    x.mode === 'once' ? txtIn(x.due || '', v => save(p, c => c.payments[i].due = v.trim()), { w: '24rem', ph: `${P.due} ${P.duePh}` }) : null,
     x.mode === 'every' ? [selIn(x.every || 'yearly', PAYF.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.payments[i].every = v); redraw(); return r; }), h('small.dim', {}, P.autoTimes(payCount(x, p)))] : null,
     h('button.pill.sm.danger', { onclick: () => { const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }, '✕'));
   const card = (p, i, list) => {

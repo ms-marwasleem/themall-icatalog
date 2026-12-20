@@ -9,24 +9,27 @@ import { ppmPage } from './ppm.js';
 import { locationsPage } from './locations.js';
 import { customPage } from './custom.js';
 import { projectPage } from './project.js';
-import { approvals, pendingFor } from './approvals.js';
+import { ppmMissing, unitsIncomplete, can } from '../../data/db.js';
+import { pendingFor } from './approvals.js';
 import { auditPage } from './audit.js';
 import { profile } from './profile.js';
 
-const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, approvals, audit: auditPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'approvals', 'audit', 'profile'];
-  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'audit', 'profile'];
-  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'approvals', 'profile'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'audit', 'profile'];
+  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'audit', 'profile'];
+  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'profile'];
 };
 let lastTab = null;
+/** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */
+const badge = (k, user) => k === 'ppm' ? ppmMissing() : k === 'units' && isAdmin(user) ? unitsIncomplete() : k === 'audit' ? pendingFor(user) : 0;
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
 export function dashboard(user) {
   const tabs = tabsFor(user); let tab = tabs.includes(lastTab) ? lastTab : tabs[0];
   const bar = h('div.chips.adm-tabs'), body = h('div.adm-body');
   const draw = () => { const D = dt();
-    bar.replaceChildren(...tabs.map(k => { const n = k === 'approvals' ? pendingFor(user) : 0;
+    bar.replaceChildren(...tabs.map(k => { const n = badge(k, user);
       return h('button.pill' + (tab === k ? '.on' : ''), { onclick: () => { tab = lastTab = k; draw(); } }, D.tabs[k], n ? h('b.dot', {}, String(n)) : null); }));
     const page = PAGES[tab]({ user, go: k => { tab = lastTab = k; draw(); }, redraw: draw });
     body.replaceChildren(page);

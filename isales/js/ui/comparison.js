@@ -3,17 +3,19 @@ import { t, getLang } from '../i18n.js';
 import { state, data, plansOf } from '../store.js';
 import { money } from '../core/format.js';
 import { miniPlan, planThumb } from './planView.js';
+import { compass } from './compass.js';
+import { logQuote } from '../data/db.js';
 import { entryInfo, FREQ, orderedPicks, locLabel } from './planinfo.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
 const planRows = i => { const T = t(), q = i.q;
   return [[T.total, money(q.total)]].concat(!q.cash ? [[T.downPay, `${money(q.down)} (${q.downPct}%)`],
-    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), ...(q.payments || []).map(x => [x.mode === 'every' ? `${x.name} × ${x.count} (${FREQ()[x.every]})` : x.name, money(x.each)]),
-    ...(q.count ? [[`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : [[T.noInst, ''], ...(q.rest > 0 ? [[T.remaining, money(q.rest)]] : [])])] : []); };
+    ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), ...(q.payments || []).map(x => [x.mode === 'every' ? `${x.name} × ${x.count} (${FREQ()[x.every]})` : (x.due ? `${x.name} (${x.due})` : x.name), money(x.each)]),
+    ...(q.count ? [[`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : [[T.noInst, ''], ...(q.rest > 0 ? [[T.remaining, money(q.rest)]] : [])])] : []).concat(q.maint ? [[q.maint.due ? `${T.maint} (${q.maint.due})` : T.maint, money(q.maint.amt)]] : []); };
 /** One unit's block: info table, then "Payment plans" title, then one bordered rectangle per plan. Shared by the sheet and the PDF. */
 export function unitBlock(r, thumb) {
   const T = t(), u = r.u;
-  return h('div.ub', {}, h('h4.num', {}, u.code), thumb,
+  return h('div.ub', {}, h('h4.num', {}, u.code), h('div.thw', {}, thumb, compass(data.project.plan?.northDeg || 0, 'cl')),
     h('table.info', {}, [[T.floor, T.floorNames[u.floor]], [T.area, `${u.area} ${T.m2}`], [T.dims, `${u.dims[0]} × ${u.dims[1]} ${T.meter}`], [T.position, locLabel(u)]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
     h('div.pt', {}, T.plansTitle),
     r.ents.map(i => h('div.ent-block', {}, h('div.en', {}, h('b', {}, i.name), h('span', {}, i.sub)),
@@ -67,6 +69,7 @@ export function openComparison(channel) {
         try { await navigator.share({ files: [file], text: msg, title: msg }); }
         catch (e) { if (e?.name === 'AbortError') throw e; fallback(blob, kind); }
       } else fallback(blob, kind);
+      logQuote(data.user, rows.map(r => r.u), kind); // the manager's log + statistics
     } catch (e) { if (e?.name !== 'AbortError') toast(T.pdfFail); }
     wait.remove(); busy.v = false;
   }

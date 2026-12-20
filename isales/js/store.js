@@ -35,8 +35,9 @@ onChange(() => {
   const ids = new Set(project.plans.map(p => p.id));
   for (const c of Object.keys(state.picks)) { state.picks[c] = state.picks[c].filter(e => e.id === 'custom' || (ids.has(e.id) && units[c] && ppmFor(units[c], e.id) > 0)); if (!state.picks[c].length) delete state.picks[c]; }
   if (!ids.has(state.planId)) state.planId = project.defaultPlanId;
-  { const C = project.customPlan, cp = state.cp, yrs = C.years.mode === 'list' ? C.years.list : null;
-    if ((yrs && !yrs.includes(cp.years)) || (!yrs && (cp.years < C.years.min || cp.years > C.years.max)) || !C.frequencies.includes(cp.freq) || (cp.extra && !C.extras.kinds.includes(cp.extra.kind))) state.cp = defaultCustom(C); }
+  { const C = project.customPlan, cp = state.cp;
+    if (cp.years < C.years.min || cp.years > C.years.max || !C.frequencies.includes(cp.freq) || (cp.extra && !C.extras.kinds.includes(cp.extra.kind))) state.cp = defaultCustom(C);
+    cp.downPct = Math.max(C.down.min, Math.min(C.down.max, cp.downPct)); }
   state.shortlist = state.shortlist.filter(it => units[it.code]);
   setCurrency(project.currency);
   const me = data.user && db.users.find(u => u.id === data.user.id);

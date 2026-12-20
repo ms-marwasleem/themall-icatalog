@@ -17,7 +17,7 @@ export function overview({ user, go }) {
   const recent = db.audit.slice(0, 8).map(a => h('div.rec', {}, h('b', {}, D.au.acts[a.action] || a.action), h('span', {}, `${a.target} · ${a.byName}`), h('em.num', {}, new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))));
   return h('div.ovw', {}, kpis,
     h('div.card2', {}, h('h4', {}, D.ov.byFloor), floors),
-    pend ? h('button.card2.alert', { onclick: () => go('approvals') }, h('b', {}, D.ov.pending), h('span.num', {}, String(pend)), h('i', {}, D.ov.open + ' ›')) : null,
+    pend ? h('button.card2.alert', { onclick: () => go('audit') }, h('b', {}, D.ov.pending), h('span.num', {}, String(pend)), h('i', {}, D.ov.open + ' ›')) : null,
     h('div.card2', {}, h('h4', {}, D.ov.recent), recent.length ? recent : h('div.sub', {}, D.none)),
     h('div.sub', {}, `${D.ov.staff}: ${db.users.filter(u => u.active).length}`));
 }

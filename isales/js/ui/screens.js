@@ -1,4 +1,5 @@
 import { h, s, countTo } from './dom.js';
+import { homePhotos } from '../data/db.js';
 import { icon } from './icons.js';
 import { t, getLang } from '../i18n.js';
 import { locLabel } from './planinfo.js';
@@ -18,10 +19,10 @@ const lettersEl = (active, onPick, enabled = FLOORS()) => h('div.letters', {}, [
 /* ---------------- HOME ---------------- */
 export function home(content) {
   const T = t(), P = data.project; let i = 0;
-  const slides = P.cover.map((n, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url(assets/photos/${n}.webp)` } }));
-  const dots = P.cover.map((_, k) => h('i' + (k ? '' : '.on')));
+  const slides = homePhotos().map((p, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url("${p.src}")` } }));
+  const dots = homePhotos().map((_, k) => h('i' + (k ? '' : '.on')));
   const total = Object.keys(data.units).length;
-  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(x.id === 'units' ? total : x.n))), h('span', {}, T.hl[x.id])));
+  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(x.id === 'units' ? total : x.n))), h('span', {}, x.name?.[getLang()] || x.name?.ar || T.hl[x.id] || '')));
   const el = h('div.home.screen', {}, h('div.slides', {}, slides), h('div.tilecol', {}, h('div.tilegrid', {}, tiles)),
     h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.unitsN(total)}`)), h('div.dots', {}, dots));
   const timer = setInterval(() => { slides[i].classList.remove('on'); dots[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); dots[i].classList.add('on'); }, 5000);
@@ -31,9 +32,9 @@ export function home(content) {
 /* ---------------- GALLERY ---------------- */
 export function gallery(content) {
   const P = data.project, n = P.photos.length, rtl = () => document.documentElement.dir === 'rtl'; let i = 0, dx = 0, drag = null;
-  const track = h('div.track', {}, P.photos.map((p, k) => h('img', { src: `assets/photos/${p}.webp`, alt: '', draggable: 'false', loading: k < 2 ? 'eager' : 'lazy' })));
+  const track = h('div.track', {}, P.photos.map((p, k) => h('img', { src: p.src, alt: '', draggable: 'false', loading: k < 2 ? 'eager' : 'lazy' })));
   if (rtl()) track.append(...[...track.children].reverse()); // first photo on the right: swipe right = next
-  const count = h('div.count'), thumbs = h('div.thumbs', {}, P.photos.map((p, k) => h('button', { onclick: () => go(k) }, h('img', { src: `assets/photos/${p}.webp`, loading: 'lazy', draggable: 'false' }))));
+  const count = h('div.count'), thumbs = h('div.thumbs', {}, P.photos.map((p, k) => h('button', { onclick: () => go(k) }, h('img', { src: p.src, loading: 'lazy', draggable: 'false' }))));
   const main = h('div.main', {}, track, count);
   const pos = () => rtl() ? n - 1 - i : i;
   function draw(anim = true) {
@@ -53,7 +54,8 @@ export function gallery(content) {
 }
 
 /* ---------------- LOCATION ---------------- */
-const KM = { mosque: 'mosque', school: 'school', metro: 'metro', hospital: 'hospital', club: 'club' };
+const KM = { mosque: 'mosque', school: 'school', metro: 'metro', hospital: 'hospital', club: 'club', pin: 'pin' };
+const lmName = l => l.name?.[getLang()] || l.name?.ar || '';
 export function location(content) {
   const P = data.project, T = t(); let sel = null;
   const stage = h('div.loc'), panel = h('div.panel');
@@ -64,11 +66,11 @@ export function location(content) {
     const route = lm ? (() => { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15; const len = 140;
       return s('svg', { class: 'route', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, s('path', { class: 'route-line', style: `--len:${len}`, 'vector-effect': 'non-scaling-stroke', d: `M${pin.x} ${pin.y} Q${mx} ${my} ${lm.x} ${lm.y}` })); })() : null;
     stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: 'url(assets/photos/map.webp)' } }), route, compass(0, 'map'),
-      ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind]) }), h('span', {}, T.lm[l.id]))),
+      ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind] || 'pin') }), h('span', {}, lmName(l)))),
       h('div.pin', { style: { left: pin.x + '%', top: pin.y + '%' } }, h('div.c', { style: { backgroundImage: 'url(assets/photos/cover.webp)' } }), h('span', {}, P.name)),
       lm ? h('div.dist', { style: { left: lm.x + '%', top: lm.y + '%' } }, T.by_car(lm.km, lm.min)) : null);
     panel.replaceChildren(h('div.swap', {}, h('div.ph', {}, h('h2', {}, T.nearby)), h('div.rows', {}, P.landmarks.map(l =>
-      h('button.lm-row' + (l.id === sel ? '.on' : ''), { onclick: () => { sel = l.id; draw(); } }, h('span', { html: icon(KM[l.kind]) }), T.lm[l.id], h('span.d.num', {}, `${l.km} ${T.by_car(0, 0).includes('كم') ? 'كم' : 'km'}`))))));
+      h('button.lm-row' + (l.id === sel ? '.on' : ''), { onclick: () => { sel = l.id; draw(); } }, h('span', { html: icon(KM[l.kind] || 'pin') }), lmName(l), h('span.d.num', {}, `${l.km} ${T.by_car(0, 0).includes('كم') ? 'كم' : 'km'}`))))));
   }
   draw(); return { update: draw };
 }
