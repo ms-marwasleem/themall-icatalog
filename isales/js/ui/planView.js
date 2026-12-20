@@ -19,22 +19,31 @@ function loadMask(code) {
   masks.set(code, p); return p;
 }
 
-/** Mark which side of the mall is the front (أمامي) and which is the back (خلفي), each as a word + an arrow pointing outside. Side is set in the dashboard. */
+/** Surroundings: thin light-blue street lines + small names on the four sides of the plan; the mall front side also says "Mall front". Names come from the dashboard (project.plan.streets). */
 function marks(vx, vy, vw, vh) {
-  const side = data.project.plan?.frontSide || 'bottom', horiz = side === 'left' || side === 'right', pad = horiz ? 340 : 165;
-  const view = horiz ? [vx - pad, vy, vw + 2 * pad, vh] : [vx, vy - pad, vw, vh + 2 * pad];
-  const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[side], node = s('g', { class: 'pmarks' });
-  const one = (sd, ar, en, front) => {
-    const cx = vx + vw / 2, cy = vy + vh / 2, v = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[sd];
-    const bx = sd === 'left' ? vx : sd === 'right' ? vx + vw : cx, by = sd === 'top' ? vy : sd === 'bottom' ? vy + vh : cy;
-    const x1 = bx + v[0] * 10, y1 = by + v[1] * 10, x2 = bx + v[0] * 80, y2 = by + v[1] * 80;
-    const ang = Math.atan2(v[1], v[0]), hd = (a) => `${x2 - Math.cos(ang + a) * 34},${y2 - Math.sin(ang + a) * 34}`;
-    const col = front ? '#E2BC70' : 'rgba(226,188,112,.6)';
-    const tx = horiz ? x2 + v[0] * 40 : cx, ty = horiz ? cy + 18 : (v[1] > 0 ? y2 + 62 : y2 - 24), anchor = horiz ? (v[0] > 0 ? 'start' : 'end') : 'middle';
-    const txt = (cls, str) => s('text', { class: 'pm-t ' + cls, x: tx, y: ty, 'text-anchor': anchor, fill: col, 'font-size': 54, 'font-weight': 600 }, document.createTextNode(str));
-    node.append(s('line', { x1, y1, x2, y2, stroke: col, 'stroke-width': 9, 'stroke-linecap': 'round' }), s('polyline', { points: `${hd(.5)} ${x2},${y2} ${hd(-.5)}`, fill: 'none', stroke: col, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), txt('lg-ar', ar), txt('lg-en', en));
-  };
-  one(side, 'أمامي · خارجية', 'Front · outside', true); one(opp, 'خلفي · خارجية', 'Back · outside', false);
+  const pl = data.project.plan || {}, side = pl.frontSide || 'bottom', st = pl.streets || {};
+  const pad = sd => (sd === side ? 155 : 112), P = { top: pad('top'), bottom: pad('bottom'), left: pad('left'), right: pad('right') };
+  const view = [vx - P.left, vy - P.top, vw + P.left + P.right, vh + P.top + P.bottom];
+  const node = s('g', { class: 'pmarks', fill: '#9CC8F2', stroke: 'none', opacity: .75 }), FS = 34, COL = '#9CC8F2';
+  const txt = (cls, x, y, str, rot) => s('text', { class: 'pm-t ' + cls, x, y, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 300, 'letter-spacing': .4, fill: COL, ...(rot ? { transform: `rotate(${rot} ${x} ${y})` } : {}) }, document.createTextNode(str));
+  const both = (x, y, ar, en, rot) => [txt('lg-ar', x, y, ar, rot), txt('lg-en', x, y, en, rot)];
+  const cx = vx + vw / 2, cy = vy + vh / 2;
+  for (const sd of ['top', 'bottom', 'left', 'right']) {
+    const front = sd === side, nm = st[sd] || {}, far = front ? 85 : 45, v = { top: -1, bottom: 1, left: -1, right: 1 }[sd], horiz = sd === 'top' || sd === 'bottom';
+    const o = v * far, o2 = v * (far + 34), o3 = v * 44;
+    const ln = horiz ? s('line', { x1: vx + vw * .05, x2: vx + vw * .95, y1: (v > 0 ? vy + vh : vy) + o, y2: (v > 0 ? vy + vh : vy) + o, stroke: COL, 'stroke-width': 2.4, 'stroke-dasharray': '14 9', 'stroke-linecap': 'round', opacity: .6 })
+      : s('line', { y1: vy + vh * .05, y2: vy + vh * .95, x1: (v > 0 ? vx + vw : vx) + o, x2: (v > 0 ? vx + vw : vx) + o, stroke: COL, 'stroke-width': 2.4, 'stroke-dasharray': '14 9', 'stroke-linecap': 'round', opacity: .6 });
+    node.append(ln);
+    if (horiz) {
+      const base = v > 0 ? vy + vh : vy;
+      if (front) node.append(...both(cx, base + o3 + (v > 0 ? 8 : -2), 'واجهة المول', 'Mall front'));
+      if (nm.ar || nm.en) node.append(...both(cx, base + o2 + (v > 0 ? 12 : -4), nm.ar || nm.en, nm.en || nm.ar));
+    } else {
+      const base = v > 0 ? vx + vw : vx, rot = v > 0 ? 90 : -90;
+      if (front) node.append(...both(base + o3 + (v > 0 ? 8 : -2), cy, 'واجهة المول', 'Mall front', rot));
+      if (nm.ar || nm.en) node.append(...both(base + o2 + (v > 0 ? 12 : -4), cy, nm.ar || nm.en, nm.en || nm.ar, rot));
+    }
+  }
   return { view, node };
 }
 

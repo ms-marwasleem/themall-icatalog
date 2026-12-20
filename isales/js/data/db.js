@@ -22,6 +22,7 @@ function migrate(doc) {
   const P = doc.project, us = Object.values(doc.units);
   if (!P.locations) P.locations = [{ id: 'front', ar: 'أمامي', en: 'Front' }, { id: 'back', ar: 'خلفي', en: 'Back' }];
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
+  P.plan.streets = { top: { ar: 'شارع الخدمة الخلفي', en: 'Rear Service St.' }, bottom: { ar: 'شارع التسعين الرئيسي', en: 'Main 90th St.' }, left: { ar: 'شارع الأمل', en: 'Al Amal St.' }, right: { ar: 'شارع النخيل', en: 'Al Nakheel St.' }, ...(P.plan.streets || {}) };
   P.frequencies = { monthly: 12, quarterly: 4, semi: 2, yearly: 1, ...(P.frequencies || {}) };
   for (const x of P.highlights || []) if (!x.name) x.name = HL_NAMES[x.id] || { ar: x.id, en: x.id };
   for (const l of P.landmarks || []) { if (!l.name) l.name = LM_NAMES[l.id] || { ar: l.id, en: l.id }; if (!l.x && l.x !== 0) { l.x = 50; l.y = 50; } }
@@ -304,7 +305,7 @@ export function saveProject(actor, patch) {
   if ('currency' in patch) { if (!patch.currency.ar.trim() || !patch.currency.en.trim()) return err('nameEmpty'); p.currency = { ar: patch.currency.ar.trim(), en: patch.currency.en.trim() }; }
   if ('highlights' in patch) p.highlights = clone(patch.highlights);
   if ('landmarks' in patch) p.landmarks = clone(patch.landmarks);
-  if ('plan' in patch) { const q = patch.plan; if (!['top', 'bottom', 'left', 'right'].includes(q.frontSide) || !isFinite(q.northDeg)) return err('numBad'); p.plan = { frontSide: q.frontSide, northDeg: ((Math.round(q.northDeg) % 360) + 360) % 360 }; }
+  if ('plan' in patch) { const q = patch.plan; if (!['top', 'bottom', 'left', 'right'].includes(q.frontSide) || !isFinite(q.northDeg)) return err('numBad'); const st = {}; for (const k of ['top', 'bottom', 'left', 'right']) { const v = q.streets?.[k] || p.plan.streets?.[k] || { ar: '', en: '' }; st[k] = { ar: String(v.ar || '').trim(), en: String(v.en || '').trim() }; } p.plan = { frontSide: q.frontSide, northDeg: ((Math.round(q.northDeg) % 360) + 360) % 360, streets: st }; }
   log(actor, 'project.update', p.name, { keys: Object.keys(patch) }); commit(); return ok();
 }
 

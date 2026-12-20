@@ -76,6 +76,8 @@ export function projectPage({ user, redraw }) {
     h('div.card2', {}, fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),
       h('h4', {}, P.cur), h('div.plbody', {}, fld(P.curAr, txtIn(pr.currency.ar, v => save({ currency: { ...pr.currency, ar: v } }), { w: '10rem' })), fld(P.curEn, txtIn(pr.currency.en, v => save({ currency: { ...pr.currency, en: v } }), { w: '10rem' })))),
     h('div.card2', {}, h('h4', {}, P.plan), h('div.plbody', {}, fld(P.frontSide, selIn(pr.plan.frontSide, ['top', 'bottom', 'left', 'right'].map(k => [k, P.sides[k]]), v => save({ plan: { ...pr.plan, frontSide: v } })))),
+      h('h4', {}, P.streetsT), h('div.sub.dim', {}, P.streetsHint),
+      h('div.plbody', {}, ['top', 'bottom', 'left', 'right'].map(k => h('div', {}, fld(P.sides[k] + ' · ' + P.curAr, txtIn(pr.plan.streets[k].ar, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], ar: v } } } }), { w: '16rem' })), fld(P.sides[k] + ' · ' + P.curEn, txtIn(pr.plan.streets[k].en, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], en: v } } } }), { w: '16rem' }))))),
       h('h4', {}, P.northT), h('div.sub.dim', {}, P.northHint), northSetter(pr, save, P)),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.feats), h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd)), h('div.sub.dim', {}, P.featHint), pr.highlights.map(featRow)),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.places), h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd)), pr.landmarks.map(placeRow), h('div.sub.dim', {}, P.mapHint), mapPick),

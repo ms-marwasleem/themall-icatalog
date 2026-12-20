@@ -89,12 +89,19 @@ export function floors(content) {
       h('div.fline', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length))))),
       acts.length ? h('div.fline', {}, acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a)))) : null);
   }
+  /** landscape: the filter rows start exactly where the ruler starts (its inline-start edge) */
+  function alignFilters() {
+    stage.style.removeProperty('--fl-off'); const lt = content.querySelector('.letters'); if (!lt || !lt.offsetWidth || matchMedia('(max-width:760px)').matches) return;
+    const rtl = getComputedStyle(content).direction === 'rtl', a = lt.getBoundingClientRect(), b = stage.getBoundingClientRect();
+    stage.style.setProperty('--fl-off', (rtl ? b.right - a.right : a.left - b.left) + 'px');
+  }
+  addEventListener('resize', () => stage.isConnected && alignFilters());
   function update() {
     const f = state.floor, us = floorUnits(f), filtering = state.fstatus || state.fact;
     if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren(compass(data.project.plan?.northDeg || 0), (plan[f] = plan[f] || planView(f, { onPick: code => set(code ? { selected: code, panel: 'unit', showShortlist: false, fstatus: null, fact: null } : { selected: null, panel: 'floor', showShortlist: false }) })).el); plan.cur = f; }
     plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : state.selected ? .15 : .22, selected: u.code === state.selected }));
     drawFilters(us);
-    const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2;
+    const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2; alignFilters();
     const key = [state.showShortlist, state.selected, state.panel, f, JSON.stringify(state.shortlist), JSON.stringify(state.picks), t().home, state.selected && data.units[state.selected].status].join('|');
     if (key !== sig) { sig = key; panel.replaceChildren(state.showShortlist ? shortlistPanel() : state.selected ? unitPanel(state.selected, state.panel) : floorPanel()); }
   }
@@ -130,7 +137,7 @@ export function calc(content) {
     const refreshOnly = () => { lab(); badge.textContent = T.matching(results().length); drawStage(); };
     const actChips = Object.keys(T.actNames), floorsC = FLOORS();
     const rowsEl = h('div.swap', { style: { gap: '1.4rem' } },
-      h('div.ph', {}, badge),
+      h('div.ph', {}, h('h2', {}, T.calcTitle), badge),
       h('div.fl.sl', {}, h('label', {}, T.price), dual(bounds.price[0], bounds.price[1], F.price, v => { F.price = v; refreshOnly(); }, 50000), priceLbl),
       h('div.fl.sl', {}, h('label', {}, T.area), dual(bounds.area[0], bounds.area[1], F.area, v => { F.area = v; refreshOnly(); }, 1), areaLbl),
       h('div.fl', {}, h('label', {}, T.floor), h('div.chips', {}, chip(T.all, !F.floor, () => { F.floor = null; zoom = null; redraw(); }), floorsC.map(c => chip(c, F.floor === c, () => { F.floor = c; zoom = null; redraw(); })))),
@@ -144,7 +151,7 @@ export function calc(content) {
     drawTable(res);
     tilesEl.className = 'tiles n' + Math.max(1, shown.length); bubble?.remove();
     tilesEl.replaceChildren(...shown.map(f => {
-      const pv = planView(f, { onPick: async code => { picked = code && res.some(u => u.code === code) ? code : null; paint(); } });
+      const pv = planView(f, { marks: false, onPick: async code => { picked = code && res.some(u => u.code === code) ? code : null; paint(); } });
       const tile = h('div.tile', {}, pv.el, h('div.fb', {}, f)); tile._pv = pv; tile._f = f; return tile;
     }));
     paint();
