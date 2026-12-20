@@ -194,14 +194,6 @@ async function icatalogGet(req, env) {
   if (sales) base = fromDashboard(base, sales);
   return json(base);
 }
-async function icatalogPost(req, env) {
-  if (!env.ADMIN_PASSWORD || req.headers.get('X-Admin-Key') !== env.ADMIN_PASSWORD) return json({ error: 'Unauthorized' }, 401);
-  const body = await req.json(); body._savedAt = new Date().toISOString();
-  const cur = await getKV(env, 'icatalog');
-  if (await putKV(env, 'icatalog', body, cur ? cur.rev : 0) == null) return json({ error: 'Conflict, try again' }, 409);
-  return json({ ok: true, savedAt: body._savedAt });
-}
-
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -209,7 +201,7 @@ export default {
     try {
       await init(env);
       const p = url.pathname;
-      if (p === '/api/icatalog/data' || p === '/icatalog/api/data') return req.method === 'POST' ? icatalogPost(req, env) : icatalogGet(req, env);
+      if (p === '/api/icatalog/data' || p === '/icatalog/api/data') return req.method === 'GET' ? icatalogGet(req, env) : json({ error: 'Edit data from the iSALES dashboard' }, 405);
       if (p.startsWith('/api/isales/')) return await isalesApi(req, env, p.slice('/api/isales/'.length));
       return json({ error: 'notFound' }, 404);
     } catch (e) { console.error(e); return json({ error: 'server' }, 500); }
