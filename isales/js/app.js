@@ -1,0 +1,61 @@
+import { h } from './ui/dom.js';
+import { icon } from './ui/icons.js';
+import { t, getLang, setLang, setCurrency } from './i18n.js';
+import { state, set, subscribe, data, resetSession, logout } from './store.js';
+import { loginScreen } from './ui/auth.js';
+import * as S from './ui/screens.js';
+import { shortlistPanel } from './ui/panels.js';
+
+const NAV = [['home', 'home'], ['gallery', 'image'], ['location', 'pin'], ['floors', 'layers'], ['calc', 'calc']];
+const root = document.getElementById('app');
+let current = null, mounted = null, mountedLang = null;
+
+function shell() {
+  const T = t();
+  const badge = h('span.badge', {}, String(state.shortlist.length));
+  badge.hidden = !state.shortlist.length;
+  const top = h('div.topbar', {}, h('div.brand', {}, h('div.proj', {}, data.project.name)),
+    h('div.tools', {}, h('button.tbtn.star' + (state.shortlist.length ? '.has' : ''), { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn' + (state.route === 'account' ? '.on' : ''), { onclick: () => go('account'), html: icon('user') })));
+  const content = h('div.content');
+  const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
+  const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
+    h('div.btools', {}, h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
+      h('button.tbtn.sm.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع')));
+  root.replaceChildren(h('div.app', {}, top, content, foot));
+  return content;
+}
+function askReset() {
+  const T = t(), close = () => bg.remove();
+  const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('h3', {}, T.resetTitle), h('p', {}, T.resetMsg),
+    h('div.btn-row', {}, h('button.btn', { onclick: close }, T.cancel), h('button.btn.primary', { onclick: () => { close(); resetSession(); mounted = null; render(); } }, T.resetOk))));
+  document.body.append(bg);
+}
+function go(route) { slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
+let slClose = null;
+/** Portrait phone: the shortlist opens as a full-page popup (X or tap outside closes it). */
+function shortlistPopup() {
+  if (slClose) return slClose();
+  const body = h('div.slpop-body'), draw = () => body.replaceChildren(shortlistPanel());
+  const close = () => { off(); bg.remove(); slClose = null; };
+  const bg = h('div.slpop', { onclick: e => e.target === bg && close() }, h('div.slpop-box', {}, h('button.slpop-x', { onclick: close, 'aria-label': 'close', html: '✕' }), body));
+  const off = subscribe(() => { if (!document.querySelector('.sheet-bg')) draw(); });
+  slClose = close; draw(); document.body.append(bg);
+}
+function openShortlist() { if (matchMedia('(orientation:portrait)').matches) return shortlistPopup(); if (!['floors'].includes(state.route)) set({ route: 'floors', showShortlist: true }); else set({ showShortlist: !state.showShortlist }); }
+function render() {
+  if (!data.user) { if (mounted !== 'login') { mounted = 'login'; current?.destroy?.(); current = null; loginScreen(root, () => { mounted = null; set({ route: 'home' }); }); } return; }
+  const key = state.route + getLang();
+  if (key !== mounted) {
+    mounted = key; current?.destroy?.();
+    const content = shell(); current = S[state.route](content, { onLogout: () => { logout(); mounted = null; render(); } });
+    return;
+  }
+  const b = root.querySelector('.tbtn.star .badge'); if (b) { b.textContent = state.shortlist.length; b.hidden = !state.shortlist.length; b.parentElement.classList.toggle('has', !!state.shortlist.length); }
+  current.update?.();
+}
+setLang(getLang()); setCurrency(data.project.currency);
+subscribe(render);
+import { detectServer } from './sync.js';
+window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
+detectServer().finally(render); render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,9 +1,15 @@
 {
-  "name": "themall-icatalog",
-  "version": "1.0.0",
-  "description": "ThaMall Interactive Real Estate Catalog PWA",
+  "name": "themall",
+  "version": "2.0.0",
+  "private": true,
   "type": "module",
-  "dependencies": {
-    "@netlify/blobs": "^8.0.0"
+  "description": "TheMall: iCATALOG + iSALES on one Cloudflare Worker",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
   }
 }

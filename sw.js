@@ -6,7 +6,7 @@
  *  • All other assets : Cache First   → fallback to network
  */
 
-const CACHE_NAME    = 'thamall-v45'; // v45: light install (critical assets only), rest cached in background
+const CACHE_NAME    = 'thamall-v46'; // v45: light install (critical assets only), rest cached in background
 const DATA_URL      = './data.json';
 const API_URL       = './api/data';
 const API_FUNCTIONS_URL = './.netlify/functions/data';
@@ -159,7 +159,6 @@ self.addEventListener('fetch', event => {
     if (url.searchParams.has('ping')) return;
 
     // Admin panel — never cache, always fresh (browser only)
-    if (url.pathname.endsWith('/admin.html')) return;
 
 
 
