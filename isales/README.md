@@ -12,3 +12,10 @@ Phase 1 uses local mock data; dashboard API, live sync, login and offline cachin
 
 ## Dashboard (phase 2)
 `js/data/db.js` is the single data layer (users, permissions, units, plans, custom-plan rules, audit log, discount approvals, edit conflicts). It persists to localStorage and syncs between open tabs; each function maps to a future Cloudflare API endpoint. UI lives in `js/ui/dash/` (one file per page). Demo logins: admin/admin123, ahmed/1234 (manager), sara/1234 (rep). Passwords are plain text in the demo only; the server will store hashes and send the reset / email-change codes by email.
+
+## Deploy (static, no build)
+The whole app is this folder. No build command; publish directory = `isales/`.
+- GitHub Pages: served at `/isales/` next to iCATALOG once merged to `main`.
+- Cloudflare Pages: Root directory `isales`, Build command empty, Output directory `/`. `_headers` is applied only there.
+`sw.js` precaches every file listed in `FILES` — **when you add/remove a file under isales/, update that list and bump `VERSION`.**
+Installable PWA: manifest + icons in `icons/`, service worker for offline.
