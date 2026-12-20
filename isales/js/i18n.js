@@ -16,6 +16,13 @@ const D = {
     million: 'مليون', status: 'الحالة', setStatus: 'تغيير الحالة', noPerm: 'بدون صلاحية تغيير الحالة',
     nearby: 'أماكن قريبة', by_car: (d, m) => `${d} كم · ${m} دقايق بالعربية`, tagline: 'مول تجاري إداري', sent: 'تم الفتح للإرسال ✓', close: 'إغلاق', sendWa: 'ابعت على واتساب', savePdf: 'حفظ PDF (قريبًا)',
     stat_floors: 'أدوار', stat_units: 'وحدة تجارية', stat_wc: 'دورة مياه', stat_fountain: 'نافورة راقصة', roleManager: 'مدير مبيعات',
+    fst: { available: 'متاح', reserved: 'محجوز', sold: 'مباع' }, unitStatuses: 'حالات الوحدات', actsAvail: 'النشاطات المتاحة',
+    customPlan: 'عمل خطة مخصصة', customShort: 'مخصصة', customTitle: 'خطة مخصصة', backPlans: 'رجوع للخطط', yearsLbl: 'عدد السنين', freqLbl: 'نظام القسط', extraLbl: 'دفعة إضافية', extraAmt: 'قيمة الدفعة', none: 'بدون', total: 'الإجمالي',
+    extraKind: { yearly: 'سنوية', semi: 'نصف سنوية', quarterly: 'ربع سنوية' }, extraN: (n, k, a) => `${n} دفعة ${k} × ${Math.round(a).toLocaleString('en-US')}`,
+    account: 'حسابي', roleName: { manager: 'مدير مبيعات' }, statusPerm: 'صلاحية تغيير حالة الوحدات', changeStatus: 'تغيير حالة الوحدات', changeHint: 'غيّر الحالة من هنا فقط، علشان ما يحصلش تغيير بالغلط أثناء العرض على العميل.',
+    allowedSt: 'مسموح لك', maxDisc: 'أقصى خصم', customPerm: 'الخطة المخصصة', yes: 'متاحة', no: 'غير متاحة',
+    newClient: 'عميل جديد', resetTitle: 'بدء عميل جديد؟', resetMsg: 'هيتم مسح المختارة، الحاسبة، وكل الاختيارات الحالية.', resetOk: 'مسح وبدء من جديد', cancel: 'إلغاء',
+    pickPlans: 'خطط السداد المناسبة للعميل', onePlanMin: 'لازم خطة واحدة على الأقل', addPlan: 'إضافة الخطة للمختارة', planUnit: 'وحدة', perFreq: 'القسط',
     feats: ['منطقة ألعاب', 'مصلى', 'جراج 300 عربية', 'نافورة راقصة'], lm: { mosque: 'مسجد الرحمن', school: 'مدرسة التميز', metro: 'محطة المترو', hospital: 'مستشفى السلام', club: 'نادي الشمس' }
   },
   en: {
@@ -35,6 +42,13 @@ const D = {
     million: 'M', status: 'Status', setStatus: 'Change status', noPerm: 'No permission to change status',
     nearby: 'Nearby places', by_car: (d, m) => `${d} km · ${m} min by car`, tagline: 'Commercial & admin mall', sent: 'Opened for sending ✓', close: 'Close', sendWa: 'Send on WhatsApp', savePdf: 'Save PDF (soon)',
     stat_floors: 'floors', stat_units: 'retail units', stat_wc: 'restrooms', stat_fountain: 'dancing fountain', roleManager: 'Sales manager',
+    fst: { available: 'Available', reserved: 'Reserved', sold: 'Sold' }, unitStatuses: 'Unit status', actsAvail: 'Available activities',
+    customPlan: 'Build custom plan', customShort: 'Custom', customTitle: 'Custom plan', backPlans: 'Back to plans', yearsLbl: 'Years', freqLbl: 'Installment frequency', extraLbl: 'Extra payment', extraAmt: 'Payment amount', none: 'None', total: 'Total',
+    extraKind: { yearly: 'yearly', semi: 'semi-annual', quarterly: 'quarterly' }, extraN: (n, k, a) => `${n} ${k} × ${Math.round(a).toLocaleString('en-US')}`,
+    account: 'My account', roleName: { manager: 'Sales manager' }, statusPerm: 'Unit status permission', changeStatus: 'Change unit status', changeHint: 'Change status here only, so nothing changes by accident while presenting to a client.',
+    allowedSt: 'Allowed', maxDisc: 'Max discount', customPerm: 'Custom plan', yes: 'Available', no: 'Not available',
+    newClient: 'New client', resetTitle: 'Start a new client?', resetMsg: 'This clears the shortlist, the calculator and all current choices.', resetOk: 'Clear and start over', cancel: 'Cancel',
+    pickPlans: 'Payment plans for the client', onePlanMin: 'Keep at least one plan', addPlan: 'Add plan to shortlist', planUnit: 'Unit', perFreq: 'Installment',
     feats: ['Play area', 'Prayer room', '300-car garage', 'Dancing fountain'], lm: { mosque: 'Al-Rahman Mosque', school: 'Excellence School', metro: 'Metro station', hospital: 'Salam Hospital', club: 'Sun Club' }
   }
 };

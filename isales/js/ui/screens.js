@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { t } from '../i18n.js';
 import { state, data, set, bounds, floorUnits } from '../store.js';
 import { planView } from './planView.js';
-import { floorPanel, unitPanel, shortlistPanel, addToShortlist } from './panels.js';
+import { floorPanel, unitPanel, shortlistPanel } from './panels.js';
 import { filterUnits } from '../core/filters.js';
 import { listPrice } from '../core/pricing.js';
 import { money, millions, nf } from '../core/format.js';
@@ -18,26 +18,38 @@ export function home(content) {
   const T = t(), P = data.project; let i = 0;
   const slides = P.cover.map((n, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url(assets/photos/${n}.webp)` } }));
   const dots = P.cover.map((_, k) => h('i' + (k ? '' : '.on')));
-  const total = Object.keys(data.units).length;
-  const el = h('div.home.screen', {}, h('div.slides', {}, slides),
-    h('div.stats', {}, [[P.stats.floors, T.stat_floors], [total, T.stat_units], [P.stats.restrooms, T.stat_wc], [P.stats.fountain, T.stat_fountain]].map(([n, l], k) =>
-      h('div.sc', { style: { animationDelay: .15 + k * .12 + 's' } }, h('b.num', {}, String(n)), h('span', {}, l)))),
-    h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.stat_floors === 'floors' ? P.stats.floors + ' floors' : P.stats.floors + ' أدوار'} · ${T.unitsN(total)}`)),
-    h('div.feats', {}, T.feats.map(f => h('span.pill', {}, f))), h('div.dots', {}, dots));
+  const total = Object.keys(data.units).length, FI = ['gamepad', 'mosque', 'car', 'drop'];
+  const tiles = [[P.stats.floors, T.stat_floors], [total, T.stat_units], [P.stats.restrooms, T.stat_wc], [P.stats.fountain, T.stat_fountain]].map(([n, l]) => h('div.sc', {}, h('b.num', {}, String(n)), h('span', {}, l)))
+    .concat(T.feats.map((f, k) => h('div.sc.ft', {}, h('div.ic', { html: icon(FI[k] || 'star') }), h('span', {}, f))));
+  tiles.forEach((el, k) => el.style.animationDelay = .15 + k * .08 + 's');
+  const el = h('div.home.screen', {}, h('div.slides', {}, slides), h('div.tilecol', {}, h('div.tilegrid', {}, tiles)),
+    h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.stat_floors === 'floors' ? P.stats.floors + ' floors' : P.stats.floors + ' أدوار'} · ${T.unitsN(total)}`)), h('div.dots', {}, dots));
   const timer = setInterval(() => { slides[i].classList.remove('on'); dots[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); dots[i].classList.add('on'); }, 5000);
   content.append(el); return { update() {}, destroy: () => clearInterval(timer) };
 }
 
 /* ---------------- GALLERY ---------------- */
 export function gallery(content) {
-  const P = data.project; let i = 0;
-  const main = h('div.main'), count = h('div.count'), thumbs = h('div.thumbs');
-  function draw() {
-    main.replaceChildren(h('img', { src: `assets/photos/${P.photos[i]}.webp`, alt: '' }), count);
-    count.textContent = `${i + 1} / ${P.photos.length}`;
-    thumbs.replaceChildren(...P.photos.map((n, k) => h('button' + (k === i ? '.on' : ''), { onclick: () => { i = k; draw(); } }, h('img', { src: `assets/photos/${n}.webp`, loading: 'lazy' }))));
+  const P = data.project, n = P.photos.length, rtl = () => document.documentElement.dir === 'rtl'; let i = 0, dx = 0, drag = null;
+  const track = h('div.track', {}, P.photos.map((p, k) => h('img', { src: `assets/photos/${p}.webp`, alt: '', draggable: 'false', loading: k < 2 ? 'eager' : 'lazy' })));
+  if (rtl()) track.append(...[...track.children].reverse()); // first photo on the right: swipe right = next
+  const count = h('div.count'), thumbs = h('div.thumbs', {}, P.photos.map((p, k) => h('button', { onclick: () => go(k) }, h('img', { src: `assets/photos/${p}.webp`, loading: 'lazy', draggable: 'false' }))));
+  const main = h('div.main', {}, track, count);
+  const pos = () => rtl() ? n - 1 - i : i;
+  function draw(anim = true) {
+    track.style.transition = anim ? 'transform .45s var(--ease)' : 'none';
+    track.style.transform = `translateX(calc(${-pos() * 100}% + ${dx}px))`;
+    count.textContent = `${i + 1} / ${n}`;
+    [...thumbs.children].forEach((b, k) => b.classList.toggle('on', k === i));
+    thumbs.children[i]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }
-  draw(); content.append(h('div.gallery.screen', {}, main, thumbs)); return { update() {} };
+  const go = k => { i = Math.max(0, Math.min(n - 1, k)); dx = 0; draw(); };
+  main.addEventListener('pointerdown', e => { drag = { x: e.clientX, id: e.pointerId }; main.setPointerCapture(e.pointerId); });
+  main.addEventListener('pointermove', e => { if (!drag) return; dx = e.clientX - drag.x; draw(false); });
+  const end = () => { if (!drag) return; const d = dx, w = main.clientWidth; drag = null; dx = 0;
+    if (Math.abs(d) > Math.min(80, w / 6)) go(i + ((d > 0) === rtl() ? 1 : -1)); else draw(); };
+  main.addEventListener('pointerup', end); main.addEventListener('pointercancel', end);
+  draw(false); content.append(h('div.gallery.screen', {}, main, thumbs)); return { update() {} };
 }
 
 /* ---------------- LOCATION ---------------- */
@@ -64,16 +76,24 @@ export function location(content) {
 /* ---------------- FLOORS ---------------- */
 export function floors(content) {
   content.classList.add('with-panel');
-  const plan = {}; let sig = '', bubble;
-  const stageHead = h('div.stage-head'), planWrap = h('div.plan-wrap'), stage = h('div.stage', {}, stageHead, planWrap), panel = h('div.panel'); let letters = h('div');
+  const plan = {}; let sig = '';
+  const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, filters, planWrap), panel = h('div.panel'); let letters = h('div');
   content.append(h('div.screen-wrap', {}, panel, letters, stage));
+  const match = u => (!state.fstatus || u.status === state.fstatus) && (!state.fact || u.acts.includes(state.fact));
+  const toggle = (k, v) => set({ [k]: state[k] === v ? null : v });
+  function drawFilters(us) {
+    const T = t(), acts = [...new Set(us.flatMap(u => u.acts))];
+    filters.replaceChildren(
+      h('div.fg', {}, h('div.fl-t', {}, T.unitStatuses), h('div.fbtns.st', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length)))))),
+      acts.length ? h('div.fg', {}, h('div.fl-t', {}, T.actsAvail), h('div.fbtns', {}, acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a))))) : null);
+  }
   function update() {
-    const T = t(), f = state.floor, us = floorUnits(f);
-    stageHead.replaceChildren(h('div', {}, h('h2', {}, T.floorNames[f]), h('div.sub', {}, `${T.unitsN(us.length)} · ${T.allUnits}`)), legend());
+    const f = state.floor, us = floorUnits(f), filtering = state.fstatus || state.fact;
     if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren((plan[f] = plan[f] || planView(f, { onPick: code => set({ selected: code, panel: code ? 'unit' : 'floor', showShortlist: false }) })).el); plan.cur = f; }
-    plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : .22, selected: u.code === state.selected }));
-    const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false })); letters.replaceWith(l2); letters = l2;
-    const key = [state.showShortlist, state.selected, state.panel, f, state.shortlist.length, t().home, state.selected && data.units[state.selected].status].join('|');
+    plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : .22, selected: u.code === state.selected }));
+    drawFilters(us);
+    const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2;
+    const key = [state.showShortlist, state.selected, state.panel, f, JSON.stringify(state.shortlist), JSON.stringify(state.cp), state.planId, t().home, state.selected && data.units[state.selected].status].join('|');
     if (key !== sig) { sig = key; panel.replaceChildren(state.showShortlist ? shortlistPanel() : state.selected ? unitPanel(state.selected, state.panel) : floorPanel()); }
   }
   update(); return { update };
@@ -146,3 +166,4 @@ export function calc(content) {
   redraw(); return { update() { /* keep local state; refresh on live data change */ if (sig !== t().home + JSON.stringify(Object.values(data.units).map(u => u.status))) { sig = t().home + JSON.stringify(Object.values(data.units).map(u => u.status)); redraw(); } } };
 }
 export { shortlistPanel };
+export { account } from './account.js';

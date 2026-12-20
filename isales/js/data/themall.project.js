@@ -20,7 +20,13 @@ export const project = {
     { id: 'y5', kind: 'installment', years: 5, down: 20, downMin: 10, downMax: 50, priceFactor: 1 },
     { id: 'y7', kind: 'installment', years: 7, down: 10, downMin: 10, downMax: 40, priceFactor: 1.08 }
   ],
-  frequencies: { monthly: 12, quarterly: 4, semi: 2 }
+  frequencies: { monthly: 12, quarterly: 4, semi: 2 },
+  // Rules for the custom plan. In production the dashboard admin defines these per company/employee.
+  customPlan: {
+    years: [3, 5, 7, 10], priceFactor: { 3: 1, 5: 1, 7: 1.08, 10: 1.15 },
+    down: { min: 10, max: 50, def: 20 }, frequencies: ['monthly', 'quarterly', 'semi'],
+    extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxTotalPct: 30 }
+  }
 };
 // Mock signed-in employee: permissions are defined by the dashboard admin.
-export const currentUser = { id: 'u1', name: 'أحمد', role: 'manager', perms: { statuses: ['available', 'reserved', 'sold'], editPrice: false, maxDiscountPct: 5 } };
+export const currentUser = { id: 'u1', name: 'أحمد', role: 'manager', perms: { statuses: ['available', 'reserved', 'sold'], editPrice: false, customPlan: true, maxDiscountPct: 5 } };

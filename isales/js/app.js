@@ -1,7 +1,7 @@
 import { h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { t, getLang, setLang } from './i18n.js';
-import { state, set, subscribe, data } from './store.js';
+import { state, set, subscribe, data, resetSession } from './store.js';
 import * as S from './ui/screens.js';
 import { shortlistPanel } from './ui/panels.js';
 
@@ -13,13 +13,21 @@ function shell() {
   const T = t();
   const badge = h('span.badge', {}, String(state.shortlist.length));
   badge.hidden = !state.shortlist.length;
-  const top = h('div.topbar', {}, h('div.brand', {}, h('div.logo', { html: '<i>i</i>SALES' }), h('div.sep'), h('div.proj', {}, data.project.name)),
-    h('div.tools', {}, h('button.tbtn.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع'),
-      h('button.tbtn.star', { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn', { html: icon('user') })));
+  const top = h('div.topbar', {}, h('div.brand', {}, h('div.proj', {}, data.project.name)),
+    h('div.tools', {}, h('button.tbtn.star', { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn' + (state.route === 'account' ? '.on' : ''), { onclick: () => go('account'), html: icon('user') })));
   const content = h('div.content');
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
-  root.replaceChildren(h('div.app', {}, top, content, nav));
+  const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
+    h('div.btools', {}, h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
+      h('button.tbtn.sm.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع')));
+  root.replaceChildren(h('div.app', {}, top, content, foot));
   return content;
+}
+function askReset() {
+  const T = t(), close = () => bg.remove();
+  const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('h3', {}, T.resetTitle), h('p', {}, T.resetMsg),
+    h('div.btn-row', {}, h('button.btn', { onclick: close }, T.cancel), h('button.btn.primary', { onclick: () => { close(); resetSession(); mounted = null; render(); } }, T.resetOk))));
+  document.body.append(bg);
 }
 function go(route) { set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
 function openShortlist() { if (!['floors'].includes(state.route)) set({ route: 'floors', showShortlist: true }); else set({ showShortlist: !state.showShortlist }); }
