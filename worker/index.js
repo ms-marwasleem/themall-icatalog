@@ -162,19 +162,36 @@ async function isalesApi(req, env, path) {
   return json({ err: 'notFound' }, 404);
 }
 
+
+/* The shared dashboard (iSALES) is the single source of truth: iCATALOG data is derived from it. */
+const FLOOR_AR = { G: 'ارضي', '1': 'اول علوي', '2': 'ثاني علوي', '3': 'ثالث علوي' };
+const LOC_AR = { front: 'خارجي', back: 'داخلي' };
+const ACT_AR = { shop: 'محل', restaurant: 'مطعم', office: 'مكتب', clothes: 'ملابس', homeware: 'ادوات منزلية', electronics: 'ادوات كهربائية', mobiles: 'موبايلات' };
+function fromDashboard(base, sales) {
+  const P = sales.doc.project, locs = P.locations || [];
+  const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${FLOOR_AR[u.floor] || u.floor} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
+  const plans = P.plans.filter(p => p.kind !== 'cash' && p.years > 0).map(p => ({
+    id: p.id, name: (p.name && (p.name.ar || p.name)) || `خطة ${p.years} سنوات`, years: p.years, down: p.down || 0,
+    yearly: (p.payments || []).filter(x => x.type === 'pct' && x.mode === 'every' && x.every === 'yearly').reduce((a, x) => a + (+x.pct || 0), 0),
+  }));
+  const positions = [], prices = {}, units = {}, cats = new Set(base.categories || []);
+  for (const [code, u] of Object.entries(sales.doc.units)) {
+    const position = posOf(u), old = (base.units || {})[code] || {};
+    if (!positions.includes(position)) positions.push(position);
+    const categories = (u.acts || []).map(a => ACT_AR[a] || a); categories.forEach(c => cats.add(c));
+    units[code] = { ...old, code, area: u.area, position, status: STATUS_AR[u.status] || old.status, categories: categories.length ? categories : (old.categories || []) };
+    prices[position] ||= {};
+    for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
+  }
+  return { ...base, units, plans, positions, prices, categories: [...cats], _savedAt: `${base._savedAt || ''}|s${sales.rev}` };
+}
+
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
 async function icatalogGet(req, env) {
   let base = (await getKV(env, 'icatalog'))?.doc;
   if (!base) { const r = await env.ASSETS.fetch(new URL('/icatalog/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
   const sales = await getKV(env, 'isales');
-  if (sales) { // the shared dashboard (iSALES) is the source of truth for status and area
-    base = { ...base, units: { ...base.units } };
-    for (const [code, u] of Object.entries(base.units)) {
-      const s = sales.doc.units[code]; if (!s) continue;
-      base.units[code] = { ...u, status: STATUS_AR[s.status] || u.status, area: s.area ?? u.area };
-    }
-    base._savedAt = `${base._savedAt || ''}|s${sales.rev}`;
-  }
+  if (sales) base = fromDashboard(base, sales);
   return json(base);
 }
 async function icatalogPost(req, env) {
@@ -182,16 +199,6 @@ async function icatalogPost(req, env) {
   const body = await req.json(); body._savedAt = new Date().toISOString();
   const cur = await getKV(env, 'icatalog');
   if (await putKV(env, 'icatalog', body, cur ? cur.rev : 0) == null) return json({ error: 'Conflict, try again' }, 409);
-  for (let i = 0; i < 3; i++) { // push status/area edits made in the iCATALOG admin into the shared dashboard
-    const s = await getKV(env, 'isales'); if (!s) break;
-    let changed = false;
-    for (const [code, u] of Object.entries(body.units || {})) {
-      const t = s.doc.units[code]; if (!t) continue;
-      const st = STATUS_EN[u.status];
-      if ((st && st !== t.status) || (u.area > 0 && u.area !== t.area)) { if (st) t.status = st; if (u.area > 0) t.area = u.area; t.rev = (t.rev || 0) + 1; t.updatedAt = Date.now(); changed = true; }
-    }
-    if (!changed || await putKV(env, 'isales', s.doc, s.rev) != null) break;
-  }
   return json({ ok: true, savedAt: body._savedAt });
 }
 

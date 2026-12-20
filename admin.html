@@ -398,6 +398,9 @@
     <div id="adminDashboard" class="admin-dashboard">
         <div class="header">
             <h1>نظام إدارة الكتالوج</h1>
+            <div id="sharedNote" hidden style="flex:1;margin:0 14px;padding:8px 12px;border:1px solid #dfa843;border-radius:8px;font-size:.9rem;background:rgba(223,168,67,.12)">
+                الداشبورد الجديدة (iSALES) مربوطة: الأسعار والخطط وحالة الوحدات والمساحات بتتعدل من هناك، وأي تعديل عليها من هنا مش هيظهر.
+            </div>
             <div style="display: flex; gap: 10px;">
                 <button class="btn btn-delete" onclick="logout()">تسجيل الخروج</button>
             </div>
@@ -1092,5 +1095,6 @@
             }
         });
     </script>
+<script>fetch('/api/isales/status',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.seeded)document.getElementById('sharedNote').hidden=false}).catch(()=>{});</script>
 </body>
 </html>

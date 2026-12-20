@@ -4,7 +4,7 @@ One Cloudflare Worker serves both tools and the shared data:
 
 - `/icatalog/` — iCATALOG (files in the repo root)
 - `/isales/` — iSALES (folder `isales/`)
-- `/api/*` — shared data in a D1 database: iSALES users/units/plans/settings, iCATALOG catalog data. Unit status and area are shared (change in either tool, both update).
+- `/api/*` — shared data in a D1 database: iSALES users/units/plans/settings, iCATALOG catalog data. iCATALOG reads units, status, area, prices and plans from the iSALES dashboard.
 
 Build: `npm run build` (assembles `dist/`). Deploy: `npm run deploy` or Cloudflare "Workers Builds" connected to this repo
 (build command `npm run build`, deploy command `npx wrangler deploy`).
