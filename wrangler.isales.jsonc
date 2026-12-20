@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "isales",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/isales",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Both projects use the SAME database (Cloudflare > Storage & databases > D1 > themall).
+  "d1_databases": [{ "binding": "DB", "database_name": "themall", "database_id": "d9968bec-c5c2-4225-a517-ea494f5f7b3e" }]
+}

@@ -1,6 +1,5 @@
-// TheMall — one Cloudflare Worker for both tools.
-//   /icatalog/*  and  /isales/*  : static files (built into dist/ by scripts/build.mjs)
-//   /api/*                       : shared data (D1 database) used by iCATALOG and iSALES
+// TheMall — the same Worker code runs two Cloudflare projects (wrangler.icatalog.jsonc, wrangler.isales.jsonc)
+// that share ONE D1 database: iCATALOG serves its site + GET /api/data, iSALES serves its site + /api/isales/*.
 // Secrets to set in Cloudflare: ADMIN_PASSWORD (required).
 
 const enc = new TextEncoder();
@@ -189,7 +188,7 @@ function fromDashboard(base, sales) {
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
 async function icatalogGet(req, env) {
   let base = (await getKV(env, 'icatalog'))?.doc;
-  if (!base) { const r = await env.ASSETS.fetch(new URL('/icatalog/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
+  if (!base) { const r = await env.ASSETS.fetch(new URL('/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
   const sales = await getKV(env, 'isales');
   if (sales) base = fromDashboard(base, sales);
   return json(base);
@@ -197,11 +196,11 @@ async function icatalogGet(req, env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/icatalog/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       await init(env);
       const p = url.pathname;
-      if (p === '/api/icatalog/data' || p === '/icatalog/api/data') return req.method === 'GET' ? icatalogGet(req, env) : json({ error: 'Edit data from the iSALES dashboard' }, 405);
+      if (p === '/api/data') return req.method === 'GET' ? icatalogGet(req, env) : json({ error: 'Edit data from the iSALES dashboard' }, 405);
       if (p.startsWith('/api/isales/')) return await isalesApi(req, env, p.slice('/api/isales/'.length));
       return json({ error: 'notFound' }, 404);
     } catch (e) { console.error(e); return json({ error: 'server' }, 500); }
