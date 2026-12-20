@@ -24,10 +24,17 @@ const D = {
     fst: { available: 'متاح', reserved: 'محجوز', sold: 'مباع' }, unitStatuses: 'حالات الوحدات', actsAvail: 'النشاطات المتاحة',
     customPlan: 'عمل خطة مخصصة', customShort: 'مخصصة', customTitle: 'خطة مخصصة', backPlans: 'رجوع للخطط', yearsLbl: 'عدد السنين', freqLbl: 'نظام القسط', extraLbl: 'دفعة إضافية', extraAmt: 'قيمة الدفعة', none: 'بدون',
     extraKind: { yearly: 'سنوية', semi: 'نصف سنوية', quarterly: 'ربع سنوية' }, extraN: (n, k, a) => `${n} دفعة ${k} × ${Math.round(a).toLocaleString('en-US')}`,
-    account: 'حسابي', roleName: { manager: 'مدير مبيعات' }, statusPerm: 'صلاحية تغيير حالة الوحدات', changeStatus: 'تغيير حالة الوحدات', changeHint: 'غيّر الحالة من هنا فقط، علشان ما يحصلش تغيير بالغلط أثناء العرض على العميل.',
+    account: 'حسابي', roleName: { manager: 'مدير مبيعات', admin: 'أدمن', rep: 'مندوب مبيعات' }, statusPerm: 'صلاحية تغيير حالة الوحدات', changeStatus: 'تغيير حالة الوحدات', changeHint: 'غيّر الحالة من هنا فقط، علشان ما يحصلش تغيير بالغلط أثناء العرض على العميل.',
     allowedSt: 'مسموح لك', maxDisc: 'أقصى خصم', customPerm: 'الخطة المخصصة', yes: 'متاحة', no: 'غير متاحة',
     newClient: 'عميل جديد', resetTitle: 'بدء عميل جديد؟', resetMsg: 'هيتم مسح المختارة، الحاسبة، وكل الاختيارات الحالية.', resetOk: 'مسح وبدء من جديد', cancel: 'إلغاء',
     pickPlans: 'خطط السداد المناسبة للعميل', onePlanMin: 'لازم خطة واحدة على الأقل', addPlan: 'إضافة الخطة للمختارة', planUnit: 'وحدة', perFreq: 'القسط',
+    attachNote: f => `ارفقي الملف ${f} (اتحفظ على جهازك).`, ok: 'تمام', confirm: 'تأكيد', unavailTitle: 'الوحدة غير متاحة', unavailMsg: st => `الوحدة دي ${st}، ما ينفعش تتضاف للمختارة أو تتبعت للعميل.`,
+    customOpen: 'خصص خطة', customClose: 'إخفاء الخطة المخصصة', changeStatusBtn: 'غيّر الحالة', pickStatus: 'اختار الحالة الجديدة', curStatus: 'الحالة الحالية',
+    confirmStatusTitle: 'تأكيد تغيير الحالة', confirmStatusMsg: (c, a, b) => `الوحدة ${c} هتتغير حالتها من «${a}» إلى «${b}». متأكد؟`,
+    confirmAreaTitle: 'تأكيد تغيير المساحة', confirmAreaMsg: (c, a, b) => `مساحة الوحدة ${c} هتتغير من ${a} م² إلى ${b} م². متأكد؟`,
+    areaPerm: 'صلاحية تعديل المساحة', units_: 'الوحدات', logout: 'تسجيل خروج', login: 'تسجيل الدخول', username: 'اسم المستخدم', password: 'كلمة المرور', loginBad: 'اسم المستخدم أو كلمة المرور غير صحيحة', loginTitle: 'دخول الموظفين',
+    adminDash: 'لوحة الأدمن', tabEmployees: 'الموظفين', tabPlans: 'الخطط', tabUnits: 'الوحدات', defaultPlan: 'الخطة الافتراضية', defaultPlanHint: 'الخطة اللي بتظهر أولاً لأي وحدة جديدة.', isDefault: 'افتراضية',
+    permStatuses: 'حالات مسموح بتغييرها', permCustom: 'الخطة المخصصة', permArea: 'تعديل المساحة', maxDiscount: 'أقصى خصم %', roleAdmin: 'أدمن', roleManager_: 'مدير مبيعات', roleRep: 'مندوب مبيعات', plansSummary: 'الخطط المسجلة', hideComp: 'المختارة فاضية',
     feats: ['منطقة ألعاب', 'مصلى', 'جراج 300 عربية', 'نافورة راقصة'], lm: { mosque: 'مسجد الرحمن', school: 'مدرسة التميز', metro: 'محطة المترو', hospital: 'مستشفى السلام', club: 'نادي الشمس' }
   },
   en: {
@@ -55,10 +62,17 @@ const D = {
     fst: { available: 'Available', reserved: 'Reserved', sold: 'Sold' }, unitStatuses: 'Unit status', actsAvail: 'Available activities',
     customPlan: 'Build custom plan', customShort: 'Custom', customTitle: 'Custom plan', backPlans: 'Back to plans', yearsLbl: 'Years', freqLbl: 'Installment frequency', extraLbl: 'Extra payment', extraAmt: 'Payment amount', none: 'None',
     extraKind: { yearly: 'yearly', semi: 'semi-annual', quarterly: 'quarterly' }, extraN: (n, k, a) => `${n} ${k} × ${Math.round(a).toLocaleString('en-US')}`,
-    account: 'My account', roleName: { manager: 'Sales manager' }, statusPerm: 'Unit status permission', changeStatus: 'Change unit status', changeHint: 'Change status here only, so nothing changes by accident while presenting to a client.',
+    account: 'My account', roleName: { manager: 'Sales manager', admin: 'Admin', rep: 'Sales rep' }, statusPerm: 'Unit status permission', changeStatus: 'Change unit status', changeHint: 'Change status here only, so nothing changes by accident while presenting to a client.',
     allowedSt: 'Allowed', maxDisc: 'Max discount', customPerm: 'Custom plan', yes: 'Available', no: 'Not available',
     newClient: 'New client', resetTitle: 'Start a new client?', resetMsg: 'This clears the shortlist, the calculator and all current choices.', resetOk: 'Clear and start over', cancel: 'Cancel',
     pickPlans: 'Payment plans for the client', onePlanMin: 'Keep at least one plan', addPlan: 'Add plan to shortlist', planUnit: 'Unit', perFreq: 'Installment',
+    attachNote: f => `Please attach the file ${f} (saved on your device).`, ok: 'OK', confirm: 'Confirm', unavailTitle: 'Unit not available', unavailMsg: st => `This unit is ${st}. It can't be added to the shortlist or sent to a client.`,
+    customOpen: 'Custom plan', customClose: 'Hide custom plan', changeStatusBtn: 'Change status', pickStatus: 'Choose the new status', curStatus: 'Current status',
+    confirmStatusTitle: 'Confirm status change', confirmStatusMsg: (c, a, b) => `Unit ${c} will change from “${a}” to “${b}”. Are you sure?`,
+    confirmAreaTitle: 'Confirm area change', confirmAreaMsg: (c, a, b) => `The area of unit ${c} will change from ${a} m² to ${b} m². Are you sure?`,
+    areaPerm: 'Area edit permission', units_: 'Units', logout: 'Log out', login: 'Sign in', username: 'Username', password: 'Password', loginBad: 'Wrong username or password', loginTitle: 'Staff sign-in',
+    adminDash: 'Admin dashboard', tabEmployees: 'Employees', tabPlans: 'Plans', tabUnits: 'Units', defaultPlan: 'Default plan', defaultPlanHint: 'The plan shown first for any unit.', isDefault: 'Default',
+    permStatuses: 'Statuses allowed to change', permCustom: 'Custom plan', permArea: 'Edit area', maxDiscount: 'Max discount %', roleAdmin: 'Admin', roleManager_: 'Sales manager', roleRep: 'Sales rep', plansSummary: 'Registered plans', hideComp: 'Shortlist is empty',
     feats: ['Play area', 'Prayer room', '300-car garage', 'Dancing fountain'], lm: { mosque: 'Al-Rahman Mosque', school: 'Excellence School', metro: 'Metro station', hospital: 'Salam Hospital', club: 'Sun Club' }
   }
 };

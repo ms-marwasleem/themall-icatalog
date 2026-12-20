@@ -26,6 +26,7 @@ export const project = {
     { id: 'y5', kind: 'installment', years: 5, down: 20, freq: 'monthly', priceFactor: 1 },
     { id: 'y7', kind: 'installment', years: 7, down: 10, freq: 'quarterly', priceFactor: 1.08 }
   ],
+  defaultPlanId: 'y5', // chosen by the dashboard admin
   frequencies: { monthly: 12, quarterly: 4, semi: 2 },
   // Rules for the custom plan (dashboard admin sets them; mock values here).
   // years: {mode:'list', list:[..]} -> buttons, or {mode:'range', min, max} -> slider.
@@ -36,4 +37,9 @@ export const project = {
     extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxPctEach: 50, maxTotalPct: 70, factor: { yearly: 1.01, semi: 1.015, quarterly: 1.02 } }
   }
 };
-export const currentUser = { id: 'u1', name: 'أحمد', role: 'manager', perms: { statuses: ['available', 'reserved', 'sold'], editPrice: false, customPlan: true, maxDiscountPct: 5 } };
+/** Mock accounts (the real ones will come from the dashboard API). Passwords are demo only. */
+export const users = [
+  { id: 'u0', username: 'admin', password: 'admin123', name: 'مدير النظام', role: 'admin', perms: { statuses: ['available', 'reserved', 'sold'], editArea: true, customPlan: true, maxDiscountPct: 100 } },
+  { id: 'u1', username: 'ahmed', password: '1234', name: 'أحمد', role: 'manager', perms: { statuses: ['available', 'reserved', 'sold'], editArea: true, customPlan: true, maxDiscountPct: 5 } },
+  { id: 'u2', username: 'sara', password: '1234', name: 'سارة', role: 'rep', perms: { statuses: ['reserved'], editArea: false, customPlan: false, maxDiscountPct: 2 } }
+];

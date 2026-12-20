@@ -1,7 +1,8 @@
 import { h } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { t, getLang, setLang, setCurrency } from './i18n.js';
-import { state, set, subscribe, data, resetSession } from './store.js';
+import { state, set, subscribe, data, resetSession, logout } from './store.js';
+import { loginScreen } from './ui/auth.js';
 import * as S from './ui/screens.js';
 import { shortlistPanel } from './ui/panels.js';
 
@@ -29,13 +30,24 @@ function askReset() {
     h('div.btn-row', {}, h('button.btn', { onclick: close }, T.cancel), h('button.btn.primary', { onclick: () => { close(); resetSession(); mounted = null; render(); } }, T.resetOk))));
   document.body.append(bg);
 }
-function go(route) { set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
-function openShortlist() { if (!['floors'].includes(state.route)) set({ route: 'floors', showShortlist: true }); else set({ showShortlist: !state.showShortlist }); }
+function go(route) { slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
+let slClose = null;
+/** Portrait phone: the shortlist opens as a full-page popup (X or tap outside closes it). */
+function shortlistPopup() {
+  if (slClose) return slClose();
+  const body = h('div.slpop-body'), draw = () => body.replaceChildren(shortlistPanel());
+  const close = () => { off(); bg.remove(); slClose = null; };
+  const bg = h('div.slpop', { onclick: e => e.target === bg && close() }, h('div.slpop-box', {}, h('button.slpop-x', { onclick: close, 'aria-label': 'close', html: '✕' }), body));
+  const off = subscribe(() => { if (!document.querySelector('.sheet-bg')) draw(); });
+  slClose = close; draw(); document.body.append(bg);
+}
+function openShortlist() { if (matchMedia('(orientation:portrait)').matches) return shortlistPopup(); if (!['floors'].includes(state.route)) set({ route: 'floors', showShortlist: true }); else set({ showShortlist: !state.showShortlist }); }
 function render() {
+  if (!data.user) { if (mounted !== 'login') { mounted = 'login'; current?.destroy?.(); current = null; loginScreen(root, () => { mounted = null; set({ route: 'home' }); }); } return; }
   const key = state.route + getLang();
   if (key !== mounted) {
     mounted = key; current?.destroy?.();
-    const content = shell(); current = S[state.route](content);
+    const content = shell(); current = S[state.route](content, { onLogout: () => { logout(); mounted = null; render(); } });
     return;
   }
   const b = root.querySelector('.tbtn.star .badge'); if (b) { b.textContent = state.shortlist.length; b.hidden = !state.shortlist.length; b.parentElement.classList.toggle('has', !!state.shortlist.length); }

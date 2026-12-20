@@ -16,4 +16,6 @@ export function entryInfo(unit, e) {
   return p.kind === 'cash' ? { id: p.id, q, name: T.cash, sub: T.discount(p.discountPct), freq: null }
     : { id: p.id, q, name: T.years(p.years), sub: T.downPct(p.down), freq: p.freq };
 }
-export const defaultPickId = () => (data.project.plans.find(p => p.kind !== 'cash') || data.project.plans[0]).id;
+export const defaultPickId = () => (data.project.plans.find(p => p.id === data.project.defaultPlanId) || data.project.plans.find(p => p.kind !== 'cash') || data.project.plans[0]).id;
+/** Picked plans in the order they are displayed (registered plans in dashboard order, custom last), never in click order. */
+export const orderedPicks = list => { const idx = e => e.id === 'custom' ? 1e6 : data.project.plans.findIndex(p => p.id === e.id); return [...list].sort((a, b) => idx(a) - idx(b)); };

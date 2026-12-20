@@ -55,7 +55,7 @@ const KM = { mosque: 'mosque', school: 'school', metro: 'metro', hospital: 'hosp
 export function location(content) {
   const P = data.project, T = t(); let sel = null;
   const stage = h('div.loc'), panel = h('div.panel');
-  content.classList.add('with-panel'); content.append(h('div.screen-wrap', {}, panel, h('div'), stage));
+  content.classList.add('with-panel', 'locscreen'); content.append(h('div.screen-wrap', {}, panel, h('div'), stage));
   content.children[0].children[1].className = 'letters'; content.children[0].children[1].style.visibility = 'hidden';
   function draw() {
     const pin = P.mapPin, lm = P.landmarks.find(l => l.id === sel);
@@ -73,9 +73,9 @@ export function location(content) {
 
 /* ---------------- FLOORS ---------------- */
 export function floors(content) {
-  content.classList.add('with-panel');
+  content.classList.add('with-panel', 'floors');
   const plan = {}; let sig = '';
-  const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, planWrap, filters), panel = h('div.panel'); let letters = h('div');
+  const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, filters, planWrap), panel = h('div.panel'); let letters = h('div');
   content.append(h('div.screen-wrap', {}, panel, letters, stage));
   const match = u => (!state.fstatus || u.status === state.fstatus) && (!state.fact || u.acts.includes(state.fact));
   const toggle = (k, v) => set({ [k]: state[k] === v ? null : v, selected: null, panel: 'floor' });
@@ -85,24 +85,16 @@ export function floors(content) {
       h('div.fline', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length))))),
       acts.length ? h('div.fline', {}, acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a)))) : null);
   }
-  /* Overlay on the plan's side when the filter lines are short enough to fit beside it (plan keeps the full height);
-     otherwise dock them under the plan so they never cover it. */
-  function layoutFilters() {
-    stage.classList.add('ov'); const g = data.geometry[state.floor], [, , vw, vh] = g.view, rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const W = planWrap.clientWidth, H = planWrap.clientHeight, planW = Math.min(W, H * vw / vh), side = (W - planW) / 2;
-    if (matchMedia('(orientation:portrait)').matches || filters.scrollWidth + 3 * rem > side) stage.classList.remove('ov');
-  }
   function update() {
     const f = state.floor, us = floorUnits(f), filtering = state.fstatus || state.fact;
     if (!plan[f] || plan.cur !== f) { planWrap.replaceChildren((plan[f] = plan[f] || planView(f, { onPick: code => set(code ? { selected: code, panel: 'unit', showShortlist: false, fstatus: null, fact: null } : { selected: null, panel: 'floor', showShortlist: false }) })).el); plan.cur = f; }
     plan[f].update(u => ({ opacity: u.code === state.selected ? 1 : filtering ? (match(u) ? .9 : .1) : state.selected ? .15 : .22, selected: u.code === state.selected }));
-    drawFilters(us); layoutFilters();
+    drawFilters(us);
     const l2 = lettersEl([f], c => set({ floor: c, selected: null, panel: 'floor', showShortlist: false, fstatus: null, fact: null })); letters.replaceWith(l2); letters = l2;
     const key = [state.showShortlist, state.selected, state.panel, f, JSON.stringify(state.shortlist), JSON.stringify(state.picks), t().home, state.selected && data.units[state.selected].status].join('|');
     if (key !== sig) { sig = key; panel.replaceChildren(state.showShortlist ? shortlistPanel() : state.selected ? unitPanel(state.selected, state.panel) : floorPanel()); }
   }
-  const ro = new ResizeObserver(() => layoutFilters()); ro.observe(planWrap); ro.observe(filters);
-  update(); return { update, destroy: () => ro.disconnect() };
+  update(); return { update };
 }
 
 /* ---------------- CALCULATOR ---------------- */

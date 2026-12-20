@@ -396,3 +396,112 @@ input[type=range]::-moz-range-thumb{width:2.4rem;height:2.4rem;border:0;border-r
   .home .sc{height:8rem;padding:.8rem 1rem}.home .sc .top{gap:.8rem}.home .sc .ic svg{width:2.4rem;height:2.4rem}.home .sc b{font-size:3rem}.home .sc span{font-size:1.2rem}
   .content.with-panel .screen-wrap > .panel{padding:1.1rem 1.3rem}
 }
+
+/* =====================  round 6  ===================== */
+/* dialogs */
+.sheet-bg.top{z-index:80}
+.dlg .choices{display:flex;flex-direction:column;gap:1rem}.dlg .btn{height:auto;min-height:48px;padding:.8rem 2rem;font-size:max(1.8rem,15px)}
+.dlg h3{font-size:max(2.2rem,18px)}.dlg p{font-size:max(1.7rem,14px)}
+.dlg .btn.st-available{border-color:var(--st-available);color:var(--st-available)}.dlg .btn.st-reserved{border-color:var(--st-reserved);color:var(--silver)}.dlg .btn.st-sold{border-color:var(--st-sold);color:var(--st-sold)}
+/* bottom nav: no frame, original width, shorter, smaller type; responsive but capped */
+.nav button{min-width:clamp(96px,16rem,150px);height:clamp(34px,4.6rem,42px);padding:0 clamp(12px,1.8rem,20px);font-size:clamp(12px,1.55rem,15px);gap:clamp(6px,.9rem,10px);border-radius:clamp(10px,1.3rem,13px)}
+.nav button svg.i{width:clamp(15px,2rem,18px);height:clamp(15px,2rem,18px)}
+.bottom{padding-top:clamp(4px,.8rem,8px)}
+/* floor ruler: thinner, raised, proportional with a cap */
+.content.with-panel,.content.with-panel.wide{grid-template-columns:52.6rem clamp(44px,6rem,56px) minmax(0,1fr)}
+.letters{width:clamp(38px,5rem,48px);padding:clamp(6px,.9rem,9px) 0;gap:clamp(4px,.7rem,7px);border-radius:999px}
+.letters button{width:clamp(28px,4.1rem,38px);height:clamp(28px,4.1rem,38px);font-size:clamp(14px,2rem,19px)}
+.content.floors .screen-wrap > .letters{align-self:start;margin-top:.2rem}
+/* floors (landscape): filters = column that starts where the ruler starts, plan takes the rest */
+.stage.fl{flex-direction:row;align-items:stretch;gap:1rem}
+.stage.fl .filters{flex:none;width:max-content;align-self:flex-start;padding:.2rem 0 0;gap:1.4rem}
+.stage.fl .fline{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:.6rem}
+.stage.fl .fb{height:clamp(28px,3.6rem,34px);font-size:clamp(12px,1.4rem,14px);padding:0 1.1rem}
+.stage.fl .plan-wrap{flex:1;min-width:0}
+/* calculator filters: label sits level with the first line of options */
+.panel .fl:not(.sl){align-items:start}.panel .fl:not(.sl) > label{line-height:3.6rem}
+/* custom plan: its own button, panel slides down */
+.cpbtn{height:4.4rem!important;justify-content:space-between;color:var(--gold);border-color:rgba(226,188,112,.5)}.cpbtn.on{background:rgba(226,188,112,.08)}
+.cpbtn .chev{width:.9rem;height:.9rem;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .3s var(--ease);margin-top:-.4rem}.cpbtn.on .chev{transform:rotate(-135deg);margin-top:.4rem}
+.cpbox{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease);margin-top:-.6rem}.cpbox.open{grid-template-rows:1fr;margin-top:0}
+.cpbox > .cpin{overflow:hidden;min-height:0}.cpbox.open > .cpin{padding-top:.2rem}
+.panel .swap .cpbox{flex-shrink:0}
+/* account / admin */
+.account{grid-template-columns:38rem minmax(0,1fr)}
+.acc-side .logout{margin-top:auto;height:4.4rem;font-size:1.6rem;border-color:rgba(222,84,84,.6);color:#ff9a9a}
+.acc-main{overflow:auto}
+.urow{grid-template-columns:7rem minmax(0,1fr) auto}
+.stcell{display:flex;align-items:center;gap:1rem;justify-content:flex-end}.stcell .status-badge{height:3rem;font-size:1.4rem}.stcell .pill{height:3.2rem;font-size:1.4rem}
+.areaf{display:flex;align-items:center;gap:.6rem;max-width:12rem}.areaf .numin{height:3.4rem;font-size:1.5rem;width:7rem;text-align:center}.areaf small{color:var(--text-2);font-size:1.3rem}
+.ued{display:flex;flex-direction:column;gap:1.4rem}
+.adm-tabs{margin:.4rem 0}.adm-body{display:flex;flex-direction:column;gap:1.4rem}
+.emp{border:1px solid var(--panel-border);border-radius:1.6rem;padding:1.4rem;background:var(--card);display:flex;flex-direction:column;gap:1rem}
+.emp .eh{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}.emp .eh b{font-size:1.9rem;font-weight:400}.emp .sub{font-size:1.3rem}
+.emp .disc{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-size:1.4rem;color:var(--text-2)}.emp .disc .numin{width:8rem;height:3.4rem;text-align:center}
+.plist{display:flex;flex-direction:column;gap:1rem}.prow{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:1px solid var(--panel-border);border-radius:1.4rem;padding:1.2rem 1.6rem;background:var(--card)}
+.prow.on{border-color:var(--gold)}.prow b{display:block;font-size:1.8rem;font-weight:400}
+.loginwrap{height:100vh;height:100dvh;display:grid;place-items:center;background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom))}
+.dlg.login{width:min(44rem,90vw);gap:1.4rem}.dlg.login .numin{height:4.8rem;font-size:1.8rem}
+.lg-logo{font-family:var(--font-display);font-size:3.2rem;letter-spacing:.5rem;color:var(--silver);direction:ltr;text-align:center}.lg-logo i{color:var(--gold);font-style:normal}
+.lerr{color:#ff9a9a;font-size:1.5rem}
+/* shortlist popup (portrait phones) */
+.slpop{position:fixed;inset:0;z-index:40;background:rgba(6,9,18,.78);backdrop-filter:blur(.6rem);display:grid;place-items:center;padding:12px;animation:fadeIn .25s both}
+.slpop-box{position:relative;width:100%;max-width:560px;height:100%;max-height:100%;background:var(--panel-solid);border:1px solid var(--panel-border);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;animation:fadeUp .3s var(--ease) both}
+.slpop-body{flex:1;min-height:0;overflow:auto;padding:18px 14px 14px;display:flex;flex-direction:column}.slpop-body .panel,.slpop-body .swap{flex:1}
+.slpop-x{position:absolute;top:10px;inset-inline-start:10px;width:36px;height:36px;border-radius:50%;border:1px solid var(--panel-border);background:rgba(255,255,255,.06);font-size:16px;z-index:2}
+.slpop-body .swap{gap:12px;min-height:100%;padding-top:34px}
+.slpop-body .ph{padding-inline-start:0}
+
+/* ---------- round 6: portrait phone ---------- */
+@media (orientation:portrait){
+  .content.with-panel,.content.with-panel.wide{grid-template-columns:minmax(0,1fr)}
+  .letters{width:auto;height:40px;flex-direction:row;padding:0 8px;gap:4px}.letters button{width:32px;height:32px;font-size:17px}
+  .nav button{min-width:0;padding:0;height:40px;font-size:0;border-radius:12px}.nav button svg.i{width:20px;height:20px}
+  .app{grid-template-rows:44px minmax(0,1fr) auto;padding:8px 10px 6px}
+  /* home: smaller numbers, labels wrap to two lines inside the cards */
+  .tilecol{width:24rem;top:1.2rem;bottom:14rem}
+  .home .sc{height:auto;min-height:7rem;padding:.8rem .9rem;gap:.4rem;justify-content:flex-start}
+  .home .sc .top{gap:.6rem;justify-content:space-between}.home .sc .ic svg{width:2rem;height:2rem}
+  .home .sc b{font-size:2.3rem;line-height:1}
+  .home .sc span{font-size:1.1rem;line-height:1.25;overflow-wrap:anywhere;display:block}
+  /* floors: ruler vertical beside the plan */
+  .content.floors{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,58%) minmax(0,1fr);gap:.6rem .6rem}
+  .content.floors .screen-wrap > .letters{grid-column:1;grid-row:1;order:0;flex-direction:column;width:36px;height:auto;padding:6px 0;gap:4px;align-self:start;margin-top:.2rem}
+  .content.floors .screen-wrap > .letters button{width:28px;height:28px;font-size:15px}
+  .content.floors .screen-wrap > .stage{grid-column:2;grid-row:1;order:0}
+  .content.floors .screen-wrap > .panel{grid-column:1/-1;grid-row:2;order:0}
+  .stage.fl{flex-direction:column;gap:.2rem}
+  .stage.fl .filters{width:auto;align-self:stretch;order:2;padding:0 .2rem;gap:.3rem}
+  .stage.fl .fline{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:.4rem}
+  .stage.fl .fb{height:2.3rem;min-height:0;padding:0 .8rem;font-size:1.05rem;gap:.4rem;flex:none}.stage.fl .fb .dot{width:.8rem;height:.8rem}
+  .stage.fl .plan-wrap{order:1}
+  /* location: bigger map, smaller marker */
+  .content.locscreen{grid-template-rows:minmax(0,66%) minmax(0,1fr)!important}
+  .content.locscreen .screen-wrap > .letters{display:none}
+  .loc .pin .c{width:3.4rem;height:3.4rem;border-width:.2rem}.loc .pin span{font-size:1rem;padding:.2rem .7rem;letter-spacing:.1rem;margin-top:.3rem}
+  .loc .lm .ic{width:3rem;height:3rem}.loc .lm .ic svg{width:1.6rem;height:1.6rem}.loc .lm span{font-size:1rem;padding:.1rem .6rem}
+  /* unit panel: smaller type so more fits */
+  .unitp,.slp{gap:.8rem}
+  .uh .code{font-size:2rem}.uh .fname{font-size:1.05rem}.uh .status-badge{height:2.2rem;font-size:1rem;padding:0 .9rem}
+  .unitp .stat{padding:.5rem .7rem}.unitp .stat .l{font-size:1rem}.unitp .stat .v{font-size:1.5rem}.stat .v small{font-size:1rem}
+  .unitp .sub{font-size:1.05rem}.unitp .pill{height:2.4rem;font-size:1.05rem;padding:0 .8rem}
+  .unitp .btn{height:3.4rem;font-size:1.2rem;padding:0 1rem}
+  .unitp .price{font-size:2.2rem}.unitp .price small{font-size:1.1rem}
+  .tab{min-height:3.6rem;font-size:1.1rem;padding:.4rem .3rem}.tab small{font-size:.95rem}
+  .pcard{padding:.8rem 1rem;gap:.6rem}.pc-h{font-size:1.2rem}.pc-h span{font-size:1rem}
+  .unitp .kv{font-size:1.1rem}.unitp .kv b{font-size:1.3rem}.kv em{font-size:1rem}
+  .cpbtn{height:3.4rem!important;font-size:1.2rem}.cbuilder{padding:1rem;gap:.8rem}.cb-h{font-size:1.2rem}
+  .content.with-panel .screen-wrap > .panel{padding:.9rem 1rem}
+  .panel .swap{gap:.8rem}.ph h2{font-size:1.7rem}.letter-gold{font-size:2rem}.sub,.ph .sub{font-size:1.1rem}.row{padding:.7rem 0;font-size:1.2rem}.hint{font-size:1.05rem;padding:.7rem}
+  /* calculator: smaller filter + table text */
+  .panel .fl{grid-template-columns:5rem minmax(0,1fr)}.fl > label{font-size:1.2rem}.panel .fl:not(.sl) > label{line-height:2.4rem}.fl .pill{height:2.4rem;font-size:1.05rem;padding:0 .8rem}
+  .panel .fl.sl{grid-template-columns:5rem minmax(0,1fr) 9rem}
+  .res-table{font-size:1rem}.res-table th{padding:.4rem .5rem;font-size:.95rem}.res-table td{padding:.35rem .5rem}
+  .tbox{padding:.4rem .6rem}
+  .res-table th:nth-child(1){width:24%}.res-table th:nth-child(2){width:12%}.res-table th:nth-child(3){width:26%}.res-table th:nth-child(4){width:38%}
+  /* account */
+  .account{grid-template-columns:1fr}.urow{grid-template-columns:5rem minmax(0,1fr) auto;gap:.6rem}.urow .sub{display:inline}
+  .stcell .pill,.stcell .status-badge{font-size:1rem;height:2.4rem}
+  /* shortlist popup text */
+  .slpop-body .sl-card h4{font-size:1.6rem}
+}

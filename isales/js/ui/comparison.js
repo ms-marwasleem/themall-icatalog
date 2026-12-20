@@ -3,9 +3,9 @@ import { t, getLang } from '../i18n.js';
 import { state, data, plansOf } from '../store.js';
 import { money } from '../core/format.js';
 import { miniPlan, planThumb } from './planView.js';
-import { entryInfo, FREQ } from './planinfo.js';
+import { entryInfo, FREQ, orderedPicks } from './planinfo.js';
 
-const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: plansOf(it.code).map(e => entryInfo(u, e)) }; });
+const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
 const planRows = i => { const T = t(), q = i.q;
   return [[T.total, money(q.total)]].concat(q.count ? [[T.downPay, `${money(q.down)} (${q.downPct}%)`],
     ...(i.extraText ? [[i.extraText, money(q.extraAmt)]] : []), [`${T.installment} (${FREQ()[i.freq]})`, money(q.installment)], [T.instalments, T.nInst(q.count)]] : []); };
@@ -51,14 +51,21 @@ export function openComparison(channel) {
   const T = t(), rows = rowsData(), name = data.project.name, msg = T.sendMsg(name);
   const close = () => bg.remove();
   const toast = txt => { const e = h('div.toast', {}, txt); document.body.append(e); setTimeout(() => e.remove(), 2800); };
+  const fname = `iSALES-${name.replace(/\s+/g, '-')}.pdf`;
+  // Build the PDF as soon as the sheet opens, so that a tap on "send" is still a fresh user gesture when the share sheet opens
+  // (browsers refuse to open it after a long wait: that was why e-mails with several units had no attachment).
+  const ready = buildPdf().then(blob => ({ blob, file: new File([blob], fname, { type: 'application/pdf' }) })); ready.catch(() => {});
   const busy = { v: false };
+  const fallback = (blob, kind) => { const a = h('a', { href: URL.createObjectURL(blob), download: fname }); document.body.append(a); a.click(); a.remove(); toast(T.pdfSaved);
+    if (kind === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank'); else location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`; };
   async function send(kind) {
     if (busy.v) return; busy.v = true; const wait = h('div.toast', {}, T.preparing); document.body.append(wait);
     try {
-      const blob = await buildPdf(), fname = `iSALES-${name.replace(/\s+/g, '-')}.pdf`, file = new File([blob], fname, { type: 'application/pdf' });
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: msg, title: msg }); }
-      else { const a = h('a', { href: URL.createObjectURL(blob), download: fname }); document.body.append(a); a.click(); a.remove(); toast(T.pdfSaved);
-        if (kind === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank'); else location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg)}`; }
+      const { blob, file } = await ready;
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], text: msg, title: msg }); }
+        catch (e) { if (e?.name === 'AbortError') throw e; fallback(blob, kind); }
+      } else fallback(blob, kind);
     } catch (e) { if (e?.name !== 'AbortError') toast(T.pdfFail); }
     wait.remove(); busy.v = false;
   }
