@@ -56,6 +56,16 @@ function render() {
   const b = root.querySelector('.tbtn.star .badge'); if (b) { b.textContent = state.shortlist.length; b.hidden = !state.shortlist.length; b.parentElement.classList.toggle('has', !!state.shortlist.length); }
   current.update?.();
 }
+/** iOS home-screen apps: the web view can end above the screen's bottom edge (or report a safe area that is already excluded).
+ *  Measure the real height; if there is a gap, don't add the bottom safe-area padding on top of it. */
+function measureViewport() {
+  const probe = h('div', { style: { position: 'fixed', left: '0', top: '0', width: '1px', height: '100%', pointerEvents: 'none', visibility: 'hidden' } });
+  document.body.append(probe); const inner = probe.offsetHeight; probe.remove();
+  const portrait = matchMedia('(orientation:portrait)').matches, full = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  const gap = (navigator.standalone || matchMedia('(display-mode:standalone)').matches) ? full - inner : 0;
+  document.documentElement.style.setProperty('--sab', gap > 8 ? '8px' : 'max(8px, env(safe-area-inset-bottom))');
+}
+measureViewport(); addEventListener('resize', measureViewport); addEventListener('orientationchange', () => setTimeout(measureViewport, 300));
 setLang(getLang()); setCurrency(data.project.currency);
 subscribe(render);
 import { detectServer } from './sync.js';
