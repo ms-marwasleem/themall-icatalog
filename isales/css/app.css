@@ -466,7 +466,7 @@ input[type=range]::-moz-range-thumb{width:2.4rem;height:2.4rem;border:0;border-r
   .home .sc span{font-size:1.1rem;line-height:1.25;overflow-wrap:anywhere;display:block}
   /* floors: ruler vertical beside the plan */
   .content.floors{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,58%) minmax(0,1fr);gap:.6rem .6rem}
-  .content.floors .screen-wrap > .letters{grid-column:1;grid-row:1;order:0;flex-direction:column;width:36px;height:auto;padding:6px 0;gap:4px;align-self:start;margin-top:.2rem}
+  .content.floors .screen-wrap > .letters{grid-column:1;grid-row:1;order:0;flex-direction:column;width:36px;height:auto;padding:6px 0;gap:4px;align-self:center;margin-top:0;transform:translateY(-32px)}
   .content.floors .screen-wrap > .letters button{width:28px;height:28px;font-size:15px}
   .content.floors .screen-wrap > .stage{grid-column:2;grid-row:1;order:0}
   .content.floors .screen-wrap > .panel{grid-column:1/-1;grid-row:2;order:0}
