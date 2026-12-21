@@ -536,3 +536,4 @@ html:not([lang=en]) .pm-t.lg-en{display:none}
 .er-edit{cursor:pointer}.er-edit:hover{color:var(--gold)}
 .inst-btn[hidden]{display:none}.inst-row{display:flex;justify-content:center}.inst-row:empty{display:none}.dlg ol.inst{margin:0 0 1.2rem;padding-inline-start:2.2rem;display:flex;flex-direction:column;gap:.8rem;line-height:1.6;text-align:start}
 .lcol{display:flex;flex-direction:column;align-items:center;gap:1rem}.lcol .inst-row{width:calc(min(44rem,90vw) - 6rem);margin:0}.inst-wide{display:flex;align-items:center;justify-content:center;gap:1rem;width:100%;height:auto;min-height:48px;padding:.8rem 2rem;font-size:max(1.8rem,15px)}.inst-wide svg{width:2rem;height:2rem}.inst-entry-wrap{display:flex;flex-direction:column;gap:.4rem;margin-top:.6rem}.inst-entry-wrap .btn{font-size:1.6rem}
+.inst-wide,.inst-wide span{font-weight:300}
