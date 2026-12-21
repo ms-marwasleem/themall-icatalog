@@ -535,3 +535,8 @@ html:not([lang=en]) .pm-t.lg-en{display:none}
 
 .er-edit{cursor:pointer}.er-edit:hover{color:var(--gold)}
 .inst-btn[hidden]{display:none}.inst-row{display:flex;justify-content:center}.inst-row:empty{display:none}.dlg ol.inst{margin:0 0 1.2rem;padding-inline-start:2.2rem;display:flex;flex-direction:column;gap:.8rem;line-height:1.6;text-align:start}
+.inst-row{margin-top:1.4rem;width:100%}.inst-wide{display:flex;align-items:center;justify-content:center;gap:.7rem;width:100%;font-size:1.05rem;padding:1rem 1.2rem}.inst-wide svg{width:1.3em;height:1.3em}.inst-entry-wrap{display:flex;flex-direction:column;gap:.4rem;margin-top:.6rem}
+.loginwrap{position:relative}.inst-outer{position:absolute;bottom:max(1.4rem,env(safe-area-inset-bottom));left:1.2rem;right:1.2rem;width:auto;max-width:26rem;margin:0 auto}
+.inst-outer{display:block}.inst-outer .inst-wide{width:100%;font-size:1.1rem;padding:1rem 1.2rem}.inst-outer .inst-wide span{font-size:1.1rem}
+.inst-outer{left:2rem;right:2rem;max-width:44rem}.inst-outer .inst-wide,.inst-outer .inst-wide span{font-size:1.9rem}.inst-outer .inst-wide{height:5.4rem;padding:0 2rem;gap:1.2rem}.inst-outer .inst-wide svg{width:2.4rem;height:2.4rem}
+.inst-entry-wrap .btn{font-size:1.6rem}

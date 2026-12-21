@@ -6,7 +6,12 @@ import { getLang } from '../i18n.js';
 let deferred = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
 const subs = new Set();
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; subs.forEach(f => f()); });
+let related = false;
+/** Installed = running as the app, or an earlier install was remembered (cleared again when the browser offers the install prompt, i.e. after an uninstall), or the browser reports our app. */
+const installed = () => standalone() || related || localStorage.getItem('isales.installed') === '1';
+if (standalone()) localStorage.setItem('isales.installed', '1');
+if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(a => { if (a && a.length) { related = true; subs.forEach(f => f()); } }).catch(() => { });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); localStorage.removeItem('isales.installed'); related = false; deferred = e; subs.forEach(f => f()); });
 window.addEventListener('appinstalled', () => { deferred = null; localStorage.setItem('isales.installed', '1'); subs.forEach(f => f()); });
 
 function env() {
@@ -16,7 +21,16 @@ function env() {
   return { ios, android, mac, browser };
 }
 const L = {
-  ar: { btn: 'تنزيل التطبيق', title: 'تنزيل iSALES على جهازك', close: 'تمام', open: 'افتح الرابط في Safari الأول',
+  ar: { btn: 'تنزيل التطبيق', big: 'نزّل البرنامج على جهازك', unBtn: 'إلغاء تثبيت البرنامج', unTitle: 'إزالة iSALES من جهازك',
+    un: {
+      macChrome: ['وإنتي جوه البرنامج: اضغط النقط التلاتة (⋮) فوق على يمين شريط العنوان واختار «إلغاء تثبيت iSALES» (Uninstall)', 'أو من Finder افتح «التطبيقات» ← «Chrome Apps» وارمي iSALES في سلة المهملات'],
+      macEdge: ['وإنتي جوه البرنامج: اضغط النقط التلاتة (⋯) فوق على يمين شريط العنوان واختار «إلغاء التثبيت» (Uninstall)', 'أو من Finder افتح «التطبيقات» ← «Edge Apps» وارمي iSALES في سلة المهملات'],
+      macSafari: ['من Finder افتح «التطبيقات» (Applications) أو من Dock', 'اضغط كليك يمين على iSALES واختار «نقل إلى سلة المهملات» (Move to Trash) — أو اسحبه للسلة', 'لو كان في Dock: كليك يمين ← خيارات ← «إزالة من Dock»'],
+      winChrome: ['وإنتي جوه البرنامج: اضغط النقط التلاتة (⋮) فوق في شريط العنوان واختار «إلغاء تثبيت iSALES»', 'أو من قائمة ابدأ: كليك يمين على iSALES ← «إلغاء التثبيت»'],
+      winEdge: ['وإنتي جوه البرنامج: اضغط النقط التلاتة (⋯) فوق في شريط العنوان واختار «إلغاء تثبيت»', 'أو من قائمة ابدأ: كليك يمين على iSALES ← «إلغاء التثبيت»'],
+      ios: ['اضغط مطولاً على أيقونة iSALES في الشاشة الرئيسية', 'اختار «إزالة التطبيق» (Remove App)', 'ثم «حذف من الشاشة الرئيسية» أو «حذف التطبيق»'],
+      android: ['اضغط مطولاً على أيقونة iSALES', 'اختار «إلغاء التثبيت» (Uninstall) أو «إزالة»', 'أكّد بـ «موافق»'] },
+    title: 'تنزيل iSALES على جهازك', close: 'تمام', open: 'افتح الرابط في Safari الأول',
     steps: {
       iosSafari: ['اضغط زرار المشاركة (المربع اللي فيه سهم لفوق) في شريط Safari', 'مرّر لتحت واختار «إضافة إلى الشاشة الرئيسية»', 'اضغط «إضافة»'],
       iosOther: ['اضغط زرار المشاركة أو القائمة (⋯) في المتصفح', 'اختار «إضافة إلى الشاشة الرئيسية»', 'لو ما لقيتهاش، افتح الرابط في Safari وكرر الخطوات'],
@@ -25,7 +39,16 @@ const L = {
       macSafari: ['من قائمة «ملف» (File) في Safari اختار «إضافة إلى Dock»', 'اضغط «إضافة»'],
       desktopChromium: ['دوّر على أيقونة التثبيت في آخر شريط العنوان (شاشة فيها سهم) واضغطها', 'أو من القائمة (⋮) اختار «تثبيت iSALES» أو «حفظ ومشاركة ← تثبيت»', 'أكّد بـ «تثبيت»'],
       desktopFirefox: ['Firefox على الكمبيوتر ما بيدعمش تثبيت التطبيقات', 'افتح الرابط في Chrome أو Edge أو Safari (ماك) وكمّل من هناك'] } },
-  en: { btn: 'Install app', title: 'Install iSALES on your device', close: 'OK',
+  en: { btn: 'Install app', big: 'Install the app on your device', unBtn: 'Uninstall the app', unTitle: 'Remove iSALES from your device',
+    un: {
+      macChrome: ['Inside the app: click the three dots (⋮) at the top right of the title bar and choose "Uninstall iSALES"', 'Or in Finder open Applications → "Chrome Apps" and move iSALES to the Trash'],
+      macEdge: ['Inside the app: click the three dots (⋯) at the top right of the title bar and choose "Uninstall"', 'Or in Finder open Applications → "Edge Apps" and move iSALES to the Trash'],
+      macSafari: ['Open Applications in Finder (or find it in the Dock)', 'Right-click iSALES and choose "Move to Trash" (or drag it to the Trash)', 'If it is in the Dock: right-click → Options → "Remove from Dock"'],
+      winChrome: ['Inside the app: click the three dots (⋮) in the title bar and choose "Uninstall iSALES"', 'Or in the Start menu: right-click iSALES → "Uninstall"'],
+      winEdge: ['Inside the app: click the three dots (⋯) in the title bar and choose "Uninstall"', 'Or in the Start menu: right-click iSALES → "Uninstall"'],
+      ios: ['Touch and hold the iSALES icon on the Home Screen', 'Choose "Remove App"', 'Then "Delete from Home Screen" or "Delete App"'],
+      android: ['Touch and hold the iSALES icon', 'Choose "Uninstall" or "Remove"', 'Confirm with OK'] },
+    title: 'Install iSALES on your device', close: 'OK',
     steps: {
       iosSafari: ['Tap the Share button (square with an up arrow) in Safari', 'Scroll down and choose "Add to Home Screen"', 'Tap "Add"'],
       iosOther: ['Tap the Share button or the menu (⋯) in the browser', 'Choose "Add to Home Screen"', 'If it is missing, open the link in Safari and repeat'],
@@ -41,6 +64,16 @@ function stepsKey() { const e = env();
   if (e.mac && e.browser === 'safari') return 'macSafari';
   return e.browser === 'firefox' ? 'desktopFirefox' : 'desktopChromium'; }
 
+function unKey() { const e = env();
+  if (e.ios) return 'ios'; if (e.android) return 'android';
+  const k = e.browser === 'edge' ? 'Edge' : e.browser === 'safari' ? 'Safari' : 'Chrome';
+  return e.mac ? 'mac' + k : 'win' + (k === 'Edge' ? 'Edge' : 'Chrome'); }
+export function uninstallDialog() {
+  const T = L[getLang() === 'en' ? 'en' : 'ar'], close = () => bg.remove();
+  const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('h3', {}, T.unTitle),
+    h('ol.inst', {}, T.un[unKey()].map(x => h('li', {}, x))), h('div.btn-row', {}, h('button.btn.primary', { onclick: close }, T.close))));
+  document.body.append(bg);
+}
 export function installDialog() {
   const T = L[getLang() === 'en' ? 'en' : 'ar'], close = () => bg.remove();
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('h3', {}, T.title),
@@ -52,9 +85,18 @@ async function install() {
   installDialog();
 }
 /** Returns a button that hides itself when the app is already installed/standalone. `cls` = extra classes. */
-export function installButton(cls = 'tbtn.sm') {
+export function installButton(cls = 'tbtn.sm', wide = false) {
   const T = L[getLang() === 'en' ? 'en' : 'ar'];
-  const b = h('button.' + cls + '.inst-btn', { title: T.btn, 'aria-label': T.btn, onclick: install, html: icon('download') });
-  const upd = () => { b.hidden = standalone(); }; upd(); subs.add(upd);
+  const b = wide ? h('button.btn.primary.inst-btn.inst-wide', { onclick: install, html: icon('download') + '<span>' + T.big + '</span>' })
+    : h('button.' + cls + '.inst-btn', { title: T.btn, 'aria-label': T.btn, onclick: install, html: icon('download') });
+  const upd = () => { b.hidden = installed(); }; upd(); subs.add(upd);
   return b;
+}
+
+/** Account-page entry: install when running in a browser, uninstall help when running as the installed app. */
+export function installEntry() {
+  const T = L[getLang() === 'en' ? 'en' : 'ar'];
+  const inst = installed();
+  const b = h('button.btn.logout.inst-entry', { onclick: () => inst ? uninstallDialog() : install() }, inst ? T.unBtn : T.big);
+  return h('div.inst-entry-wrap', {}, b, inst ? null : h('button.linkbtn', { onclick: uninstallDialog }, T.unBtn));
 }
