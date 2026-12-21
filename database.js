@@ -331,6 +331,14 @@ const ThaMallDB = (() => {
         };
     }
 
+    // ── LIVE UPDATES: poll the server every 5 s (+ on focus / tab visible / back online) so dashboard changes show without refresh
+    function _liveTick() { if (!document.hidden) _backgroundSync(true); }
+    setInterval(_liveTick, 5000);
+    document.addEventListener('visibilitychange', _liveTick);
+    window.addEventListener('focus', _liveTick);
+    window.addEventListener('online', _liveTick);
+    window.addEventListener('pageshow', _liveTick);
+
     // ── REGISTER SERVICE WORKER ─────────────────────────────────────────────
     function registerSW() {
         if (!('serviceWorker' in navigator)) return;

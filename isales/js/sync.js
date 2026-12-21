@@ -65,7 +65,7 @@ async function push() {
     if (r.status === 401) { onAuthLost(); return; }
     if (r.status === 200) { remember(r.doc); if (v === version) applyRemote(r.doc); else { /* edited meanwhile: keep local, merge on next round */ } syncState.error = null; continue; }
     if (r.status === 409) { const merged = merge3(base, exportDoc(), r.doc); remember(r.doc); applyRemote(merged); continue; }
-    syncState.error = r.err || 'denied'; remember(base || r.doc); if (r.doc) applyRemote(r.doc); else await pullNow(); syncState.pending = false; emit(); return;
+    syncState.error = r.err || 'denied'; console.warn('[sync] save rejected', r.status, r.err); window.dispatchEvent(new CustomEvent('isales:syncerror', { detail: { status: r.status, err: r.err } })); remember(base || r.doc); if (r.doc) applyRemote(r.doc); else await pullNow(); syncState.pending = false; emit(); return;
   }
 }
 const pendingPw = () => db.users.some(u => typeof u.password === 'string');
