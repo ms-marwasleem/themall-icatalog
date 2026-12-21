@@ -532,3 +532,6 @@ html:not([lang=en]) .pm-t.lg-en{display:none}
 .pdfpage .thw .compass{inset-inline-end:auto;right:8px;top:6px;width:80px;height:80px}
 
 .discbtn{min-width:3rem;height:2.8rem;padding:0 .9rem;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.25));background:transparent;color:inherit;font-weight:700;font-size:1.3rem;cursor:pointer}.discbtn.on{background:#48C484;color:#0b1a12;border-color:#48C484}
+
+.er-edit{cursor:pointer}.er-edit:hover{color:var(--gold)}
+.inst-btn[hidden]{display:none}.inst-row{display:flex;justify-content:center}.inst-row:empty{display:none}.dlg ol.inst{margin:0 0 1.2rem;padding-inline-start:2.2rem;display:flex;flex-direction:column;gap:.8rem;line-height:1.6;text-align:start}

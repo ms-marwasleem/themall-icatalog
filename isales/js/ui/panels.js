@@ -170,7 +170,7 @@ export function shortlistPanel() {
     wrap.append(h('div.sl-card', {},
       h('div.top', {}, h('div', {}, h('h4', {}, h('span.num', {}, it.code)), h('div.m', {}, `${T.floorNames[u.floor]} · ${u.area} ${T.meter} · ${locLabel(u)}`)), miniPlan(u)),
       h('div.sub', {}, T.pickPlans), h('div.chips', {}, opts.map(([id, label]) => h('button.pill' + (hasPick(it.code, id) ? '.on' : ''), { onclick: () => togglePick(it.code, id) }, label))),
-      h('div.ent', {}, orderedPicks(plansOf(it.code)).map(e => { const i = entryInfo(u, e); return h('div.er', {}, h('span', {}, `${i.name} · ${i.sub}`), h('b.num', {}, money(i.q.total))); })),
+      h('div.ent', {}, orderedPicks(plansOf(it.code)).map(e => { const i = entryInfo(u, e); const isC = e.id === 'custom'; return h('div.er' + (isC ? '.er-edit' : ''), isC ? { onclick: () => document.dispatchEvent(new CustomEvent('isales:editcustom', { detail: it.code })) } : {}, h('span', {}, `${i.name} · ${i.sub}`, isC ? ' ✎' : ''), h('b.num', {}, money(i.q.total))); })),
       h('button.rm', { onclick: () => toggleShort(it.code) }, '✕')));
   }
   wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn', { disabled: !list.length, onclick: () => openComparison('mail') }, T.sendEmail),

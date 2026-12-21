@@ -109,11 +109,11 @@ export const can = (u, what) => {
   return { area: p.editArea, price: p.editPrice, plans: p.managePlans, custom: p.customPlan }[what] === true;
 };
 export const userById = id => db.users.find(u => u.id === id);
-const log = (actor, action, target, detail) => { db.audit.unshift({ id: uid('a'), at: now(), by: actor?.id || null, byName: actor?.name || '—', action, target: target || '', detail: detail || null }); if (db.audit.length > 3000) db.audit.length = 3000; };
+const log = (actor, action, target, detail) => { db.audit.unshift({ id: uid('a'), at: now(), by: actor?.id || null, byName: actor?.name || '—', action, target: target || '', detail: detail || null }); { const cut = Date.now() - 365 * 864e5; while (db.audit.length > 1000 || (db.audit.length && Date.parse(db.audit[db.audit.length - 1].at) < cut)) db.audit.pop(); } };
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const normU = s => String(s || '').trim().toLowerCase();
 const normE = s => String(s || '').trim().toLowerCase();
-const pwOk = p => typeof p === 'string' && p.length >= 6;
+const pwOk = p => typeof p === 'string' && p.length >= 4;
 /** Price per m² of a unit under one plan: set in the dashboard by floor + location + plan (0 = not set yet). */
 export const ppmKey = (floor, loc, planId) => `${floor}|${loc}|${planId}`;
 export const ppmFor = (u, planId) => +db.project.ppm?.[ppmKey(u.floor, u.loc, planId)] || 0;

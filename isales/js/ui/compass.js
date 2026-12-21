@@ -11,6 +11,6 @@ export function compass(deg = 0, cls = '') {
     s('g', { transform: `rotate(${deg})` },
       s('path', { d: 'M0 -22 L6 0 L-6 0 Z', fill: '#E5484D' }), s('path', { d: 'M0 22 L6 0 L-6 0 Z', fill: '#B7BECB' }),
       s('circle', { r: 2.4, fill: '#fff', stroke: '#E5484D', 'stroke-width': 1.2 })),
-    s('text', { x: 0, y: 0, transform: `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) rotate(${flip ? deg + 180 : deg}) translate(0 3.4)`, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 600, fill: '#E5484D', stroke: 'rgba(8,14,28,.85)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, document.createTextNode(t().northShort)));
+    s('text', { x: 0, y: 0, transform: `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) rotate(${flip ? deg + 180 : deg}) translate(0 3.4)`, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 600, fill: '#fff', stroke: 'rgba(8,14,28,.85)', 'stroke-width': 2.4, 'paint-order': 'stroke' }, document.createTextNode(t().northShort)));
   return h('div.compass' + (cls ? '.' + cls : ''), { title: t().north }, svg);
 }
