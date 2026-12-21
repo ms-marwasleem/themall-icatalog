@@ -356,7 +356,7 @@ function fromDashboard(base, sales) {
     const position = posOf(u), old = (base.units || {})[code] || {};
     if (!positions.includes(position)) positions.push(position);
     const categories = (u.acts || []).map(a => ACT_AR[a] || a); categories.forEach(c => cats.add(c));
-    units[code] = { ...old, code, area: u.area, position, status: STATUS_AR[u.status] || old.status, categories: categories.length ? categories : (old.categories || []) };
+    units[code] = { ...old, code, area: u.area, dims: Array.isArray(u.dims) && u.dims[0] > 0 && u.dims[1] > 0 ? u.dims : undefined, position, status: STATUS_AR[u.status] || old.status, categories: categories.length ? categories : (old.categories || []) };
     prices[position] ||= {};
     for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
   }

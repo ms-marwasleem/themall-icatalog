@@ -452,7 +452,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (ph) ph.style.display = 'none';
         if (ct) ct.classList.remove('hidden');
         detailId.textContent         = unit.code;
-        detailArea.textContent       = unit.area + ' م²';
+        detailArea.textContent       = unit.area + ' م²' + (Array.isArray(unit.dims) && unit.dims[0] > 0 && unit.dims[1] > 0 ? '  ·  ' + unit.dims[0] + ' × ' + unit.dims[1] + ' م' : '');
         detailCategories.textContent = cats(unit).join(', ') || '—';
         if (detailStatus) {
             const status = unit.status || 'متاح';
