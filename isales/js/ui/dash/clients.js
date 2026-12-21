@@ -45,7 +45,7 @@ export function clientsPage({ user }) {
     formDlg(C.sources, [{ key: 'x', type: 'info', label: '', value: box }], () => { import('../../data/db.js').then(m => { const r = m.saveClientSources(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.srcIntro }); };
   const exportXlsx = rows => { const head = [C.name, C.phone, C.ch, C.owner, C.status, C.source, C.meet, C.offers, C.units, C.open, C.calls, C.follow, C.unit, C.notes, S.first];
     const data = rows.map(c => [c.name, c.phone, S.chs[c.last_ch || ''], nm(c.uid), C.st[c.status], sourceName(c.source), C.meetT[c.meeting || ''], c.offers, c.units_n, c.gap == null ? '' : dur(c.gap), c.calls, c.follow ? fmtDate(c.follow) : '', c.unit, c.notes, fmtDate(c.created)]);
-    download(xlsx([head, ...data], C.exportName, !en), `${C.exportName}-${toInputDate(Date.now())}.xlsx`); logClient(user, 'client.export', String(rows.length)); };
+    download(xlsx([head, ...data], C.exportName, !en), `clients-${toInputDate(Date.now())}.xlsx`); logClient(user, 'client.export', String(rows.length)); };
 
   /* ---- table ---- */
   const statusCell = c => { const s = h('select.dsel.dc.stsel', { disabled: !canEdit(c), style: { '--sc': STATUS_COLOR[c.status] }, onchange: e => edit(c, { status: e.target.value }) }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k]))); return s; };

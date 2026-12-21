@@ -343,7 +343,8 @@ const LOC_AR = { front: 'خارجي', back: 'داخلي' };
 const ACT_AR = { shop: 'محل', restaurant: 'مطعم', office: 'مكتب', clothes: 'ملابس', homeware: 'ادوات منزلية', electronics: 'ادوات كهربائية', mobiles: 'موبايلات' };
 function fromDashboard(base, sales) {
   const P = sales.doc.project, locs = P.locations || [];
-  const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${FLOOR_AR[u.floor] || u.floor} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
+  const floorAr = c => FLOOR_AR[c] || (P.floors || []).find(f => f.code === c)?.name?.ar || c; // G and 1 keep the names the catalog already uses; floors added in the dashboard use their own name
+  const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${floorAr(u.floor)} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
   // ALL plans (cash + installments) with everything the catalog needs to price them exactly like iSALES.
   const plans = P.plans.map(p => ({
     id: p.id, kind: p.kind === 'cash' ? 'cash' : 'installment',
