@@ -2,7 +2,7 @@
 // Strategy: files are saved on first visit; afterwards they open instantly from the device
 // and are refreshed quietly in the background when online (new version shows on next open).
 // Bump VERSION when you want every device to drop old files at once.
-const VERSION = 'isales-v16';
+const VERSION = 'isales-v17';
 const FILES = [
  "./",
  "_headers",
@@ -55,6 +55,7 @@ const FILES = [
  "css/base.css",
  "css/dash.css",
  "css/fonts.css",
+ "css/pdf.css",
  "css/tokens.css",
  "icons/apple-touch-icon.png",
  "icons/icon-192.png",
@@ -66,17 +67,19 @@ const FILES = [
  "js/core/format.js",
  "js/core/permissions.js",
  "js/core/plan.js",
+ "js/core/planrows.js",
  "js/core/pricing.js",
  "js/data/db.js",
  "js/data/themall.project.js",
  "js/data/themall.units.js",
  "js/data/units-geometry.js",
  "js/i18n.js",
+ "js/share/calc.js",
+ "js/share/doc.js",
  "js/store.js",
  "js/sync.js",
  "js/ui/account.js",
  "js/ui/auth.js",
- "js/ui/install.js",
  "js/ui/comparison.js",
  "js/ui/compass.js",
  "js/ui/dash/approvals.js",
@@ -86,6 +89,7 @@ const FILES = [
  "js/ui/dash/employees.js",
  "js/ui/dash/fields.js",
  "js/ui/dash/index.js",
+ "js/ui/dash/links.js",
  "js/ui/dash/locations.js",
  "js/ui/dash/overview.js",
  "js/ui/dash/plans.js",
@@ -97,7 +101,9 @@ const FILES = [
  "js/ui/dialog.js",
  "js/ui/dom.js",
  "js/ui/icons.js",
+ "js/ui/install.js",
  "js/ui/panels.js",
+ "js/ui/planThumb.js",
  "js/ui/planView.js",
  "js/ui/planinfo.js",
  "js/ui/screens.js",
@@ -122,7 +128,7 @@ const HEAVY = /\/(assets|vendor)\//;
 // Heavy files (photos, plans, fonts, libraries): from the device first. Code (html/js/css): from the network first so updates show at once, saved copy when offline.
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
-  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/s/')) return;
   e.respondWith(caches.open(VERSION).then(async cache => {
     const hit = await cache.match(req, { ignoreSearch: true });
     if (hit && HEAVY.test(u.pathname)) return hit;

@@ -16,6 +16,9 @@ function init(env) {
   return ready || (ready = env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS creds (uid TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL)'),
+    // client links: one small row per send, deleted after 60 days (data = what the employee chose; opens = how many times the client opened it)
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL, uid TEXT NOT NULL, n INTEGER NOT NULL, codes TEXT NOT NULL, ch TEXT, opens INTEGER NOT NULL DEFAULT 0, first_open INTEGER, last_open INTEGER, data TEXT NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS shares_exp ON shares (expires)'),
   ]));
 }
 async function getKV(env, k) {
@@ -117,6 +120,68 @@ async function persist(env, actor, cur, inc, rev) {
   return next;
 }
 
+/* ---------- client links (public page /s/<id>) ---------- */
+const SHARE_DAYS = 60, ID_CHARS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ID_CHARS[b % ID_CHARS.length]).join('');
+const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let docCache = { rev: -1, doc: null };
+/** The live doc, re-parsed only when its revision changed (client pages poll it). */
+async function liveDoc(env) {
+  const r = await env.DB.prepare('SELECT rev FROM kv WHERE k = ?').bind('isales').first(); if (!r) return null;
+  if (docCache.rev !== r.rev) { const c = await getKV(env, 'isales'); if (!c) return null; docCache = { rev: c.rev, doc: c.doc }; }
+  return docCache;
+}
+async function shareGet(req, env, id) {
+  const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
+  const row = await env.DB.prepare('SELECT data, expires, last_open FROM shares WHERE id = ?').bind(id).first();
+  if (!row) return json({ err: 'gone' }, 404);
+  if (row.expires < Date.now()) return json({ err: 'gone' }, 410);
+  const now = Date.now();
+  // only the first load of a page counts as an "open" (not the 30 s refreshes, not link previews); repeats within a minute are ignored
+  if (q.get('o') === '1' && !(row.last_open && now - row.last_open < 60000)) await env.DB.prepare('UPDATE shares SET opens = opens + 1, first_open = COALESCE(first_open, ?1), last_open = ?1 WHERE id = ?2').bind(now, id).run();
+  const live = await liveDoc(env); if (!live) return json({ err: 'gone' }, 404);
+  if (since === live.rev && q.get('o') !== '1') return json({ unchanged: true, rev: live.rev });
+  const share = JSON.parse(row.data), P = live.doc.project, codes = share.items.map(i => i.code);
+  const units = {}, pre = new Set();
+  for (const c of codes) { const u = live.doc.units[c]; if (u) { units[c] = { floor: u.floor, loc: u.loc, area: u.area, dims: u.dims, status: u.status, acts: u.acts }; pre.add(u.floor + '|' + u.loc + '|'); } }
+  const ppm = {}; for (const [k, v] of Object.entries(P.ppm || {})) if ([...pre].some(x => k.startsWith(x))) ppm[k] = v;
+  const project = { name: P.name, currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
+  return json({ share, now: { project, units }, rev: live.rev });
+}
+async function shareCreate(req, env, actor, cur) {
+  const b = await req.json().catch(() => null);
+  if (!b || !Array.isArray(b.items) || !b.items.length || b.items.length > 40) return json({ err: 'badShare' }, 400);
+  const items = []; const codes = [];
+  for (const it of b.items) {
+    const u = cur.doc.units[it?.code]; if (!u) return json({ err: 'badUnit' }, 400);
+    items.push({ code: it.code, disc: Math.max(0, Math.min(100, +it.disc || 0)), picks: Array.isArray(it.picks) ? it.picks.slice(0, 12) : [] }); codes.push(it.code);
+  }
+  const at = Date.now(), data = JSON.stringify({ v: 1, lang: b.lang === 'en' ? 'en' : 'ar', name: cur.doc.project.name, rep: actor.name, at, items, snap: b.snap || {}, snapPlans: b.snapPlans || {} });
+  if (data.length > 64000) return json({ err: 'tooBig' }, 413);
+  await env.DB.prepare('DELETE FROM shares WHERE expires < ?').bind(at).run();
+  const id = newId(), exp = at + SHARE_DAYS * 864e5;
+  await env.DB.prepare('INSERT INTO shares (id, created, expires, uid, n, codes, ch, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, at, exp, actor.id, items.length, codes.join(','), null, data).run();
+  return json({ ok: true, id, url: new URL('/s/' + id, req.url).href, expires: exp });
+}
+/** HTML of /s/<id>: the static page with the WhatsApp preview tags (og:*) filled in. */
+async function sharePage(req, env, id) {
+  const url = new URL(req.url);
+  const r = await env.ASSETS.fetch(new Request(new URL('/share.html', url), req)); if (!r.ok) return r;
+  let name = 'iSALES', lang = 'ar';
+  try { const row = await env.DB.prepare('SELECT data, expires FROM shares WHERE id = ?').bind(id).first(); if (row && row.expires > Date.now()) { const d = JSON.parse(row.data); name = d.name || name; lang = d.lang === 'en' ? 'en' : 'ar'; } } catch (e) {}
+  const title = lang === 'en' ? `Available units comparison — ${name}` : `مقارنة الوحدات المتاحة لمشروع ${name}`, desc = lang === 'en' ? 'Your selected units and payment plans' : 'الوحدات اللي اخترتها وخطط السداد المناسبة';
+  const og = `<meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(url.origin)}/assets/og-share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${esc(url.href)}"><meta name="twitter:card" content="summary_large_image"><title>${esc(title)}</title>`;
+  const html = (await r.text()).replace(/<!--og-->[\s\S]*?<!--\/og-->/, og);
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+}
+/** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
+async function shareList(env, actor) {
+  const own = actor.role === 'rep';
+  const q = env.DB.prepare(`SELECT id, created, expires, uid, n, codes, ch, opens, first_open, last_open FROM shares ${own ? 'WHERE uid = ?' : ''} ORDER BY created DESC LIMIT 1000`);
+  const { results } = await (own ? q.bind(actor.id) : q).all();
+  return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
+}
+
 /* ---------- iSALES API ---------- */
 async function isalesApi(req, env, path) {
   if (path === 'status' && req.method === 'GET') return json({ seeded: !!(await getKV(env, 'isales')) });
@@ -129,6 +194,8 @@ async function isalesApi(req, env, path) {
     const n = await persist(env, null, null, doc, 0);
     return n ? json({ ok: true }) : json({ err: 'alreadySeeded' }, 409);
   }
+
+  { const m = /^s\/([A-Za-z0-9_-]{6,32})$/.exec(path); if (m && req.method === 'GET') return shareGet(req, env, m[1]); }
 
   if (path === 'login' && req.method === 'POST') {
     const { id, password } = await req.json();
@@ -158,6 +225,11 @@ async function isalesApi(req, env, path) {
     const now = await getKV(env, 'isales');
     return json({ ok: true, rev: next, doc: publicDoc(now.doc, next) });
   }
+  if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur);
+  if (path === 'shares' && req.method === 'GET') return shareList(env, actor);
+  { const m = /^share\/([A-Za-z0-9_-]{6,32})\/ch$/.exec(path);
+    if (m && req.method === 'POST') { const { ch } = await req.json().catch(() => ({})); if (!['wa', 'mail', 'other', 'copy'].includes(ch)) return json({ err: 'bad' }, 400);
+      await env.DB.prepare('UPDATE shares SET ch = ? WHERE id = ? AND uid = ?').bind(ch, m[1], actor.id).run(); return json({ ok: true }); } }
   return json({ err: 'notFound' }, 404);
 }
 
@@ -199,6 +271,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/') return env.ASSETS.fetch(new Request(new URL('/index.html', url), req)); // html_handling is off so .html pages keep their names (the catalog's page navigation relies on them)
+    const sm = /^\/s\/([A-Za-z0-9_-]{6,32})$/.exec(url.pathname);
+    if (sm && req.method === 'GET') { try { await init(env); } catch (e) {} return sharePage(req, env, sm[1]); }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       await init(env);
