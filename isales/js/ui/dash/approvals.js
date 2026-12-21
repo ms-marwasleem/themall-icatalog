@@ -5,7 +5,8 @@ import { toast } from '../dialog.js';
 
 /** Open edit conflicts this user can decide (shown on the log tab and the overview). */
 export const pendingFor = user => conflictsFor(user).length;
-const when = at => new Date(at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+import { fmtDate } from '../../core/date.js';
+const when = at => fmtDate(at, true);
 const fv = (k, v) => k === 'status' ? dt().stOne[v] : k === 'dims' ? v.join('×') : k === 'loc' ? (db.project.locations.find(l => l.id === v)?.ar || '—') : Array.isArray(v) ? v.join(',') : String(v);
 /** Edit conflicts: first change wins, the second goes up the hierarchy (admin > manager > rep). Discount requests do not exist: only the per-employee max discount %. */
 export function conflictsBlock(user) {

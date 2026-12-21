@@ -15,13 +15,16 @@ const num = () => String(Math.floor(100000 + Math.random() * 900000));
 /** Live documents. Identity of these objects never changes (reload merges in place) so the UI can hold references. */
 export const db = { rev: 0, units: {}, project: {}, users: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} };
 
-const HL_NAMES = { floors: { ar: 'أدوار', en: 'Floors' }, units: { ar: 'وحدة تجارية', en: 'Retail units' }, wc: { ar: 'دورة مياه', en: 'Restrooms' }, escalators: { ar: 'سلالم كهربا', en: 'Escalators' }, games: { ar: 'منطقة ألعاب', en: 'Play area' }, prayer: { ar: 'مصلى', en: 'Prayer room' }, garage: { ar: 'جراج سيارات', en: 'Car garage' }, fountain: { ar: 'نافورة راقصة', en: 'Dancing fountain' } };
+const HL_NAMES = { floors: { ar: 'أدوار', en: 'Floors' }, units: { ar: 'وحدة تجارية', en: 'Retail units' }, wc: { ar: 'دورة مياه', en: 'Restrooms' }, escalators: { ar: 'سلالم كهربائية', en: 'Escalators' }, games: { ar: 'منطقة ألعاب', en: 'Play area' }, prayer: { ar: 'مصلى', en: 'Prayer room' }, garage: { ar: 'جراج سيارات', en: 'Car garage' }, fountain: { ar: 'نافورة راقصة', en: 'Dancing fountain' } };
 const LM_NAMES = { mosque: { ar: 'مسجد الرحمن', en: 'Al-Rahman Mosque' }, school: { ar: 'مدرسة التميز', en: 'Excellence School' }, metro: { ar: 'محطة المترو', en: 'Metro station' }, hospital: { ar: 'مستشفى السلام', en: 'Salam Hospital' }, club: { ar: 'نادي الشمس', en: 'Sun Club' } };
 /** Bring any stored/seed document to the current shape (older builds: price per unit, front/back flag, % only payments). */
 function migrate(doc) {
   const P = doc.project, us = Object.values(doc.units);
   if (!P.locations) P.locations = [{ id: 'front', ar: 'أمامي', en: 'Front' }, { id: 'back', ar: 'خلفي', en: 'Back' }];
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
+  { const DEF = { G: { ar: 'الدور الأرضي', en: 'Ground floor' }, '1': { ar: 'الدور الأول', en: 'First floor' } };
+    for (const f of P.floors || []) { if (!f.name) f.name = DEF[f.code] || { ar: 'الدور ' + f.code, en: 'Floor ' + f.code }; for (const k of ['restrooms', 'prayer', 'escalators']) if (!(f[k] >= 0)) f[k] = 0; } }
+  if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'مواقع التواصل', en: 'Social media' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
   { const st = P.plan.streets, E = { ar: '', en: '' }; P.plan.streets = (st && 'front' in st) ? { front: { ...E, ...st.front }, right: { ...E, ...st.right }, left: { ...E, ...st.left }, back: { ...E, ...st.back } } : { front: { ...E }, right: { ...E }, left: { ...E }, back: { ...E } }; }
   /* demo logins changed: upgrade saved copies that still carry the old defaults (never touches credentials someone changed) */
   for (const u of doc.users || []) { if (u.id === 'u0' && u.username === 'admin' && u.password === 'admin123') u.password = 'admin'; if (u.id === 'u1' && u.username === 'ahmed' && u.password === '1234') { u.username = 'test'; u.password = 'test'; } }
@@ -188,8 +191,8 @@ export function addUser(actor, { name, username, email, role, password }) {
   if (!String(name || '').trim()) return err('nameEmpty'); if (!/^[a-z0-9._-]{3,}$/.test(un)) return err('userBad'); if (db.users.some(x => x.username === un)) return err('userTaken');
   if (em && !emailOk(em)) return err('emailBad'); if (em && emailTaken(em)) return err('emailTaken');
   if (role === 'admin' && !em) return err('adminEmail'); if (!pwOk(password)) return err('pwShort');
-  const perms = role === 'admin' ? { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, maxDiscountPct: 100 }
-    : { statuses: [], editArea: false, editPrice: false, managePlans: false, customPlan: false, maxDiscountPct: 0 };
+  const perms = role === 'admin' ? { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, maxDiscountPct: 100 }
+    : { statuses: [], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, maxDiscountPct: 0 };
   const u = { id: uid('u'), username: un, password, name: String(name).trim(), email: em, role, active: true, mustChange: true, perms, createdAt: now() };
   db.users.push(u); log(actor, 'user.add', un, { role }); commit(); return ok({ user: u });
 }
@@ -218,7 +221,7 @@ const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims
 export function updateUnit(actor, code, patch, baseRev) {
   const u = db.units[code]; if (!u) return err('nf');
   for (const k of Object.keys(patch)) {
-    if (k === 'loc' || k === 'acts') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); continue; }
+    if (k === 'loc' || k === 'acts' || k === 'floor') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); if (k === 'floor' && !db.project.floors.some(f => f.code === patch.floor)) return err('badField'); continue; }
     if (!FIELD_PERM[k]) return err('badField'); if (!can(actor, FIELD_PERM[k](patch))) return err('denied');
   }
   if ('area' in patch && !(patch.area > 0)) return err('numBad');
@@ -340,6 +343,50 @@ export function saveProject(actor, patch) {
   if ('plan' in patch) { const q = patch.plan; if (!['top', 'bottom', 'left', 'right'].includes(q.frontSide) || !isFinite(q.northDeg)) return err('numBad'); const st = {}; for (const k of ['front', 'right', 'left', 'back']) { const v = q.streets?.[k] || p.plan.streets?.[k] || { ar: '', en: '' }; st[k] = { ar: String(v.ar || '').trim(), en: String(v.en || '').trim() }; } p.plan = { frontSide: q.frontSide, northDeg: ((Math.round(q.northDeg) % 360) + 360) % 360, streets: st }; }
   log(actor, 'project.update', p.name, { keys: Object.keys(patch) }); commit(); return ok();
 }
+
+/* ---------------- floors (dashboard tab "الأدوار") ---------------- */
+/** Display name of a floor in a language (falls back to its code). */
+export const floorName = (code, lang = 'ar') => { const f = db.project.floors.find(x => x.code === code); return f ? (f.name?.[lang] || f.name?.ar || f.code) : String(code); };
+export const unitsOnFloor = code => Object.values(db.units).filter(u => u.floor === code).length;
+const floorOk = f => String(f.ar || '').trim() && String(f.en || '').trim();
+export function addFloor(actor, { code, ar, en }) {
+  if (!isAdmin(actor)) return err('denied'); const c = String(code || '').trim();
+  if (!floorOk({ ar, en }) || !c) return err('nameEmpty'); if (!/^[A-Za-z0-9]{1,3}$/.test(c)) return err('floorCode'); if (db.project.floors.some(f => f.code.toLowerCase() === c.toLowerCase())) return err('floorTaken');
+  const f = { code: c, name: { ar: ar.trim(), en: en.trim() }, services: [], restrooms: 0, prayer: 0, escalators: 0 }; db.project.floors.push(f); log(actor, 'floor.add', f.name.ar, { code: c }); commit(); return ok({ floor: f });
+}
+export function updateFloor(actor, code, patch) {
+  if (!isAdmin(actor)) return err('denied'); const f = db.project.floors.find(x => x.code === code); if (!f) return err('nf'); const from = {}, to = {};
+  if ('ar' in patch || 'en' in patch) { const n = { ar: String(patch.ar ?? f.name.ar).trim(), en: String(patch.en ?? f.name.en).trim() }; if (!floorOk(n)) return err('nameEmpty'); from.name = { ...f.name }; to.name = n; f.name = n; }
+  for (const k of ['restrooms', 'prayer', 'escalators']) if (k in patch) { const v = Math.round(+patch[k]); if (!(v >= 0)) return err('numBad'); from[k] = f[k]; to[k] = v; f[k] = v; }
+  log(actor, 'floor.update', f.name.ar, { code, from, to }); commit(); return ok();
+}
+export function moveFloor(actor, code, dir) {
+  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return ok();
+  [l[i], l[j]] = [l[j], l[i]]; log(actor, 'floor.move', code); commit(); return ok();
+}
+/** Drag-and-drop: put floor `code` at the position of floor `before` (list order = bottom to top, the ruler in the tool shows it top-down). */
+export function reorderFloors(actor, code, target) {
+  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = l.findIndex(x => x.code === target); if (i < 0 || j < 0 || i === j) return ok();
+  const [f] = l.splice(i, 1); l.splice(j, 0, f); log(actor, 'floor.move', code); commit(); return ok();
+}
+/** A floor can be deleted only when no unit is on it (move the units first). Its price rows disappear with it. */
+export function deleteFloor(actor, code) {
+  if (!isAdmin(actor)) return err('denied'); const L = db.project.floors, i = L.findIndex(x => x.code === code); if (i < 0) return err('nf'); if (L.length < 2) return err('lastFloor');
+  const n = unitsOnFloor(code); if (n) return err('floorHasUnits');
+  const [gone] = L.splice(i, 1); for (const k of Object.keys(db.project.ppm)) if (k.split('|')[0] === code) delete db.project.ppm[k];
+  log(actor, 'floor.delete', gone.name.ar, { code }); commit(); return ok();
+}
+/** Number of floors and of units on the home page are always computed, never typed. */
+export const autoCount = id => id === 'floors' ? db.project.floors.length : id === 'units' ? Object.keys(db.units).length : null;
+
+/* ---------------- clients (data lives on the server; the dashboard only logs the actions here) ---------------- */
+export function saveClientSources(actor, list) {
+  if (!isAdmin(actor)) return err('denied'); const out = [];
+  for (const x of list) { const ar = String(x.ar || '').trim(), en = String(x.en || '').trim(); if (!ar || !en) return err('nameEmpty'); out.push({ id: x.id || uid('s'), ar, en }); }
+  if (!out.length) return err('lastSource'); db.project.clientSources = out; log(actor, 'client.sources', 'sources'); commit(); return ok();
+}
+/** Record a client action in the activity log (e.g. 'client.call'). */
+export function logClient(actor, action, target, detail) { log(actor, action, target, detail); commit(); }
 
 /* ---------------- completeness: cells other tables depend on ---------------- */
 /** Rows of the price grid: every floor x location that has units. */

@@ -1,11 +1,12 @@
 import { h } from '../dom.js';
 import { toast } from '../dialog.js';
 import { errMsg } from './dt.js';
+import { latinDigits } from '../../core/text.js';
 /** Small labelled inline inputs shared by the settings pages. onSet(value) returns {err}|{ok}; errors toast and the page redraws. */
 export const fld = (label, input, cls) => h('label.f' + (cls ? '.' + cls : ''), {}, h('span', {}, label), input);
 export function numIn(value, onSet, { w, suffix, step } = {}) {
   const i = h('input.numin.sm', { type: 'text', inputmode: 'decimal', value: String(value ?? ''), autocomplete: 'off', style: w ? { width: w } : null });
-  i.addEventListener('change', () => { const v = parseFloat(i.value.replace(',', '.')); done(onSet(isFinite(v) ? v : NaN)); });
+  i.addEventListener('change', () => { const v = parseFloat(latinDigits(i.value).replace(',', '.')); done(onSet(isFinite(v) ? v : NaN)); });
   i.addEventListener('keydown', e => e.key === 'Enter' && i.blur());
   return suffix ? h('span.sfx', {}, i, h('small', {}, suffix)) : i;
 }

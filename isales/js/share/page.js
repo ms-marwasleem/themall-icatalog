@@ -1,7 +1,7 @@
 // The client web page (/s/<id>): shows the units a sales rep picked, with their payment plans.
 // Every price / status / area is read LIVE from the dashboard data (the page polls), the values at send time are only kept to tell the client what changed.
 import { h, s } from '../ui/dom.js';
-import { t, useLang, setCurrency } from '../i18n.js';
+import { t, useLang, setCurrency, setFloors } from '../i18n.js';
 import { money, nf, iso } from '../core/format.js';
 import { planRows } from '../core/planrows.js';
 import { geometry } from '../data/units-geometry.js';
@@ -29,7 +29,7 @@ async function load() {
   const j = await r.json().catch(() => null); if (!r.ok || !j) { if (!share) message(S().offline); return; }
   if (j.unchanged) return;
   share = j.share; now = j.now; rev = j.rev;
-  useLang(share.lang === 'en' ? 'en' : 'ar'); setCurrency(now.project.currency || { ar: 'ج.م', en: 'EGP' });
+  useLang(share.lang === 'en' ? 'en' : 'ar'); setCurrency(now.project.currency || { ar: 'ج.م', en: 'EGP' }); setFloors(now.project.floors);
   const key = JSON.stringify([share, now]); if (key === lastKey && root.firstChild?.classList?.contains('page')) return; lastKey = key;
   render();
 }

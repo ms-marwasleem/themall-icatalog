@@ -1,7 +1,7 @@
 import { geometry } from './data/units-geometry.js';
 import { db, onChange, login as dbLogin, listPriceOf, ppmFor, clearEmpDisc } from './data/db.js';
 import { defaultCustom } from './core/pricing.js';
-import { setCurrency } from './i18n.js';
+import { setCurrency, setFloors } from './i18n.js';
 import { mode } from './data/db.js';
 import { serverLogin, endSession } from './sync.js';
 const subs = new Set();
@@ -14,6 +14,7 @@ const fresh = () => ({
   shortlist: [], picks: {}, cpOpen: false, showShortlist: false, zoomFloor: null, fstatus: null, fact: null,
   filters: { price: [...bounds.price], area: [...bounds.area], acts: new Set(), floor: null, pos: null, years: null }
 });
+setFloors(project.floors);
 export const state = fresh();
 /** New client: clears every selection/input (not the unit data). */
 export const resetSession = () => { clearEmpDisc(); Object.assign(state, fresh()); };
@@ -44,7 +45,8 @@ onChange(() => {
     if (cp.years < C.years.min || cp.years > C.years.max || !C.frequencies.includes(cp.freq) || (cp.extra && !C.extras.kinds.includes(cp.extra.kind))) state.cp = defaultCustom(C);
     cp.downPct = Math.max(C.down.min, Math.min(C.down.max, cp.downPct)); }
   state.shortlist = state.shortlist.filter(it => units[it.code]);
-  setCurrency(project.currency);
+  if (!project.floors.some(f => f.code === state.floor) && project.floors.length) state.floor = project.floors[0].code;
+  setCurrency(project.currency); setFloors(project.floors);
   const me = data.user && db.users.find(u => u.id === data.user.id);
   if (data.user && (!me || !me.active)) { data.user = null; ls.set('isales.session', null); } else if (me) data.user = me;
   subs.forEach(f => f(state));

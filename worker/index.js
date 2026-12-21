@@ -19,7 +19,15 @@ function init(env) {
     // client links: one small row per send, deleted after 60 days (data = what the employee chose; opens = how many times the client opened it)
     env.DB.prepare('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL, uid TEXT NOT NULL, n INTEGER NOT NULL, codes TEXT NOT NULL, ch TEXT, opens INTEGER NOT NULL DEFAULT 0, first_open INTEGER, last_open INTEGER, data TEXT NOT NULL)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS shares_exp ON shares (expires)'),
-  ]));
+    // clients (follow-up): one row per client; the quotes sent to him are the rows of `shares` that point to it (client_id)
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL DEFAULT \'\', phone TEXT NOT NULL DEFAULT \'\', pkey TEXT NOT NULL DEFAULT \'\', email TEXT NOT NULL DEFAULT \'\', meeting TEXT NOT NULL DEFAULT \'\', source TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'new\', follow INTEGER, notes TEXT NOT NULL DEFAULT \'\', calls INTEGER NOT NULL DEFAULT 0, unit TEXT NOT NULL DEFAULT \'\', events TEXT NOT NULL DEFAULT \'[]\', created INTEGER NOT NULL, updated INTEGER NOT NULL, sold_at INTEGER, seen INTEGER NOT NULL DEFAULT 1)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS clients_pkey ON clients (pkey)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS clients_uid ON clients (uid)'),
+  ]).then(async r => {
+    // older databases: add the client columns to `shares` (safe to run again: an existing column just raises and is ignored)
+    for (const c of ['client_id TEXT', 'cname TEXT', 'cphone TEXT']) { try { await env.DB.prepare('ALTER TABLE shares ADD COLUMN ' + c).run(); } catch (e) {} }
+    return r;
+  }));
 }
 async function getKV(env, k) {
   const r = await env.DB.prepare('SELECT v, rev FROM kv WHERE k = ?').bind(k).first();
@@ -145,7 +153,7 @@ async function shareGet(req, env, id) {
   const units = {}, pre = new Set();
   for (const c of codes) { const u = live.doc.units[c]; if (u) { units[c] = { floor: u.floor, loc: u.loc, area: u.area, dims: u.dims, status: u.status, acts: u.acts }; pre.add(u.floor + '|' + u.loc + '|'); } }
   const ppm = {}; for (const [k, v] of Object.entries(P.ppm || {})) if ([...pre].some(x => k.startsWith(x))) ppm[k] = v;
-  const project = { name: P.name, currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
+  const project = { name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
   return json({ share, now: { project, units }, rev: live.rev });
 }
 async function shareCreate(req, env, actor, cur) {
@@ -160,8 +168,9 @@ async function shareCreate(req, env, actor, cur) {
   if (data.length > 64000) return json({ err: 'tooBig' }, 413);
   await env.DB.prepare('DELETE FROM shares WHERE expires < ?').bind(at).run();
   const id = newId(), exp = at + SHARE_DAYS * 864e5;
-  await env.DB.prepare('INSERT INTO shares (id, created, expires, uid, n, codes, ch, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, at, exp, actor.id, items.length, codes.join(','), null, data).run();
-  return json({ ok: true, id, url: new URL('/s/' + id, req.url).href, expires: exp });
+  const cl = await upsertClient(env, actor, b.client, at);
+  await env.DB.prepare('INSERT INTO shares (id, created, expires, uid, n, codes, ch, data, client_id, cname, cphone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, at, exp, actor.id, items.length, codes.join(','), null, data, cl.id || null, cl.name || null, cl.phone || null).run();
+  return json({ ok: true, id, url: new URL('/s/' + id, req.url).href, expires: exp, client: cl.id ? { id: cl.id, name: cl.name } : null, dup: cl.dup || null });
 }
 /** HTML of /s/<id>: the static page with the WhatsApp preview tags (og:*) filled in. */
 async function sharePage(req, env, id) {
@@ -177,9 +186,101 @@ async function sharePage(req, env, id) {
 /** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
 async function shareList(env, actor) {
   const own = actor.role === 'rep';
-  const q = env.DB.prepare(`SELECT id, created, expires, uid, n, codes, ch, opens, first_open, last_open FROM shares ${own ? 'WHERE uid = ?' : ''} ORDER BY created DESC LIMIT 1000`);
+  const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, s.cname, s.cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id ${own ? 'WHERE s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
   const { results } = await (own ? q.bind(actor.id) : q).all();
   return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
+}
+
+
+/* ---------- clients (follow-up) ---------- */
+const CL_STATUS = ['new', 'interested', 'negotiating', 'reserved', 'sold', 'notint'], MEETS = ['', 'office', 'phone'];
+/** Phone as a comparison key: digits only, leading 00 / country code 20 / 0 removed, so 010..., +2010... and 2010... are the same number. */
+const phoneKey = p => { let d = String(p || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };
+const phoneOk = p => { const k = phoneKey(p); return k.length >= 7 && k.length <= 15; };
+const clean = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+const canSeeAll = a => a.role !== 'rep' || a.perms?.viewClients === true;
+const canEditClient = (a, c) => a.role !== 'rep' || c.uid === a.id;
+const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
+const CL_COLS = 'id, uid, name, phone, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen';
+const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
+const saveClient = (env, c) => env.DB.prepare('UPDATE clients SET uid=?, name=?, phone=?, pkey=?, email=?, meeting=?, source=?, status=?, follow=?, notes=?, calls=?, unit=?, events=?, updated=?, sold_at=?, seen=? WHERE id=?')
+  .bind(c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.id).run();
+/** Find or create the client typed on the send screen. A phone number that already belongs to ANOTHER employee is never duplicated: the quote is still sent, without a client link, and the caller is told who owns it. */
+async function upsertClient(env, actor, inp, at) {
+  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '';
+  if (!name && !phone) return {};
+  if (phone && !phoneOk(phone)) return { dup: { err: 'phoneBad' } };
+  let row = null;
+  if (phone) {
+    row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = ?`).bind(phoneKey(phone)).first();
+    if (row && row.uid !== actor.id) { const doc = (await getKV(env, 'isales'))?.doc; return { dup: { name: row.name, owner: doc?.users.find(u => u.id === row.uid)?.name || '—' } }; }
+  } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE uid = ? AND pkey = '' AND name = ?`).bind(actor.id, name).first();
+  if (row) { let ch = false; if (name && !row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone }; }
+  const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email: '', meeting, source: '', status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
+  addEv(c, actor, 'created');
+  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen) VALUES (?, ?, ?, ?, ?, \'\', ?, \'\', \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1)').bind(id, actor.id, name, phone, phoneKey(phone), meeting, c.events, at, at).run();
+  return { id, name, phone };
+}
+async function clientList(env, actor) {
+  const all = canSeeAll(actor);
+  const q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes FROM clients c ${all ? '' : 'WHERE c.uid = ?'} ORDER BY c.updated DESC LIMIT 2000`);
+  const { results } = await (all ? q : q.bind(actor.id)).all();
+  return json({ clients: results.map(({ events, pkey, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))] })) });
+}
+/** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
+async function syncClientsWithUnits(env, oldDoc, newDoc) {
+  for (const [code, u] of Object.entries(newDoc.units || {})) {
+    const o = oldDoc?.units?.[code]; if (!o || o.status === u.status || !['reserved', 'sold'].includes(u.status)) continue;
+    const { results } = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE unit = ?`).bind(code).all();
+    for (const c of results) {
+      const open = ['new', 'interested', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
+      if (!(u.status === 'reserved' ? open : upSold)) continue;
+      addEv(c, null, 'auto', { to: u.status, unit: code }); c.status = u.status; if (u.status === 'sold') c.sold_at = Date.now(); await saveClient(env, c);
+    }
+  }
+}
+async function clientApi(req, env, actor, path) {
+  const doc = (await getKV(env, 'isales')).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
+  if (path === 'clients' && req.method === 'GET') return clientList(env, actor);
+  if (path === 'client' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, meeting: b.meeting }, Date.now());
+    if (r.dup) return json({ err: r.dup.err || 'phoneDup', dup: r.dup }, 409); if (!r.id) return json({ err: 'nameEmpty' }, 400);
+    const c = await clientRow(env, r.id); if (c.uid === actor.id) { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source', 'email']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
+    return json({ ok: true, id: r.id });
+  }
+  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|transfer|seen|delete|events))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
+  const c = await clientRow(env, m[1]); if (!c) return json({ err: 'clientNotFound' }, 404);
+  if (m[2] === 'events' && req.method === 'GET') {
+    if (!canSeeAll(actor) && c.uid !== actor.id) return json({ err: 'denied' }, 403);
+    const { results } = await env.DB.prepare('SELECT id, created, n, codes, ch, opens, first_open, last_open FROM shares WHERE client_id = ? ORDER BY created').bind(c.id).all();
+    return json({ events: JSON.parse(c.events || '[]'), shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
+  }
+  if (req.method !== 'POST') return json({ err: 'notFound' }, 404);
+  if (m[2] === 'seen') { if (c.uid === actor.id) { c.seen = 1; await saveClient(env, c); } return json({ ok: true }); }
+  if (!canEditClient(actor, c)) return json({ err: 'denied' }, 403);
+  const b = await req.json().catch(() => ({}));
+  if (m[2] === 'call') { c.calls++; addEv(c, actor, 'call', { n: c.calls }); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
+  if (m[2] === 'delete') { if (actor.role === 'rep') return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); return json({ ok: true }); }
+  if (m[2] === 'transfer') {
+    const to = doc.users.find(u => u.id === b.to && u.active); if (!to || to.id === c.uid) return json({ err: 'badField' }, 400);
+    addEv(c, actor, 'transfer', { from: name(c.uid), to: to.name }); c.uid = to.id; c.seen = actor.id === to.id ? 1 : 0; await saveClient(env, c); return json({ ok: true });
+  }
+  // plain edit
+  const was = { status: c.status };
+  if ('name' in b) c.name = clean(b.name, 120);
+  if ('phone' in b) {
+    const p = clean(b.phone, 30); if (p && !phoneOk(p)) return json({ err: 'phoneBad' }, 400);
+    if (p) { const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE pkey = ? AND id <> ?').bind(phoneKey(p), c.id).first(); if (d) return json({ err: 'phoneDup', dup: { name: d.name, owner: name(d.uid) } }, 409); }
+    c.phone = p;
+  }
+  if ('email' in b) c.email = clean(b.email, 120);
+  if ('source' in b) c.source = clean(b.source, 40);
+  if ('meeting' in b && MEETS.includes(b.meeting) && b.meeting !== c.meeting) { c.meeting = b.meeting; addEv(c, actor, 'meet', { to: b.meeting }); }
+  if ('notes' in b && clean(b.notes, 2000) !== c.notes) { c.notes = clean(b.notes, 2000); addEv(c, actor, 'note', { text: c.notes.slice(0, 120) }); }
+  if ('follow' in b) { const f = b.follow == null ? null : +b.follow; if (f !== c.follow) { c.follow = f > 0 ? f : null; addEv(c, actor, 'follow', { at2: c.follow }); } }
+  if ('unit' in b) { const u = clean(b.unit, 20); if (u && !doc.units[u]) return json({ err: 'badField' }, 400); if (u !== c.unit) { c.unit = u; if (u) addEv(c, actor, 'unit', { code: u }); } }
+  if ('status' in b) { if (!CL_STATUS.includes(b.status)) return json({ err: 'badStatus' }, 400); if (b.status !== c.status) { addEv(c, actor, 'status', { from: c.status, to: b.status }); c.status = b.status; c.sold_at = b.status === 'sold' ? Date.now() : null; } }
+  await saveClient(env, c); return json({ ok: true, was });
 }
 
 /* ---------- iSALES API ---------- */
@@ -223,10 +324,12 @@ async function isalesApi(req, env, path) {
     const next = await persist(env, actor, cur.doc, doc, cur.rev);
     if (next == null) { const c2 = await getKV(env, 'isales'); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev) }, 409); }
     const now = await getKV(env, 'isales');
+    try { await syncClientsWithUnits(env, cur.doc, doc); } catch (e) { console.error('client sync', e); }
     return json({ ok: true, rev: next, doc: publicDoc(now.doc, next) });
   }
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur);
   if (path === 'shares' && req.method === 'GET') return shareList(env, actor);
+  if (path === 'clients' || path === 'client' || path.startsWith('client/')) return clientApi(req, env, actor, path);
   { const m = /^share\/([A-Za-z0-9_-]{6,32})\/ch$/.exec(path);
     if (m && req.method === 'POST') { const { ch } = await req.json().catch(() => ({})); if (!['wa', 'mail', 'other', 'copy'].includes(ch)) return json({ err: 'bad' }, 400);
       await env.DB.prepare('UPDATE shares SET ch = ? WHERE id = ? AND uid = ?').bind(ch, m[1], actor.id).run(); return json({ ok: true }); } }
@@ -240,7 +343,8 @@ const LOC_AR = { front: 'خارجي', back: 'داخلي' };
 const ACT_AR = { shop: 'محل', restaurant: 'مطعم', office: 'مكتب', clothes: 'ملابس', homeware: 'ادوات منزلية', electronics: 'ادوات كهربائية', mobiles: 'موبايلات' };
 function fromDashboard(base, sales) {
   const P = sales.doc.project, locs = P.locations || [];
-  const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${FLOOR_AR[u.floor] || u.floor} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
+  const floorAr = c => FLOOR_AR[c] || (P.floors || []).find(f => f.code === c)?.name?.ar || c; // G and 1 keep the names the catalog already uses; floors added in the dashboard use their own name
+  const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${floorAr(u.floor)} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
   // ALL plans (cash + installments) with everything the catalog needs to price them exactly like iSALES.
   const plans = P.plans.map(p => ({
     id: p.id, kind: p.kind === 'cash' ? 'cash' : 'installment',
@@ -252,7 +356,7 @@ function fromDashboard(base, sales) {
     const position = posOf(u), old = (base.units || {})[code] || {};
     if (!positions.includes(position)) positions.push(position);
     const categories = (u.acts || []).map(a => ACT_AR[a] || a); categories.forEach(c => cats.add(c));
-    units[code] = { ...old, code, area: u.area, position, status: STATUS_AR[u.status] || old.status, categories: categories.length ? categories : (old.categories || []) };
+    units[code] = { ...old, code, area: u.area, dims: Array.isArray(u.dims) && u.dims[0] > 0 && u.dims[1] > 0 ? u.dims : undefined, position, status: STATUS_AR[u.status] || old.status, categories: categories.length ? categories : (old.categories || []) };
     prices[position] ||= {};
     for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
   }

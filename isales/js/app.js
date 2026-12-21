@@ -1,7 +1,7 @@
 import { h } from './ui/dom.js';
 import { toast } from './ui/dialog.js';
 import { icon } from './ui/icons.js';
-import { t, getLang, setLang, setCurrency } from './i18n.js';
+import { t, getLang, setLang, setCurrency, setFloors } from './i18n.js';
 import { state, set, subscribe, data, resetSession, logout } from './store.js';
 import { loginScreen } from './ui/auth.js';
 import * as S from './ui/screens.js';
@@ -66,10 +66,10 @@ function measureViewport() {
   document.documentElement.style.setProperty('--sab', gap > 8 ? '8px' : 'max(8px, env(safe-area-inset-bottom))');
 }
 measureViewport(); addEventListener('resize', measureViewport); addEventListener('orientationchange', () => setTimeout(measureViewport, 300));
-setLang(getLang()); setCurrency(data.project.currency);
+setLang(getLang()); setCurrency(data.project.currency); setFloors(data.project.floors);
 subscribe(render);
 import { detectServer } from './sync.js';
-window.addEventListener('isales:syncerror', ev => toast(`⚠️ التعديل ما اتحفظش على السيرفر (${ev.detail.status || ''} ${ev.detail.err || ''})`, true));
+window.addEventListener('isales:syncerror', ev => toast(`⚠️ لم يُحفظ التعديل على الخادم (${ev.detail.status || ''} ${ev.detail.err || ''})`, true));
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
 /* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */

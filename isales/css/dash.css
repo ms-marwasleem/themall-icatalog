@@ -122,3 +122,33 @@ table.dt td,table.dt th{text-align:start}input.dc,input.dc.n,.numin.sm{direction
 .fchip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px solid var(--c);color:var(--text);background:transparent;font-size:max(1.3rem,12px)}
 .fchip b{font-weight:600}
 .frow{display:flex;flex-direction:column;gap:8px;padding:8px 0}.frow>span{font-weight:600}
+
+/* ---- pie charts, clickable cards, clients tab ---- */
+.pie{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
+.pie-svg{width:12rem;height:12rem;min-width:100px;min-height:100px;flex:0 0 auto}
+.pie-c{fill:var(--text);font-size:20px;font-family:inherit}
+.pie-lg{flex:1 1 14rem;display:flex;flex-direction:column;gap:.6rem;min-width:0}
+.pie-i{display:grid;grid-template-columns:1rem minmax(0,1fr) auto;gap:.8rem;align-items:center;font-size:max(1.4rem,12px)}
+.pie-i i{width:1rem;height:1rem;border-radius:50%}.pie-i span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}.pie-i b{font-weight:400;color:var(--text)}
+.pie-i.pick{cursor:pointer}
+.kbtn{font:inherit;color:inherit;text-align:start;cursor:pointer}
+.kbtn.static{cursor:default}
+.kbtn:not(.static):hover{border-color:var(--gold)}
+.kbtn.on{outline:2px solid var(--gold);background:rgba(226,188,112,.1)}
+.fnote{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;color:var(--gold);font-size:max(1.4rem,12px)}
+.phones{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}.phones a{color:var(--gold)}.phones a.wa{opacity:.85;font-size:.9em}
+.stp i{display:inline-block;width:.9rem;height:.9rem;border-radius:50%;background:var(--sc);margin-inline-end:.6rem}
+.stsel{border-inline-start:.4rem solid var(--sc)}
+td.moved input{border-color:var(--gold)}
+.cbar{gap:1rem;flex-wrap:wrap}
+.calerts{display:flex;flex-direction:column;gap:1rem}.calerts .card2.alert b{color:var(--gold)}
+.ccell{display:flex;gap:1rem;align-items:center}
+.fcell{display:flex;flex-direction:column;gap:.3rem}.fcell.late input{border-color:#DE5454}.fcell .tag{color:#DE5454;font-weight:400;font-size:max(1.2rem,11px)}.fcell small{opacity:.7}
+.tl{display:flex;flex-direction:column;gap:1.2rem;max-height:55vh;overflow:auto;padding-inline-end:.4rem}
+.tli{display:grid;grid-template-columns:1rem 1fr;gap:1rem}.tli>i{width:.8rem;height:.8rem;border-radius:50%;background:var(--gold);margin-top:.6rem}.tli small{display:block;opacity:.65;margin-top:.2rem}
+.srcs{display:flex;flex-direction:column;gap:.8rem}.srow{display:flex;gap:.8rem;align-items:center}.srow input{flex:1;min-width:0}
+a.pill{text-decoration:none;display:inline-flex;align-items:center}
+@media (max-width:760px){.pie-svg{width:10rem;height:10rem}}
+.dt td .acts{flex-wrap:nowrap}.phones a,.dc[dir=ltr]{direction:ltr;unicode-bidi:isolate}
+.calerts .card2.alert{flex-wrap:wrap}.calerts .card2.alert span{font-size:max(1.5rem,13px);color:var(--text);flex:1 1 12rem}
+.drow{cursor:grab}.drow:active{cursor:grabbing}

@@ -3,6 +3,7 @@ import { db, listPriceOf } from '../../data/db.js';
 import { dt } from './dt.js';
 import { pendingFor } from './approvals.js';
 import { t } from '../../i18n.js';
+import { fmtDate } from '../../core/date.js';
 
 const nf = n => Math.round(n).toLocaleString('en-US');
 const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : nf(n);
@@ -14,7 +15,7 @@ export function overview({ user, go }) {
   const floors = db.project.floors.map(f => { const us = units.filter(u => u.floor === f.code);
     return h('div.frow', {}, h('span', {}, T.floorNames[f.code]), h('div.fchips', {}, ['available', 'reserved', 'sold'].map(s => h('span.fchip.st-' + s, {}, D.st[s] + ' ', h('b.num', {}, String(us.filter(u => u.status === s).length)))))); });
   const pend = pendingFor(user);
-  const recent = db.audit.slice(0, 8).map(a => h('div.rec', {}, h('b', {}, D.au.acts[a.action] || a.action), h('span', {}, `${a.target} · ${a.byName}`), h('em.num', {}, new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))));
+  const recent = db.audit.slice(0, 8).map(a => h('div.rec', {}, h('b', {}, D.au.acts[a.action] || a.action), h('span', {}, `${a.target} · ${a.byName}`), h('em.num', {}, fmtDate(a.at, true))));
   return h('div.ovw', {}, kpis,
     h('div.card2', {}, h('h4', {}, D.ov.byFloor), floors),
     pend ? h('button.card2.alert', { onclick: () => go('audit') }, h('b', {}, D.ov.pending), h('span.num', {}, String(pend)), h('i', {}, D.ov.open + ' ›')) : null,
