@@ -69,6 +69,12 @@ export function location(content) {
       ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind] || 'pin') }), h('span', {}, lmName(l)))),
       h('div.pin', { style: { left: pin.x + '%', top: pin.y + '%' } }, h('div.c', { style: { backgroundImage: 'url(assets/photos/cover.webp)' } }), h('span', {}, P.name)),
       lm ? h('div.dist', { style: { left: lm.x + '%', top: lm.y + '%' } }, T.by_car(lm.km, lm.min)) : null);
+    const dist = stage.querySelector('.dist');
+    if (dist) requestAnimationFrame(() => { // keep the info popup inside the map
+      const W = stage.clientWidth, H = stage.clientHeight, w = dist.offsetWidth, hh = dist.offsetHeight, m = 6;
+      dist.style.left = Math.max(m, Math.min(dist.offsetLeft, W - w - m)) + 'px';
+      dist.style.top = Math.max(m, Math.min(dist.offsetTop, H - hh - m)) + 'px';
+    });
     panel.replaceChildren(h('div.swap', {}, h('div.ph', {}, h('h2', {}, T.nearby)), h('div.rows', {}, P.landmarks.map(l =>
       h('button.lm-row' + (l.id === sel ? '.on' : ''), { onclick: () => { sel = l.id; draw(); } }, h('span', { html: icon(KM[l.kind] || 'pin') }), lmName(l), h('span.d.num', {}, `${l.km} ${T.by_car(0, 0).includes('كم') ? 'كم' : 'km'}`))))));
   }

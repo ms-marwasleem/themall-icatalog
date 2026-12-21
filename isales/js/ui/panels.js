@@ -146,6 +146,7 @@ export function unitPanel(code, mode) {
     const box = h('div.cpbox' + (state.cpOpen ? '.open' : ''), {}, h('div.cpin', {}, customBuilder(u, code)));
     const btn = h('button.btn.cpbtn' + (state.cpOpen ? '.on' : ''), { onclick: () => { state.cpOpen = !state.cpOpen; box.classList.toggle('open', state.cpOpen); btn.classList.toggle('on', state.cpOpen); btn.querySelector('span').textContent = state.cpOpen ? T.customClose : T.customOpen; } },
       h('span', {}, state.cpOpen ? T.customClose : T.customOpen), h('i.chev'));
+    if (state.cpScroll) { state.cpScroll = false; setTimeout(() => btn.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
     return [btn, box];
   })() : null;
   wrap.append(...flat(unitHead(u, code),
@@ -173,7 +174,6 @@ export function shortlistPanel() {
       h('div.ent', {}, orderedPicks(plansOf(it.code)).map(e => { const i = entryInfo(u, e); const isC = e.id === 'custom'; return h('div.er' + (isC ? '.er-edit' : ''), isC ? { onclick: () => document.dispatchEvent(new CustomEvent('isales:editcustom', { detail: it.code })) } : {}, h('span', {}, `${i.name} · ${i.sub}`, isC ? ' ✎' : ''), h('b.num', {}, money(i.q.total))); })),
       h('button.rm', { onclick: () => toggleShort(it.code) }, '✕')));
   }
-  wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn', { disabled: !list.length, onclick: () => openComparison('mail') }, T.sendEmail),
-    h('button.btn.teal', { disabled: !list.length, onclick: () => openComparison('wa') }, T.sendWa)));
+  wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn.teal', { disabled: !list.length, onclick: () => openComparison() }, T.sendClient)));
   return wrap;
 }
