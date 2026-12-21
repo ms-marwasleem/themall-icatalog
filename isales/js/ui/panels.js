@@ -173,7 +173,6 @@ export function shortlistPanel() {
       h('div.ent', {}, orderedPicks(plansOf(it.code)).map(e => { const i = entryInfo(u, e); const isC = e.id === 'custom'; return h('div.er' + (isC ? '.er-edit' : ''), isC ? { onclick: () => document.dispatchEvent(new CustomEvent('isales:editcustom', { detail: it.code })) } : {}, h('span', {}, `${i.name} · ${i.sub}`, isC ? ' ✎' : ''), h('b.num', {}, money(i.q.total))); })),
       h('button.rm', { onclick: () => toggleShort(it.code) }, '✕')));
   }
-  wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn', { disabled: !list.length, onclick: () => openComparison('mail') }, T.sendEmail),
-    h('button.btn.teal', { disabled: !list.length, onclick: () => openComparison('wa') }, T.sendWa)));
+  wrap.append(h('div.btn-row', { style: { marginTop: 'auto' } }, h('button.btn.teal', { disabled: !list.length, onclick: () => openComparison() }, T.sendClient)));
   return wrap;
 }
