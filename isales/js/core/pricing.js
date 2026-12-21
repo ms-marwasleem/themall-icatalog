@@ -44,6 +44,6 @@ export function customQuote(unit, cp, cfg, frequencies) {
 /** Max allowed value of ONE extra payment (EGP) given the admin limits. */
 export function maxExtraAmt(unit, cp, cfg) {
   const total = customTotal(unit, cp, cfg), n = cp.years * cfg.extras.perYear[cp.extra.kind];
-  return Math.floor(Math.min(total * cfg.extras.maxPctEach / 100, total * cfg.extras.maxTotalPct / 100 / n));
+  return Math.floor(total / n);
 }
 export const defaultCustom = cfg => ({ years: Math.round((cfg.years.min + cfg.years.max) / 2), downMode: 'pct', downPct: cfg.down.def, downAmt: 0, freq: cfg.frequencies[0], extra: null });

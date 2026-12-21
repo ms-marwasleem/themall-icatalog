@@ -58,4 +58,7 @@ subscribe(render);
 import { detectServer } from './sync.js';
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
+/* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */
+const warm = () => { const g = data.geometry, files = ['assets/photos/map.webp', ...Object.keys(g).map(f => `assets/plan-bg/${f}.webp`), ...Object.values(data.units).map(u => `assets/plans/${u.code}.png`)]; files.forEach(f => { const i = new Image(); i.decoding = 'async'; i.src = f; }); };
+if (data.user) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(warm, { timeout: 4000 });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

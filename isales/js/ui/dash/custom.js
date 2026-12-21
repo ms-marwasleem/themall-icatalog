@@ -15,11 +15,11 @@ export function customPage({ user, redraw }) {
   const ex = []; for (let y = cfg.years.min; y <= Math.min(cfg.years.max, cfg.years.min + 9); y++) ex.push(y === 1 ? C.year1 : C.yearEx(y, Math.round(cfg.yearPct * (y - 1) * 100) / 100));
   return h('div.cpage', {}, h('div.sub', {}, C.intro),
     h('div.card2', {}, h('h4', {}, C.yearsT), h('div.sub.dim', {}, C.yearsHint),
-      h('div.plbody', {}, fld(C.yearsMin, numIn(cfg.years.min, v => save(c => c.years.min = Math.round(v)), { w: '8rem' })), fld(C.yearsMax, numIn(cfg.years.max, v => save(c => c.years.max = Math.round(v)), { w: '8rem' })))),
-    h('div.card2', {}, h('h4', {}, C.yearT), h('div.plbody', {}, fld(C.yearPct, numIn(cfg.yearPct, v => save(c => c.yearPct = v), { suffix: '%' }))), h('div.sub.dim', {}, C.yearHint), h('div.sub.dim', {}, ex.join('  ·  '))),
-    h('div.card2', {}, h('h4', {}, C.down), h('div.plbody', {}, fld(C.min, numIn(cfg.down.min, v => save(c => c.down.min = v), { suffix: '%' })), fld(C.max, numIn(cfg.down.max, v => save(c => c.down.max = v), { suffix: '%' })), fld(C.def, numIn(cfg.down.def, v => save(c => c.down.def = v), { suffix: '%' }))),
+      h('div.plbody', {}, fld(C.yearsMin, numIn(cfg.years.min, v => save(c => c.years.min = Math.round(v)), { w: '8rem' })), fld(C.yearsMax, numIn(cfg.years.max, v => save(c => c.years.max = Math.round(v)), { w: '8rem' }))),
+      h('h4', {}, C.yearT), h('div.plbody', {}, fld(C.yearPct, numIn(cfg.yearPct, v => save(c => c.yearPct = v), { suffix: '%' }))), h('div.sub.dim', {}, C.yearHint), h('div.sub.dim', {}, ex.join('  ·  '))),
+    h('div.card2', {}, h('h4', {}, C.down), h('div.sub.dim', {}, C.downIntro), h('div.plbody', {}, fld(C.downMin, numIn(cfg.down.min, v => save(c => c.down.min = v), { suffix: '%' })), fld(C.downMax, numIn(cfg.down.max, v => save(c => c.down.max = v), { suffix: '%' })), fld(C.def, numIn(cfg.down.def, v => save(c => c.down.def = v), { suffix: '%' }))),
       h('h4', {}, C.downDropT), h('div.plbody', {}, fld(C.downDropA, numIn(cfg.downDrop.perPct, v => save(c => c.downDrop.perPct = v), { suffix: '%' })), fld(C.downDropB, numIn(cfg.downDrop.dropPct, v => save(c => c.downDrop.dropPct = v), { suffix: '%' }))), h('div.sub.dim', {}, C.downDropHint)),
     h('div.card2', {}, h('h4', {}, C.freq), h('div.sub.dim', {}, C.freqHint), checks(FREQ, cfg.frequencies, f => P.freqs[f], (c, v) => { c.frequencies = v; })),
-    h('div.card2', {}, h('h4', {}, C.extras), h('div.sub.dim', {}, C.extrasHint), h('div.sub', {}, C.kinds), checks(KINDS, cfg.extras.kinds, kindLbl, (c, v) => { c.extras.kinds = v; }),
-      h('div.plbody', {}, fld(C.maxEach, numIn(cfg.extras.maxPctEach, v => save(c => c.extras.maxPctEach = v), { suffix: '%' })), fld(C.maxTotal, numIn(cfg.extras.maxTotalPct, v => save(c => c.extras.maxTotalPct = v), { suffix: '%' })))))
+    h('div.card2', {}, h('h4', {}, C.extras), h('div.sub.dim', {}, C.extrasHint), h('div.sub', {}, C.kinds), checks(KINDS, cfg.extras.kinds, kindLbl, (c, v) => { c.extras.kinds = v; }))
+)
 }

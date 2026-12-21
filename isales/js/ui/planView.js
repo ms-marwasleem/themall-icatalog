@@ -21,11 +21,14 @@ function loadMask(code) {
 
 /** Surroundings: thin light-blue street lines + small names on the four sides of the plan; the mall front side also says "Mall front". Names come from the dashboard (project.plan.streets). */
 function marks(vx, vy, vw, vh) {
-  const pl = data.project.plan || {}, side = pl.frontSide || 'bottom', st = pl.streets || {};
+  const pl = data.project.plan || {}, side = pl.frontSide || 'bottom', st0 = pl.streets || {};
+  /* Streets are named relative to the mall (front / back / its right / its left, seen when facing the front from outside); map them onto the plan sides. */
+  const MAP = { bottom: { bottom: 'front', top: 'back', right: 'right', left: 'left' }, top: { top: 'front', bottom: 'back', left: 'right', right: 'left' }, left: { left: 'front', right: 'back', bottom: 'right', top: 'left' }, right: { right: 'front', left: 'back', top: 'right', bottom: 'left' } }[side] || {};
+  const st = {}; for (const sd of ['top', 'bottom', 'left', 'right']) st[sd] = st0[MAP[sd]] || {};
   const pad = sd => (sd === side ? 155 : 112), P = { top: pad('top'), bottom: pad('bottom'), left: pad('left'), right: pad('right') };
   const view = [vx - P.left, vy - P.top, vw + P.left + P.right, vh + P.top + P.bottom];
   const node = s('g', { class: 'pmarks', fill: '#9CC8F2', stroke: 'none', opacity: .75 }), FS = 34, COL = '#9CC8F2';
-  const txt = (cls, x, y, str, rot) => s('text', { class: 'pm-t ' + cls, x, y, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 300, 'letter-spacing': .4, fill: COL, ...(rot ? { transform: `rotate(${rot} ${x} ${y})` } : {}) }, document.createTextNode(str));
+  const txt = (cls, x, y, str, rot) => s('text', { class: 'pm-t ' + cls, x, y, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 300, fill: COL, direction: cls === 'lg-ar' ? 'rtl' : 'ltr', ...(rot ? { transform: `rotate(${rot} ${x} ${y})` } : {}) }, document.createTextNode(str));
   const both = (x, y, ar, en, rot) => [txt('lg-ar', x, y, ar, rot), txt('lg-en', x, y, en, rot)];
   const cx = vx + vw / 2, cy = vy + vh / 2;
   for (const sd of ['top', 'bottom', 'left', 'right']) {
