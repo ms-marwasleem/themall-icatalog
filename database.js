@@ -76,7 +76,12 @@ const ThaMallDB = (() => {
      */
     async function load() {
         // Read local cache instantly
-        const cached = _cacheRead();
+        let cached = _cacheRead();
+        // First visit (no cache yet): wait for the real server data so pages never paint the bundled defaults (all-green bug)
+        if (!cached) {
+            await _backgroundSync(true);
+            cached = _cacheRead();
+        }
         const initialData = cached || _defaults();
         _lastSource = cached ? 'cache' : 'default';
 
@@ -94,11 +99,11 @@ const ThaMallDB = (() => {
     /**
      * Silent, non-blocking background sync with the Netlify Blobs Cloud Storage
      */
-    async function _backgroundSync() {
+    async function _backgroundSync(force) {
         if (_syncInProgress) return;
         
         // Rate limit background sync to once every 10 seconds unless forced
-        if (Date.now() - _lastSyncTime < 10000) {
+        if (!force && Date.now() - _lastSyncTime < 10000) {
             return;
         }
 
@@ -256,6 +261,28 @@ const ThaMallDB = (() => {
         }
     }
 
+
+    // ── PLAN PRICING (same rules as iSALES; plans come from the shared dashboard) ──
+    const PER_YEAR = { quarterly: 4, semi: 2, yearly: 1 };
+    const FREQ_AR  = { monthly: 'القسط الشهري', quarterly: 'القسط الربع سنوي', semi: 'القسط النصف سنوي', yearly: 'القسط السنوي', none: 'القسط' };
+    function calcPlan(plan, ppm, area, data) {
+        const total = Math.round((+ppm || 0) * (+area || 0));
+        const m = data && data.maintenance;
+        const maint = m && m.on ? { amt: m.type === 'amt' ? Math.round(m.amt || 0) : Math.round(total * (m.pct || 0) / 100), pct: m.type === 'pct' ? m.pct : null, due: m.due || '' } : null;
+        if (plan.kind === 'cash') return { total, down: total, rest: 0, count: 0, inst: 0, freq: 'none', payments: [], payTotal: 0, maint, cash: true };
+        const down = Math.round(total * (plan.down || 0) / 100);
+        let pays = (plan.payments || []).map(x => {
+            const count = x.mode === 'every' ? Math.max(1, plan.years * (PER_YEAR[x.every] || 1)) : 1;
+            return { name: x.name || 'دفعة', due: x.due || '', count, each: x.type === 'amt' ? Math.round(x.amt || 0) : Math.round(total * (x.pct || 0) / 100) };
+        });
+        if (!pays.length && plan.yearly > 0) pays = [{ name: 'دفعة سنوية', due: '', count: plan.years, each: Math.round(total * plan.yearly / 100) }];
+        const payTotal = pays.reduce((s, x) => s + x.each * x.count, 0), rest = Math.max(0, total - down - payTotal);
+        const freq = plan.freq || 'monthly', fm = (data && data.frequencies) || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 };
+        const count = freq === 'none' ? 0 : plan.years * (fm[freq] || 12);
+        return { total, down, rest, count, inst: count ? Math.round(rest / count) : 0, freq, payments: pays, payTotal, maint, cash: false };
+    }
+    function planLabel(plan) { return plan.kind === 'cash' ? 'كاش' : `${plan.years} سنوات - ${plan.down}% مقدم`; }
+
     // ── DEFAULT DATA ────────────────────────────────────────────────────────
     function _defaults() {
         return {
@@ -358,7 +385,7 @@ const ThaMallDB = (() => {
     }
 
     return { 
-        load, save, isOnline, getSyncStatus, getCacheTime, ping,
+        load, save, isOnline, getSyncStatus, getCacheTime, ping, calcPlan, planLabel, FREQ_AR,
         LOCAL_KEY, on: (ev, cb) => {
             if (window._listeners && window._listeners[ev]) window._listeners[ev].push(cb);
         } 

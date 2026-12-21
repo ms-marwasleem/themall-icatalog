@@ -243,6 +243,19 @@ document.addEventListener('DOMContentLoaded', async () => {
             : unit.categories.split(',').map(c => c.trim()).filter(Boolean);
     }
 
+    /** (Re)paint every unit with its current status colour. Called on first draw AND whenever fresh data arrives. */
+    function applyStatuses() {
+        if (!svgEl) return;
+        const prefix = document.title.includes('1st') ? 'F-' : 'G-';
+        svgEl.querySelectorAll(`[id^="${prefix}"]`).forEach(el => {
+            const unit = (catalogData.units || {})[el.id];
+            if (!unit) return;
+            const status = unit.status || 'متاح';
+            el.classList.remove('status-available', 'status-reserved', 'status-sold');
+            el.classList.add(status === 'متاح' ? 'status-available' : status === 'مباع' ? 'status-sold' : 'status-reserved');
+        });
+    }
+
     // ── SVG SETUP ─────────────────────────────────────────────────────────────
     // The G-/F- elements are <use>→<image> PNG stamps placed at their unit's
     // exact floor coordinates. Opacity and color are styled based on status.
@@ -308,15 +321,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         svgEl.prepend(style);
 
         // Assign status classes to the SVG unit stamps based on their status in catalogData
+        applyStatuses();
         const prefix = document.title.includes('1st') ? 'F-' : 'G-';
         svgEl.querySelectorAll(`[id^="${prefix}"]`).forEach(el => {
-            const unit = catalogData.units[el.id];
-            if (unit) {
-                const status = unit.status || 'متاح';
-                el.classList.remove('status-available', 'status-reserved', 'status-sold');
-                el.classList.add(status === 'متاح' ? 'status-available' : status === 'مباع' ? 'status-sold' : 'status-reserved');
-            }
-            
             el.addEventListener('click', e => {
                 e.stopPropagation();
                 onUnitClick(el.id);
@@ -654,37 +661,37 @@ document.addEventListener('DOMContentLoaded', async () => {
                             <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">الخطة</th>
                             <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">سعر المتر</th>
                             <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">قيمة المقدم</th>
-                            <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">دفعة سنوية</th>
+                            <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">دفعات إضافية</th>
                             <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">إجمالي السعر</th>
-                            <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; text-align: center; font-size: clamp(0.6rem, 1.2vw, 0.95rem);">القسط الشهري</th>
+                            <th style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; background: #f8f9fa; color: var(--text-muted); font-weight: 600; font-size: clamp(0.6rem, 1.2vw, 0.95rem);text-align: center;">القسط</th>
                         </tr>
                     </thead>
                     <tbody>
         `;
 
+        const TD = 'padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; font-family: \'Outfit\', sans-serif; font-weight: 600; color: var(--page-text); font-size: clamp(0.65rem, 1.3vw, 1.05rem);';
+        const n = v => 'EGP ' + Math.round(v).toLocaleString();
+        let maintNote = '';
         (catalogData.plans || []).forEach(plan => {
-            const ppm   = (catalogData.prices[unit.position]?.[plan.id]) || 0;
-            const total = ppm * unit.area;
-            const down  = total * (plan.down / 100);
-            const rem   = total - down;
-            const yr    = total * (plan.yearly / 100);
-            const mo    = (rem - yr * plan.years) / (plan.years * 12);
-
+            const ppm = (catalogData.prices[unit.position]?.[plan.id]) || 0;
+            const c   = ThaMallDB.calcPlan(plan, ppm, unit.area, catalogData);
+            if (c.maint && !maintNote) maintNote = `<div style="margin-top:12px;padding:10px 14px;border-radius:8px;background:rgba(197,160,89,.12);color:var(--primary-color);font-weight:700;font-size:clamp(0.65rem,1.3vw,1rem);text-align:right;">وديعة الصيانة: ${n(c.maint.amt)}${c.maint.pct ? ' (' + c.maint.pct + '%)' : ''}${c.maint.due ? ' - ' + c.maint.due : ''} - تُدفع إضافة على سعر الوحدة</div>`;
+            const extras = c.payments.length ? c.payments.map(x => `${x.name}: ${n(x.each)}${x.count > 1 ? ' × ' + x.count : ''}`).join('<br>') : 'لا يوجد';
             gridHTML += `
-                <tr style="border-bottom: 1px solid #eee; transition: background 0.2s;" onmouseover="this.style.background='rgba(223, 168, 67, 0.05)'" onmouseout="this.style.background='none'">
+                <tr style="border-bottom: 1px solid #eee;">
                     <td style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; vertical-align: middle;">
                         <div style="font-weight: 700; color: var(--primary-color); font-size: clamp(0.7rem, 1.4vw, 1.1rem); margin-bottom: 4px;">${plan.name}</div>
-                        <div style="display: inline-block; padding: 2px 6px; background: rgba(197, 160, 89, 0.1); color: var(--accent-color); border-radius: 20px; font-size: clamp(0.55rem, 1vw, 0.85rem); font-weight: 600; white-space: nowrap;">${plan.years} سنوات - ${plan.down}% مقدم</div>
+                        <div style="display: inline-block; padding: 2px 6px; background: rgba(197, 160, 89, 0.1); color: var(--accent-color); border-radius: 20px; font-size: clamp(0.55rem, 1vw, 0.85rem); font-weight: 600; white-space: nowrap;">${ThaMallDB.planLabel(plan)}</div>
                     </td>
-                    <td style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; font-family: 'Outfit', sans-serif; font-weight: 600; color: var(--page-text); font-size: clamp(0.65rem, 1.3vw, 1.05rem);">EGP ${ppm.toLocaleString()}</td>
-                    <td style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; font-family: 'Outfit', sans-serif; font-weight: 600; color: var(--page-text); font-size: clamp(0.65rem, 1.3vw, 1.05rem);">EGP ${Math.round(down).toLocaleString()}</td>
-                    <td style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; font-family: 'Outfit', sans-serif; font-weight: 600; color: var(--page-text); font-size: clamp(0.65rem, 1.3vw, 1.05rem);">${plan.yearly > 0 ? 'EGP ' + Math.round(yr).toLocaleString() : 'لا يوجد'}</td>
-                    <td style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; font-family: 'Outfit', sans-serif; font-weight: 800; color: var(--primary-color); font-size: clamp(0.65rem, 1.3vw, 1.2rem);">EGP ${Math.round(total).toLocaleString()}</td>
+                    <td style="${TD}">${n(ppm)}</td>
+                    <td style="${TD}">${n(c.down)}</td>
+                    <td style="${TD}">${extras}</td>
+                    <td style="${TD} font-weight:800; color: var(--primary-color);">${n(c.total)}</td>
                     <td style="padding: clamp(5px, 1vw, 15px); border: 1px solid #eee; text-align: center; vertical-align: middle;">
-                        <div style="background: var(--primary-color); color: #fff; border-radius: 8px; padding: clamp(4px, 1vw, 8px) clamp(8px, 1.5vw, 15px); display: inline-block;">
-                            <div style="font-size: clamp(0.5rem, 0.9vw, 0.75rem); opacity: 0.8; margin-bottom: 2px; white-space: nowrap;">القسط الشهري</div>
-                            <div style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: clamp(0.65rem, 1.3vw, 1.25rem); white-space: nowrap;">EGP ${Math.round(mo).toLocaleString()}</div>
-                        </div>
+                        ${c.cash ? '<span style="font-weight:700;color:var(--primary-color)">دفعة واحدة</span>' : `<div style="background: var(--primary-color); color: #fff; border-radius: 8px; padding: clamp(4px, 1vw, 8px) clamp(8px, 1.5vw, 15px); display: inline-block;">
+                            <div style="font-size: clamp(0.5rem, 0.9vw, 0.75rem); opacity: 0.8; margin-bottom: 2px; white-space: nowrap;">${ThaMallDB.FREQ_AR[c.freq] || 'القسط'}</div>
+                            <div style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: clamp(0.65rem, 1.3vw, 1.25rem); white-space: nowrap;">${n(c.inst)}</div>
+                        </div>`}
                     </td>
                 </tr>
             `;
@@ -694,7 +701,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     </tbody>
                 </table>
             </div>
-        `;
+        ` + maintNote;
         modalPlansGrid.innerHTML = gridHTML;
         plansModal.classList.add('active');
     }
@@ -703,6 +710,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('storage', async e => {
         if (e.key === CACHE_KEY + '_ping' || e.key === CACHE_KEY) {
             await loadData();
+            applyStatuses();
             renderTable();
             renderChips();
             resetAll();
@@ -713,6 +721,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('thaMallRemoteUpdate', async () => {
         console.log('[floor.js] Remote update received, refreshing data...');
         await loadData();
+        applyStatuses();
         renderTable();
         renderChips();
         resetAll(false); // Don't clear selected unit if possible

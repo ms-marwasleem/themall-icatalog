@@ -568,7 +568,7 @@
                 card.innerHTML = `
                     <div class="plan-header">
                         <h2>${plan.name}</h2>
-                        <span class="downpayment-main">${plan.years} سنوات - ${plan.down}% مقدم</span>
+                        <span class="downpayment-main">${ThaMallDB.planLabel(plan)}</span>
                     </div>
                     <div class="plan-body">
                         <ul class="plan-stats">
@@ -582,8 +582,8 @@
                             </li>
 
                             <li class="stat-item">
-                                <span class="stat-label">دفعة سنوية</span>
-                                <span class="stat-value" id="val-yearly-${plan.id}">${plan.yearly > 0 ? plan.yearly + '%' : 'لا يوجد'}</span>
+                                <span class="stat-label">دفعات إضافية</span>
+                                <span class="stat-value" id="val-yearly-${plan.id}">-</span>
                             </li>
                         </ul>
                     </div>
@@ -591,7 +591,7 @@
                         <span class="total-label">إجمالي السعر</span>
                         <div class="total-price-value" id="val-total-${plan.id}">-</div>
                         <div class="monthly-box" id="pill-monthly-${plan.id}">
-                            <span class="monthly-label">القسط الشهري</span>
+                            <span class="monthly-label" id="lbl-monthly-${plan.id}">القسط الشهري</span>
                             <div class="monthly-value" id="val-monthly-${plan.id}">-</div>
                         </div>
                     </div>
@@ -633,25 +633,21 @@
             }
 
             const pricePerMeter = (catalogData.prices[unit.position] && catalogData.prices[unit.position][plan.id]) ? catalogData.prices[unit.position][plan.id] : 0;
-            const totalPrice = pricePerMeter * unit.area;
-            const downpaymentValue = totalPrice * (plan.down / 100);
-            
-            const remainingAmount = totalPrice - downpaymentValue;
-            const yearlyValue = totalPrice * (plan.yearly / 100);
-            const totalYearlyOverYears = yearlyValue * plan.years;
-            const monthlyInstallment = (remainingAmount - totalYearlyOverYears) / (plan.years * 12);
+            const c = ThaMallDB.calcPlan(plan, pricePerMeter, unit.area, catalogData);
+            const n = v => Math.round(v).toLocaleString() + ' EGP';
 
-            totalEl.textContent = totalPrice.toLocaleString() + ' EGP';
-            downEl.textContent = downpaymentValue.toLocaleString() + ' EGP';
-            priceMeterEl.textContent = pricePerMeter.toLocaleString() + ' EGP';
-            
-            if (plan.yearly > 0) {
-                yearlyEl.textContent = yearlyValue.toLocaleString() + ' EGP (' + plan.yearly + '%)';
-            } else {
-                yearlyEl.textContent = 'لا يوجد';
-            }
+            totalEl.textContent = n(c.total);
+            downEl.textContent = n(c.down);
+            priceMeterEl.textContent = n(pricePerMeter);
+            yearlyEl.innerHTML = c.payments.length ? c.payments.map(x => `${x.name}: ${n(x.each)}${x.count > 1 ? ' × ' + x.count : ''}`).join('<br>') : 'لا يوجد';
+            // Maintenance deposit (paid on top of the price when enabled in the dashboard)
+            let mEl = document.getElementById('maint-' + planId);
+            if (!mEl) { mEl = document.createElement('div'); mEl.id = 'maint-' + planId; mEl.style.cssText = 'margin-top:8px;font-size:.8em;opacity:.85;text-align:center;'; totalEl.parentNode.appendChild(mEl); }
+            mEl.textContent = c.maint ? `+ وديعة صيانة ${n(c.maint.amt)}${c.maint.due ? ' (' + c.maint.due + ')' : ''}` : '';
 
-            monthlyVal.textContent = Math.round(monthlyInstallment).toLocaleString() + ' EGP';
+            if (c.cash) { monthlyBox.style.display = 'none'; return; }
+            document.getElementById('lbl-monthly-' + planId).textContent = ThaMallDB.FREQ_AR[c.freq] || 'القسط';
+            monthlyVal.textContent = n(c.inst);
             monthlyBox.style.display = 'block';
         }
 
