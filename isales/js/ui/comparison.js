@@ -5,6 +5,7 @@ import { money } from '../core/format.js';
 import { miniPlan, planThumb } from './planView.js';
 import { compass } from './compass.js';
 import { logQuote, discountPct } from '../data/db.js';
+import { choiceDlg } from './dialog.js';
 import { entryInfo, FREQ, orderedPicks, locLabel } from './planinfo.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
@@ -64,12 +65,19 @@ export function openComparison(channel) {
   const ready = buildPdf().then(blob => ({ blob, file: new File([blob], fname, { type: 'application/pdf' }) })); ready.catch(() => {});
   const busy = { v: false };
   const fallback = (blob, kind) => { const a = h('a', { href: URL.createObjectURL(blob), download: fname }); document.body.append(a); a.click(); a.remove(); toast(T.pdfSaved);
-    location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`; };
+    if (kind === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    else location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`; };
+  // Computers: the browser can't attach the file to WhatsApp/mail by itself, so offer WhatsApp / e-mail / system share and save the PDF for attaching.
+  const desktop = !matchMedia('(pointer:coarse)').matches;
+  function pickDesktop() {
+    choiceDlg(T.sendClient, [{ label: T.sendWa, value: 'wa', cls: 'teal' }, { label: T.sendEmail, value: 'mail' }, { label: T.sendOther, value: 'share' }], k => send(k));
+  }
   async function send(kind) {
     if (busy.v) return; busy.v = true; const wait = h('div.toast', {}, T.preparing); document.body.append(wait);
     try {
       const { blob, file } = await ready;
-      if (navigator.canShare?.({ files: [file] })) {
+      if (kind === 'wa' || kind === 'mail') fallback(blob, kind);
+      else if (navigator.canShare?.({ files: [file] })) {
         try { await navigator.share({ files: [file], text: msg, title: msg }); }
         catch (e) { if (e?.name === 'AbortError') throw e; fallback(blob, kind); }
       } else fallback(blob, kind);
@@ -80,6 +88,6 @@ export function openComparison(channel) {
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
     h('div.sheet', {}, h('header', {}, h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u))))),
-      h('footer', {}, h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: () => send('share') }, T.sendClient))));
+      h('footer', {}, h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: () => desktop ? pickDesktop() : send('share') }, T.sendClient))));
   document.body.append(bg);
 }
