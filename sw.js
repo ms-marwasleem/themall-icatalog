@@ -194,7 +194,7 @@ async function networkFirst(request, cacheBust = false) {
 
     try {
         const networkRes = await fetch(fetchRequest);
-        if (networkRes.ok) {
+        if (networkRes.ok && !networkRes.redirected) {
             // Save to cache without the timestamp in the key
             cache.put(request, networkRes.clone());
         }
