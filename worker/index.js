@@ -83,7 +83,7 @@ async function authorize(env, actor, cur, inc) {
     for (const k of ['id', 'role', 'active', 'perms', 'createdAt']) if (!same(rest[k], old[k])) return 'denied';
     if (rest.email !== old.email && old.email) return 'denied';
     if (password != null) {
-      if (typeof password !== 'string' || password.length < 6) return 'pwShort';
+      if (typeof password !== 'string' || password.length < 4) return 'pwShort';
       if (!old.mustChange && !(await checkPw(env, actor.id, oldPassword))) return 'oldWrong';
     }
   }
@@ -107,7 +107,7 @@ async function authorize(env, actor, cur, inc) {
 /** Store a validated doc: move plain passwords into the hashed table, keep them out of the document. */
 async function persist(env, actor, cur, inc, rev) {
   const pwSets = [];
-  inc.users = inc.users.map(({ password, oldPassword, ...u }) => { if (typeof password === 'string' && password.length >= 6) pwSets.push([u.id, password]); return u; });
+  inc.users = inc.users.map(({ password, oldPassword, ...u }) => { if (typeof password === 'string' && password.length >= 4) pwSets.push([u.id, password]); return u; });
   inc.resets = {}; inc.pendingEmail = {};
   const next = await putKV(env, 'isales', inc, rev);
   if (next == null) return null;

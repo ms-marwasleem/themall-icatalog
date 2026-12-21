@@ -116,3 +116,9 @@ table.dt td,table.dt th{text-align:start}input.dc,input.dc.n,.numin.sm{direction
 .iconopt{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--text);cursor:pointer}
 .iconopt:hover{background:rgba(255,255,255,.1)}.iconopt.on{border-color:#E2BC70;background:rgba(226,188,112,.15)}
 .iconopt .i{width:24px;height:24px}
+.iconpick.bare{height:2.6rem;width:2.6rem;min-width:36px;min-height:36px;padding:0;border:1px dashed rgba(226,188,112,.45);background:transparent;color:var(--gold);justify-content:center}
+.iconpick.bare .ic{display:grid;place-items:center}.iconpick.bare .ic .i,.iconpick.bare .ic svg{width:70%;height:70%}
+.fchips{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px solid var(--c);color:var(--text);background:transparent;font-size:max(1.3rem,12px)}
+.fchip b{font-weight:600}
+.frow{display:flex;flex-direction:column;gap:8px;padding:8px 0}.frow>span{font-weight:600}

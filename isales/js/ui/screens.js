@@ -63,7 +63,7 @@ export function location(content) {
   content.children[0].children[1].className = 'letters'; content.children[0].children[1].style.visibility = 'hidden';
   function draw() {
     const pin = P.mapPin, lm = P.landmarks.find(l => l.id === sel);
-    const route = lm ? (() => { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15; const len = 140;
+    const route = lm ? (() => { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15; const len = 6000;
       return s('svg', { class: 'route', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, s('path', { class: 'route-line', style: `--len:${len}`, 'vector-effect': 'non-scaling-stroke', d: `M${pin.x} ${pin.y} Q${mx} ${my} ${lm.x} ${lm.y}` })); })() : null;
     stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: `url(${data.project.mapImage || 'assets/photos/map.webp'})` } }), route, compass(0, 'map'),
       ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind] || 'pin') }), h('span', {}, lmName(l)))),

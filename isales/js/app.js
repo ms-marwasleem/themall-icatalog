@@ -4,6 +4,7 @@ import { t, getLang, setLang, setCurrency } from './i18n.js';
 import { state, set, subscribe, data, resetSession, logout } from './store.js';
 import { loginScreen } from './ui/auth.js';
 import * as S from './ui/screens.js';
+import { installButton } from './ui/install.js';
 import { shortlistPanel } from './ui/panels.js';
 
 const NAV = [['home', 'home'], ['gallery', 'image'], ['location', 'pin'], ['floors', 'layers'], ['calc', 'calc']];
@@ -19,7 +20,7 @@ function shell() {
   const content = h('div.content');
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
   const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
-    h('div.btools', {}, h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
+    h('div.btools', {}, installButton(), h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
       h('button.tbtn.sm.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع')));
   root.replaceChildren(h('div.app', {}, top, content, foot));
   return content;
@@ -32,6 +33,7 @@ function askReset() {
 }
 function go(route) { slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
 let slClose = null;
+document.addEventListener('isales:editcustom', ev => { const u = data.units[ev.detail]; if (!u) return; slClose?.(); set({ route: 'floors', floor: u.floor, selected: ev.detail, panel: 'price', cpOpen: true, showShortlist: false, fstatus: null, fact: null }); });
 /** Portrait phone: the shortlist opens as a full-page popup (X or tap outside closes it). */
 function shortlistPopup() {
   if (slClose) return slClose();

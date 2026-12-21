@@ -31,8 +31,8 @@ function northSetter(pr, save, P) {
 
 /** Icon chooser: a small button showing the current icon + a dropdown arrow; clicking opens a grid of icon shapes. */
 function iconPick(cur, onPick) {
-  const btn = h('button.iconpick', { type: 'button', onclick: e => { e.stopPropagation(); if (pop.isConnected) return close(); const r = btn.getBoundingClientRect();
-    pop.style.top = Math.min(r.bottom + 6, innerHeight - 170) + 'px'; pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 220)) + 'px'; document.body.append(pop); setTimeout(() => document.addEventListener('click', close, { once: true }), 0); } }, h('span.ic', { html: icon(cur) }), h('span.caret', {}, '▾'));
+  const btn = h('button.iconpick.bare', { type: 'button', onclick: e => { e.stopPropagation(); if (pop.isConnected) return close(); const r = btn.getBoundingClientRect();
+    pop.style.top = Math.min(r.bottom + 6, innerHeight - 170) + 'px'; pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 220)) + 'px'; document.body.append(pop); setTimeout(() => document.addEventListener('click', close, { once: true }), 0); } }, h('span.ic', { html: icon(cur) }));
   const close = () => pop.remove();
   const pop = h('div.iconpop', {}, FEAT_ICONS.map(k => h('button.iconopt' + (k === cur ? '.on' : ''), { type: 'button', onclick: () => { close(); onPick(k); }, html: icon(k) })));
   return btn;
@@ -53,10 +53,9 @@ export function projectPage({ user, redraw }) {
   const setLm = (id, patch) => save({ landmarks: pr.landmarks.map(x => x.id === id ? { ...x, ...patch, name: patch.name ? { ...x.name, ...patch.name } : x.name } : x) });
 
   /* ---- mall features ---- */
-  const featRow = x => h('div.payrow', {}, h('span.ic', { html: icon(x.icon) }),
+  const featRow = x => h('div.payrow', {}, iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
     txtIn(x.name?.ar || '', v => v.trim() ? setHl(x.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameAr }), txtIn(x.name?.en || '', v => v.trim() ? setHl(x.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameEn, dir: 'ltr' }),
     x.id === 'units' ? h('span.sub', {}, P.auto) : numIn(x.n, v => v >= 0 ? setHl(x.id, { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
-    iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
     h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.featDel, P.featDelMsg(nm(x)), D.delete)) return; done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } }, D.delete));
   const addFeat = () => formDlg(P.featAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'n', label: P.featN, type: 'number', value: 1 }, ],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.n >= 0)) return D.errors.numBad; const r = save({ highlights: [...pr.highlights, { id: uid('f'), icon: 'star', n: Math.round(v.n), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add });

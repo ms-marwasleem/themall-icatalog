@@ -11,8 +11,8 @@ export function overview({ user, go }) {
   const by = s => units.filter(u => u.status === s), sum = l => l.reduce((a, u) => a + listPriceOf(u), 0);
   const card = (label, n, sub, cls) => h('div.kpi' + (cls ? '.' + cls : ''), {}, h('div.kl', {}, label), h('div.kv.num', {}, String(n)), sub ? h('div.ks.num', {}, sub) : null);
   const kpis = h('div.kpis', {}, card(D.ov.units, units.length), ['available', 'reserved', 'sold'].map(s => card(D.st[s], by(s).length, `${compact(sum(by(s)))} ${cur}`, 'st-' + s)));
-  const floors = db.project.floors.map(f => { const us = units.filter(u => u.floor === f.code), n = us.length || 1;
-    return h('div.fbar', {}, h('span', {}, T.floorNames[f.code]), h('div.bar', {}, ['available', 'reserved', 'sold'].map(s => { const c = us.filter(u => u.status === s).length; return c ? h('i.st-' + s, { style: { width: c / n * 100 + '%' } }, String(c)) : null; })), h('span.num', {}, String(us.length))); });
+  const floors = db.project.floors.map(f => { const us = units.filter(u => u.floor === f.code);
+    return h('div.frow', {}, h('span', {}, T.floorNames[f.code]), h('div.fchips', {}, ['available', 'reserved', 'sold'].map(s => h('span.fchip.st-' + s, {}, D.st[s] + ' ', h('b.num', {}, String(us.filter(u => u.status === s).length)))))); });
   const pend = pendingFor(user);
   const recent = db.audit.slice(0, 8).map(a => h('div.rec', {}, h('b', {}, D.au.acts[a.action] || a.action), h('span', {}, `${a.target} · ${a.byName}`), h('em.num', {}, new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))));
   return h('div.ovw', {}, kpis,
