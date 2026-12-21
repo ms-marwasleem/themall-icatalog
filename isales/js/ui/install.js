@@ -6,9 +6,11 @@ import { getLang } from '../i18n.js';
 let deferred = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
 const subs = new Set();
+/** Chromium only fires beforeinstallprompt when the app is NOT installed, so no event = already installed (or not installable). Other browsers can't tell, so they rely on the saved flag. */
 let related = false;
 /** Installed = running as the app, or an earlier install was remembered (cleared again when the browser offers the install prompt, i.e. after an uninstall), or the browser reports our app. */
 const installed = () => standalone() || related || localStorage.getItem('isales.installed') === '1';
+const canOffer = () => !installed() && (!!deferred || !('onbeforeinstallprompt' in window));
 if (standalone()) localStorage.setItem('isales.installed', '1');
 if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(a => { if (a && a.length) { related = true; subs.forEach(f => f()); } }).catch(() => { });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); localStorage.removeItem('isales.installed'); related = false; deferred = e; subs.forEach(f => f()); });
@@ -89,14 +91,15 @@ export function installButton(cls = 'tbtn.sm', wide = false) {
   const T = L[getLang() === 'en' ? 'en' : 'ar'];
   const b = wide ? h('button.btn.inst-btn.inst-wide', { onclick: install, html: icon('download') + '<span>' + T.big + '</span>' })
     : h('button.' + cls + '.inst-btn', { title: T.btn, 'aria-label': T.btn, onclick: install, html: icon('download') });
-  const upd = () => { b.hidden = installed(); }; upd(); subs.add(upd);
+  const upd = () => { b.hidden = !canOffer(); }; upd(); subs.add(upd);
   return b;
 }
 
 /** Account-page entry: install when running in a browser, uninstall help when running as the installed app. */
 export function installEntry() {
   const T = L[getLang() === 'en' ? 'en' : 'ar'];
-  const inst = installed();
-  const b = h('button.btn.logout.inst-entry', { onclick: () => inst ? uninstallDialog() : install() }, inst ? T.unBtn : T.big.replace(/<[^>]+>/g, ''));
-  return h('div.inst-entry-wrap', {}, b, inst ? null : h('button.linkbtn', { onclick: uninstallDialog }, T.unBtn));
+  const b = h('button.btn.inst-entry', { onclick: install }, T.big.replace(/<[^>]+>/g, ''));
+  const u = h('button.linkbtn', { onclick: uninstallDialog }, T.unBtn);
+  const upd = () => { b.hidden = !canOffer(); }; upd(); subs.add(upd);
+  return h('div.inst-entry-wrap', {}, b, u);
 }
