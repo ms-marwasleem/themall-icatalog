@@ -537,3 +537,28 @@ html:not([lang=en]) .pm-t.lg-en{display:none}
 .inst-btn[hidden]{display:none}.inst-row{display:flex;justify-content:center}.inst-row:empty{display:none}.dlg ol.inst{margin:0 0 1.2rem;padding-inline-start:2.2rem;display:flex;flex-direction:column;gap:.8rem;line-height:1.6;text-align:start}
 .lcol{display:flex;flex-direction:column;align-items:center;gap:1rem}.lcol .inst-row{width:calc(min(44rem,90vw) - 6rem);margin:0}.inst-wide{display:flex;align-items:center;justify-content:center;gap:1rem;width:100%;height:auto;min-height:48px;padding:.8rem 2rem;font-size:max(1.8rem,15px)}.inst-wide svg{width:2rem;height:2rem}.inst-entry-wrap{display:flex;flex-direction:column;gap:.4rem;margin-top:.6rem}.inst-entry-wrap .btn{font-size:1.6rem}
 .inst-wide,.inst-wide span{font-weight:300}
+
+/* =====================  mobile portrait v5 (iPhone safe areas, smaller type, clamped popups)  ===================== */
+html,body{background:var(--bg-bottom,#0c1120)}
+.app,.loginwrap{position:fixed;inset:0;height:auto}
+.app{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.sheet-bg{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.sheet{max-height:100%}
+@media (orientation:portrait) and (max-width:700px){
+  .app{grid-template-rows:44px minmax(0,1fr) auto}
+  /* data panel: smaller type so more rows fit */
+  .content.with-panel .screen-wrap > .panel{zoom:.84}
+  .acc-main,.account{zoom:.88}
+  .fb{font-size:11.5px;height:26px;padding:0 .8rem}
+  .stage.fl .fb{font-size:11.5px;height:26px}
+  /* shortlist / comparison sheet */
+  .sheet{zoom:.86;width:100%}
+  .sheet header{padding:1.4rem 1.6rem}.sheet header h3{font-size:2rem}
+  .sheet .cols{padding:1.4rem;gap:1.2rem}
+  .sheet footer{padding:0 1.4rem 1.6rem;flex-wrap:nowrap;gap:.8rem}
+  .sheet .b{flex:1 1 0;min-width:0;height:4.4rem;padding:0 .6rem;font-size:1.5rem;white-space:nowrap;line-height:1}
+  .sheet .b.g{flex:0 0 auto;padding:0 1.4rem}
+  .loc .dist{font-size:1.25rem;padding:.6rem 1rem;max-width:62%;white-space:normal;text-align:center}
+  .dlg{width:92vw;padding:2rem}
+  .toast{bottom:calc(12rem + env(safe-area-inset-bottom));font-size:1.4rem;padding:.9rem 1.8rem;max-width:90vw;text-align:center}
+}
