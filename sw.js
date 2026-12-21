@@ -6,7 +6,7 @@
  *  • All other assets : Cache First   → fallback to network
  */
 
-const CACHE_NAME    = 'thamall-v46'; // v45: light install (critical assets only), rest cached in background
+const CACHE_NAME    = 'thamall-v47'; // v45: light install (critical assets only), rest cached in background
 const DATA_URL      = './data.json';
 const API_URL       = './api/data';
 const API_FUNCTIONS_URL = './.netlify/functions/data';
@@ -111,7 +111,7 @@ async function cacheList(cache, urls, onEach) {
             const url = queue.shift();
             try {
                 const res = await fetch(url);
-                if (res.ok) await cache.put(url, res);
+                if (res.ok && !res.redirected) await cache.put(url, res);
             } catch (e) {
                 console.warn('[SW] Precache skip:', url, e.message);
             } finally {
@@ -194,7 +194,7 @@ async function networkFirst(request, cacheBust = false) {
 
     try {
         const networkRes = await fetch(fetchRequest);
-        if (networkRes.ok) {
+        if (networkRes.ok && !networkRes.redirected) {
             // Save to cache without the timestamp in the key
             cache.put(request, networkRes.clone());
         }
@@ -264,7 +264,7 @@ async function cacheFirst(request) {
     
     try {
         const networkRes = await fetch(request);
-        if (networkRes.ok) cache.put(request, networkRes.clone());
+        if (networkRes.ok && !networkRes.redirected) cache.put(request, networkRes.clone());
         return networkRes;
     } catch {
         return new Response('Offline', { status: 503 });
