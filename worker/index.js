@@ -196,6 +196,7 @@ async function icatalogGet(req, env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/') return env.ASSETS.fetch(new Request(new URL('/index.html', url), req)); // html_handling is off so .html pages keep their names (the catalog's page navigation relies on them)
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       await init(env);
