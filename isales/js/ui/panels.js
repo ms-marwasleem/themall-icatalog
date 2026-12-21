@@ -146,6 +146,7 @@ export function unitPanel(code, mode) {
     const box = h('div.cpbox' + (state.cpOpen ? '.open' : ''), {}, h('div.cpin', {}, customBuilder(u, code)));
     const btn = h('button.btn.cpbtn' + (state.cpOpen ? '.on' : ''), { onclick: () => { state.cpOpen = !state.cpOpen; box.classList.toggle('open', state.cpOpen); btn.classList.toggle('on', state.cpOpen); btn.querySelector('span').textContent = state.cpOpen ? T.customClose : T.customOpen; } },
       h('span', {}, state.cpOpen ? T.customClose : T.customOpen), h('i.chev'));
+    if (state.cpScroll) { state.cpScroll = false; setTimeout(() => btn.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
     return [btn, box];
   })() : null;
   wrap.append(...flat(unitHead(u, code),

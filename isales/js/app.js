@@ -34,7 +34,7 @@ function askReset() {
 }
 function go(route) { slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
 let slClose = null;
-document.addEventListener('isales:editcustom', ev => { const u = data.units[ev.detail]; if (!u) return; slClose?.(); set({ route: 'floors', floor: u.floor, selected: ev.detail, panel: 'price', cpOpen: true, showShortlist: false, fstatus: null, fact: null }); });
+document.addEventListener('isales:editcustom', ev => { const u = data.units[ev.detail]; if (!u) return; slClose?.(); set({ route: 'floors', floor: u.floor, selected: ev.detail, panel: 'price', cpOpen: true, cpScroll: true, showShortlist: false, fstatus: null, fact: null }); });
 /** Portrait phone: the shortlist opens as a full-page popup (X or tap outside closes it). */
 function shortlistPopup() {
   if (slClose) return slClose();
