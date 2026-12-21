@@ -11,3 +11,5 @@ Each project: build command `npm run build`, deploy command `npx wrangler deploy
 Secret `ADMIN_PASSWORD` on the `isales` project = first-time setup key (and signs sessions). First time only: open `https://<isales host>/setup.html`.
 
 Known limits: no email sending yet, uploaded photos live in the D1 document (~2 MB) until R2, sync by polling every 5 s.
+
+<!-- deploy trigger test 2026-12-21 -->
