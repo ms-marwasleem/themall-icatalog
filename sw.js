@@ -6,7 +6,7 @@
  *  • All other assets : Cache First   → fallback to network
  */
 
-const CACHE_NAME    = 'thamall-v47'; // v45: light install (critical assets only), rest cached in background
+const CACHE_NAME    = 'thamall-v48'; // v45: light install (critical assets only), rest cached in background
 const DATA_URL      = './data.json';
 const API_URL       = './api/data';
 const API_FUNCTIONS_URL = './.netlify/functions/data';

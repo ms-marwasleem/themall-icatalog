@@ -169,9 +169,11 @@ const ACT_AR = { shop: 'محل', restaurant: 'مطعم', office: 'مكتب', clo
 function fromDashboard(base, sales) {
   const P = sales.doc.project, locs = P.locations || [];
   const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${FLOOR_AR[u.floor] || u.floor} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
-  const plans = P.plans.filter(p => p.kind !== 'cash' && p.years > 0).map(p => ({
-    id: p.id, name: (p.name && (p.name.ar || p.name)) || `خطة ${p.years} سنوات`, years: p.years, down: p.down || 0,
-    yearly: (p.payments || []).filter(x => x.type === 'pct' && x.mode === 'every' && x.every === 'yearly').reduce((a, x) => a + (+x.pct || 0), 0),
+  // ALL plans (cash + installments) with everything the catalog needs to price them exactly like iSALES.
+  const plans = P.plans.map(p => ({
+    id: p.id, kind: p.kind === 'cash' ? 'cash' : 'installment',
+    name: p.kind === 'cash' ? 'كاش' : ((p.name && (p.name.ar || (typeof p.name === 'string' && p.name))) || `خطة ${p.years} سنوات`),
+    years: p.years || 0, down: p.kind === 'cash' ? 100 : (p.down || 0), freq: p.freq || 'monthly', payments: p.payments || [],
   }));
   const positions = [], prices = {}, units = {}, cats = new Set(base.categories || []);
   for (const [code, u] of Object.entries(sales.doc.units)) {
@@ -182,7 +184,7 @@ function fromDashboard(base, sales) {
     prices[position] ||= {};
     for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
   }
-  return { ...base, units, plans, positions, prices, categories: [...cats], _savedAt: `${base._savedAt || ''}|s${sales.rev}` };
+  return { ...base, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|s${sales.rev}` };
 }
 
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
