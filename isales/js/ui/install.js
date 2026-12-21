@@ -21,7 +21,7 @@ function env() {
   return { ios, android, mac, browser };
 }
 const L = {
-  ar: { btn: 'تنزيل التطبيق', big: 'نزّل البرنامج على جهازك', unBtn: 'إلغاء تثبيت البرنامج', unTitle: 'إزالة iSALES من جهازك',
+  ar: { btn: 'تنزيل التطبيق', big: 'نزل <bdi dir="ltr">iSALES</bdi> على جهازك', unBtn: 'إلغاء تثبيت البرنامج', unTitle: 'إزالة iSALES من جهازك',
     un: {
       macChrome: ['وإنتي جوه البرنامج: اضغط النقط التلاتة (⋮) فوق على يمين شريط العنوان واختار «إلغاء تثبيت iSALES» (Uninstall)', 'أو من Finder افتح «التطبيقات» ← «Chrome Apps» وارمي iSALES في سلة المهملات'],
       macEdge: ['وإنتي جوه البرنامج: اضغط النقط التلاتة (⋯) فوق على يمين شريط العنوان واختار «إلغاء التثبيت» (Uninstall)', 'أو من Finder افتح «التطبيقات» ← «Edge Apps» وارمي iSALES في سلة المهملات'],
@@ -39,7 +39,7 @@ const L = {
       macSafari: ['من قائمة «ملف» (File) في Safari اختار «إضافة إلى Dock»', 'اضغط «إضافة»'],
       desktopChromium: ['دوّر على أيقونة التثبيت في آخر شريط العنوان (شاشة فيها سهم) واضغطها', 'أو من القائمة (⋮) اختار «تثبيت iSALES» أو «حفظ ومشاركة ← تثبيت»', 'أكّد بـ «تثبيت»'],
       desktopFirefox: ['Firefox على الكمبيوتر ما بيدعمش تثبيت التطبيقات', 'افتح الرابط في Chrome أو Edge أو Safari (ماك) وكمّل من هناك'] } },
-  en: { btn: 'Install app', big: 'Install the app on your device', unBtn: 'Uninstall the app', unTitle: 'Remove iSALES from your device',
+  en: { btn: 'Install app', big: 'Install <bdi>iSALES</bdi> on your device', unBtn: 'Uninstall the app', unTitle: 'Remove iSALES from your device',
     un: {
       macChrome: ['Inside the app: click the three dots (⋮) at the top right of the title bar and choose "Uninstall iSALES"', 'Or in Finder open Applications → "Chrome Apps" and move iSALES to the Trash'],
       macEdge: ['Inside the app: click the three dots (⋯) at the top right of the title bar and choose "Uninstall"', 'Or in Finder open Applications → "Edge Apps" and move iSALES to the Trash'],
@@ -87,7 +87,7 @@ async function install() {
 /** Returns a button that hides itself when the app is already installed/standalone. `cls` = extra classes. */
 export function installButton(cls = 'tbtn.sm', wide = false) {
   const T = L[getLang() === 'en' ? 'en' : 'ar'];
-  const b = wide ? h('button.btn.primary.inst-btn.inst-wide', { onclick: install, html: icon('download') + '<span>' + T.big + '</span>' })
+  const b = wide ? h('button.btn.inst-btn.inst-wide', { onclick: install, html: icon('download') + '<span>' + T.big + '</span>' })
     : h('button.' + cls + '.inst-btn', { title: T.btn, 'aria-label': T.btn, onclick: install, html: icon('download') });
   const upd = () => { b.hidden = installed(); }; upd(); subs.add(upd);
   return b;
@@ -97,6 +97,6 @@ export function installButton(cls = 'tbtn.sm', wide = false) {
 export function installEntry() {
   const T = L[getLang() === 'en' ? 'en' : 'ar'];
   const inst = installed();
-  const b = h('button.btn.logout.inst-entry', { onclick: () => inst ? uninstallDialog() : install() }, inst ? T.unBtn : T.big);
+  const b = h('button.btn.logout.inst-entry', { onclick: () => inst ? uninstallDialog() : install() }, inst ? T.unBtn : T.big.replace(/<[^>]+>/g, ''));
   return h('div.inst-entry-wrap', {}, b, inst ? null : h('button.linkbtn', { onclick: uninstallDialog }, T.unBtn));
 }

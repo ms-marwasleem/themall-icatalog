@@ -23,5 +23,5 @@ export function loginScreen(root, onDone) {
       x => { if (x.n !== x.n2) return dt().errors.mismatch; const k = completePasswordReset(v.e, x.c, x.n); if (k.err) return errMsg(k.err); toast(F.done); }, { okLabel: F.resetTitle }), 60);
   }, { okLabel: F.send, note: F.forgotMsg });
   [u, p].forEach(i => i.addEventListener('keydown', e => e.key === 'Enter' && go()));
-  root.replaceChildren(h('div.loginwrap', {}, h('div.dlg.login', {}, h('div.lg-logo', { html: '<i>i</i>SALES' }), h('h3', {}, T.loginTitle), u, p, err, h('button.btn.primary', { onclick: go }, T.login), h('button.linkbtn', { onclick: forgot }, F.forgot)), h('div.inst-row.inst-outer', {}, installButton('btn', true))));
+  root.replaceChildren(h('div.loginwrap', {}, h('div.lcol', {}, h('div.dlg.login', {}, h('div.lg-logo', { html: '<i>i</i>SALES' }), h('h3', {}, T.loginTitle), u, p, err, h('button.btn.primary', { onclick: go }, T.login), h('button.linkbtn', { onclick: forgot }, F.forgot)), h('div.inst-row.inst-outer', {}, installButton('btn', true)))));
 }
