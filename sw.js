@@ -6,7 +6,7 @@
  *  • All other assets : Cache First   → fallback to network
  */
 
-const CACHE_NAME    = 'thamall-v49'; // v45: light install (critical assets only), rest cached in background
+const CACHE_NAME    = 'thamall-v50'; // v45: light install (critical assets only), rest cached in background
 const DATA_URL      = './data.json';
 const API_URL       = './api/data';
 const API_FUNCTIONS_URL = './.netlify/functions/data';
@@ -163,8 +163,11 @@ self.addEventListener('fetch', event => {
 
 
     // DATA requests (data.json or API) — Network First + Cache Busting
-    if (url.pathname === DATA_URL || url.pathname.startsWith(API_URL) || url.pathname.startsWith(API_FUNCTIONS_URL)) {
-        event.respondWith(networkFirst(event.request, true)); // true = add cache buster
+    // NOTE: the constants above are './x' (relative), but url.pathname is '/x' — compare real paths, else the match never fires
+    // and /api/data fell into cacheFirst (pathname fallback => stale statuses forever).
+    if (url.pathname.startsWith('/api/')) return; // live data: never touch it, always straight to the network (no-store from the worker)
+    if (url.pathname === '/data.json') {
+        event.respondWith(networkFirst(event.request, true));
         return;
     }
 
