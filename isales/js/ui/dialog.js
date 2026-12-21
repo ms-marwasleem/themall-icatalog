@@ -2,7 +2,7 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 /** Small modal dialogs: confirm (ok/cancel), notice (ok only) and choice (list of options). Tap outside = cancel. */
 function open(body, onClose) {
-  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, body));
+  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), body));
   function close() { bg.remove(); onClose?.(); }
   document.body.append(bg); return close;
 }

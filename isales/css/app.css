@@ -564,3 +564,22 @@ html,body{background:var(--bg-bottom,#0c1120)}
   .toast{bottom:calc(12rem + env(safe-area-inset-bottom));font-size:1.4rem;padding:.9rem 1.8rem;max-width:90vw;text-align:center}
 }
 .inst-entry[hidden]{display:none}
+
+/* PDF list rows: one plan per line with the unit price in that plan */
+.pdfpage .lrow{flex-wrap:wrap;align-items:flex-start}.pdfpage .lrow .linfo{flex:1;min-width:0;padding-top:4px}
+.pdfpage .lplans{flex-basis:100%;display:flex;flex-direction:column;gap:6px;font-size:16px;color:#4a5068;margin-top:4px;padding-inline-start:108px}
+.pdfpage .lplans div{display:flex;justify-content:space-between;gap:18px;border-top:1px dashed #e4dfd0;padding-top:6px}.pdfpage .lplans b{color:#8a6a24;font-weight:500;white-space:nowrap}
+.pdfpage .thumb{max-height:340px}
+
+/* ---- v6: popups always closable, status-bar cap, bottom safe-area measured by JS ---- */
+.app{padding-bottom:var(--sab,max(8px,env(safe-area-inset-bottom)))}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:#222C48;z-index:300;pointer-events:none}
+.slpop{padding:max(12px,env(safe-area-inset-top)) 12px var(--sab,12px)}
+.sheet-bg{padding-bottom:var(--sab,12px)}
+.dlg{position:relative}
+.dlg-x,.sheet-x{position:absolute;top:10px;inset-inline-end:10px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font-size:15px;line-height:1;z-index:3}
+.dlg .dlg-x+*{margin-top:1.6rem}
+.sheet-x{top:50%;transform:translateY(-50%);color:#fff;position:absolute}
+.sheet header{position:sticky;padding-inline-end:7rem}
+@media (orientation:portrait) and (max-width:700px){.sheet-x{inset-inline-end:8px}.sheet header{padding-inline-end:48px}}
+.sheet footer{position:sticky;bottom:0;background:#F6F5F1;padding-top:1rem;border-top:1px solid #e4e0d4}

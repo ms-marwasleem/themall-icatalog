@@ -31,19 +31,32 @@ export async function buildPdf() {
   const T = t(), rows = rowsData(), W = 794, H = 1123, root = h('div.pdfroot', { dir: getLang() === 'ar' ? 'rtl' : 'ltr' }); document.body.append(root);
   const head = () => h('div.pdf-h', {}, h('span', {}, data.project.name), h('b', {}, T.comparison));
   const foot = () => h('div.pdf-f', { 'data-link': 'isales' }, 'iSALES');
-  const pages = [];
-  const link = rows.length > 1;
+  const pages = [], LIM = H - 78; // content must end above the footer
+  await document.fonts?.ready;
+  const link = rows.length > 1, add = pg => { root.append(pg); pages.push(pg); return pg; };
+  const bottom = (pg, el) => el.getBoundingClientRect().bottom - pg.getBoundingClientRect().top;
+  const rowEls = [];
   if (link) {
-    const list = h('div.pdfpage', {}, head(), h('div.pdf-sub', {}, T.toUnit),
-      h('div.lrows', {}, rows.map((r, k) => h('div.lrow', { 'data-page': String(k + 2) }, h('b.num', {}, r.u.code), h('span', {}, `${T.floorNames[r.u.floor]} · ${r.u.area} ${T.m2} · ${r.u.dims[0]}×${r.u.dims[1]} · ${locLabel(r.u)}`),
-        h('em', {}, r.ents.map(i => i.name).join(' · '))))));
-    list.append(foot()); pages.push(list);
+    const mk = (r, k) => h('div.lrow', { 'data-unit': String(k) }, h('b.num', {}, r.u.code), h('span.linfo', {}, `${T.floorNames[r.u.floor]} · ${r.u.area} ${T.m2} · ${r.u.dims[0]}×${r.u.dims[1]} · ${locLabel(r.u)}`),
+      h('div.lplans', {}, r.ents.map(i => h('div', {}, h('span', {}, `${i.name}${i.sub ? ' · ' + i.sub : ''}`), h('b.num', {}, money(i.q.total))))));
+    let pg = add(h('div.pdfpage', {}, head(), h('div.pdf-sub', {}, T.toUnit), h('div.lrows'), foot())), host = pg.querySelector('.lrows');
+    rows.forEach((r, k) => { const el = mk(r, k); host.append(el);
+      if (bottom(pg, el) > LIM && host.children.length > 1) { el.remove(); pg = add(h('div.pdfpage', {}, head(), h('div.lrows'), foot())); host = pg.querySelector('.lrows'); host.append(el); }
+      rowEls.push(el); });
   }
-  for (const r of rows) { const src = await planThumb(r.u), im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const startPage = [];
+  for (let k = 0; k < rows.length; k++) { const r = rows[k];
+    const src = await planThumb(r.u), im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
     // exact pixel box with the plan's own proportions (html2canvas ignores object-fit, which stretched the plan)
-    const k = im ? Math.min(698 / im.naturalWidth, 380 / im.naturalHeight) : 1, img = h('img.thumb', { src, style: im ? { width: Math.round(im.naturalWidth * k) + 'px', height: Math.round(im.naturalHeight * k) + 'px' } : {} });
-    pages.push(h('div.pdfpage', {}, head(), link ? h('div.back', { 'data-page': '1' }, '‹ ' + T.unitsList) : null, unitBlock(r, img, true), foot())); }
-  root.append(...pages); await document.fonts?.ready; await new Promise(r => setTimeout(r, 150));
+    const f = im ? Math.min(698 / im.naturalWidth, 340 / im.naturalHeight) : 1, img = h('img.thumb', { src, style: im ? { width: Math.round(im.naturalWidth * f) + 'px', height: Math.round(im.naturalHeight * f) + 'px' } : {} });
+    let pg = add(h('div.pdfpage', {}, head(), link ? h('div.back', { 'data-page': '1' }, '‹ ' + T.unitsList) : null, unitBlock(r, img, true), foot()));
+    startPage[k] = pages.length;
+    // payment plans that don't fit continue on the next page (never cut)
+    let host = pg.querySelector('.ub'); const blocks = [...host.querySelectorAll('.ent-block')]; blocks.forEach(x => x.remove());
+    for (const bl of blocks) { host.append(bl);
+      if (bottom(pg, bl) > LIM && host.querySelectorAll('.ent-block').length > 1) { bl.remove(); pg = add(h('div.pdfpage', {}, head(), h('div.ub', {}, h('h4.num', {}, `${r.u.code} · ${T.plansTitle}`)), foot())); host = pg.querySelector('.ub'); host.append(bl); } } }
+  rowEls.forEach(el => { el.dataset.page = String(startPage[+el.dataset.unit]); });
+  await new Promise(r => setTimeout(r, 150));
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'px', format: [W, H], hotfixes: ['px_scaling'], compress: true });
   for (let k = 0; k < pages.length; k++) {
     const cv = await window.html2canvas(pages[k], { scale: 1.6, backgroundColor: '#ffffff', useCORS: true, logging: false });
@@ -78,7 +91,7 @@ export function openComparison(channel) {
     wait.remove(); busy.v = false;
   }
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
-    h('div.sheet', {}, h('header', {}, h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
+    h('div.sheet', {}, h('header', {}, h('button.sheet-x', { onclick: close, 'aria-label': 'close', html: '✕' }), h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u))))),
       h('footer', {}, h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: () => send('share') }, T.sendClient))));
   document.body.append(bg);
