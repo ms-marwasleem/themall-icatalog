@@ -563,3 +563,4 @@ html,body{background:var(--bg-bottom,#0c1120)}
   .dlg{width:92vw;padding:2rem}
   .toast{bottom:calc(12rem + env(safe-area-inset-bottom));font-size:1.4rem;padding:.9rem 1.8rem;max-width:90vw;text-align:center}
 }
+.inst-entry[hidden]{display:none}
