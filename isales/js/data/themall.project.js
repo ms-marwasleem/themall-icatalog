@@ -43,7 +43,7 @@ export const project = {
 const P = (statuses, editArea, editPrice, managePlans, customPlan, maxDiscountPct) => ({ statuses, editArea, editPrice, managePlans, customPlan, maxDiscountPct });
 const ALL = ['available', 'reserved', 'sold'];
 export const users = [
-  { id: 'u0', username: 'admin', password: 'admin123', name: 'مدير النظام', email: 'admin@isales.demo', role: 'admin', active: true, perms: P(ALL, true, true, true, true, 100) },
-  { id: 'u1', username: 'ahmed', password: '1234', name: 'أحمد', email: 'ahmed@isales.demo', role: 'manager', active: true, perms: P(ALL, true, false, false, true, 5) },
+  { id: 'u0', username: 'admin', password: 'admin', name: 'مدير النظام', email: 'admin@isales.demo', role: 'admin', active: true, perms: P(ALL, true, true, true, true, 100) },
+  { id: 'u1', username: 'test', password: 'test', name: 'أحمد', email: 'ahmed@isales.demo', role: 'manager', active: true, perms: P(ALL, true, false, false, true, 5) },
   { id: 'u2', username: 'sara', password: '1234', name: 'سارة', email: 'sara@isales.demo', role: 'rep', active: true, perms: P(['reserved'], false, false, false, false, 2) }
 ];

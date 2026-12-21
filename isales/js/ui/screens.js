@@ -65,7 +65,7 @@ export function location(content) {
     const pin = P.mapPin, lm = P.landmarks.find(l => l.id === sel);
     const route = lm ? (() => { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15; const len = 140;
       return s('svg', { class: 'route', viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, s('path', { class: 'route-line', style: `--len:${len}`, 'vector-effect': 'non-scaling-stroke', d: `M${pin.x} ${pin.y} Q${mx} ${my} ${lm.x} ${lm.y}` })); })() : null;
-    stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: 'url(assets/photos/map.webp)' } }), route, compass(0, 'map'),
+    stage.replaceChildren(h('div.mapimg', { style: { backgroundImage: `url(${data.project.mapImage || 'assets/photos/map.webp'})` } }), route, compass(0, 'map'),
       ...P.landmarks.map(l => h('button.lm' + (l.id === sel ? '.on' : ''), { style: { left: l.x + '%', top: l.y + '%' }, onclick: () => { sel = l.id; draw(); } }, h('div.ic', { html: icon(KM[l.kind] || 'pin') }), h('span', {}, lmName(l)))),
       h('div.pin', { style: { left: pin.x + '%', top: pin.y + '%' } }, h('div.c', { style: { backgroundImage: 'url(assets/photos/cover.webp)' } }), h('span', {}, P.name)),
       lm ? h('div.dist', { style: { left: lm.x + '%', top: lm.y + '%' } }, T.by_car(lm.km, lm.min)) : null);
