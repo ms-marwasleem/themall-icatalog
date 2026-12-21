@@ -364,6 +364,11 @@ export function moveFloor(actor, code, dir) {
   if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return ok();
   [l[i], l[j]] = [l[j], l[i]]; log(actor, 'floor.move', code); commit(); return ok();
 }
+/** Drag-and-drop: put floor `code` at the position of floor `before` (list order = bottom to top, the ruler in the tool shows it top-down). */
+export function reorderFloors(actor, code, target) {
+  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = l.findIndex(x => x.code === target); if (i < 0 || j < 0 || i === j) return ok();
+  const [f] = l.splice(i, 1); l.splice(j, 0, f); log(actor, 'floor.move', code); commit(); return ok();
+}
 /** A floor can be deleted only when no unit is on it (move the units first). Its price rows disappear with it. */
 export function deleteFloor(actor, code) {
   if (!isAdmin(actor)) return err('denied'); const L = db.project.floors, i = L.findIndex(x => x.code === code); if (i < 0) return err('nf'); if (L.length < 2) return err('lastFloor');

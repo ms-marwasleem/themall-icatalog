@@ -151,3 +151,4 @@ a.pill{text-decoration:none;display:inline-flex;align-items:center}
 @media (max-width:760px){.pie-svg{width:10rem;height:10rem}}
 .dt td .acts{flex-wrap:nowrap}.phones a,.dc[dir=ltr]{direction:ltr;unicode-bidi:isolate}
 .calerts .card2.alert{flex-wrap:wrap}.calerts .card2.alert span{font-size:max(1.5rem,13px);color:var(--text);flex:1 1 12rem}
+.drow{cursor:grab}.drow:active{cursor:grabbing}

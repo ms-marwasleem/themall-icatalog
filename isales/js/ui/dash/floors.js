@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { db, addFloor, updateFloor, moveFloor, deleteFloor, unitsOnFloor, isAdmin } from '../../data/db.js';
+import { db, addFloor, updateFloor, moveFloor, reorderFloors, deleteFloor, unitsOnFloor, isAdmin } from '../../data/db.js';
 import { geometry } from '../../data/units-geometry.js';
 import { dt, errMsg } from './dt.js';
 import { X } from './strings.js';
@@ -14,7 +14,8 @@ export function floorsPage({ user, redraw }) {
   const addBtn = h('button.btn.primary.sm', { onclick: () => formDlg(F.add, [{ key: 'code', label: F.code, type: 'text', value: '', dir: 'ltr', hint: F.codeHint }, { key: 'ar', label: F.nameAr, type: 'text', value: '' }, { key: 'en', label: F.nameEn, type: 'text', value: '', dir: 'ltr' }],
     v => { const r = addFloor(user, v); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add }) }, '+ ' + F.add);
   const L = db.project.floors;
-  const rows = L.map((f, i) => h('tr', {},
+  let drag = null;
+  const rows = L.map((f, i) => h('tr.drow', { draggable: 'true', ondragstart: e => { drag = f.code; e.dataTransfer.effectAllowed = 'move'; }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); if (drag) reorderFloors(user, drag, f.code); drag = null; } },
     h('td.ro.num', {}, f.code),
     h('td', {}, txtIn(f.name.ar, v => set(f, { ar: v }), { w: '14rem' })), h('td', {}, txtIn(f.name.en, v => set(f, { en: v }), { w: '14rem', dir: 'ltr' })),
     h('td.ro.num', {}, String(unitsOnFloor(f.code))),
