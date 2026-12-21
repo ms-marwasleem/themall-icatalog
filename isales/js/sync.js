@@ -98,3 +98,10 @@ function merge3(base, local, server) {
   }
   return out;
 }
+
+/* ---------- client links (web page instead of a PDF file) ---------- */
+/** Create a link for the chosen units. Returns {id,url} or {err} (status 0 = offline). */
+export async function createShare(payload) { const r = await call('/share', { method: 'POST', body: JSON.stringify(payload) }); return r.id ? { id: r.id, url: r.url } : { err: r.err || 'fail', status: r.status }; }
+export const setShareChannel = (id, ch) => call(`/share/${id}/ch`, { method: 'POST', body: JSON.stringify({ ch }) });
+/** Link statistics (own links for an employee, everyone's for managers / admin). */
+export async function listShares() { const r = await call('/shares'); return r.shares ? { shares: r.shares } : { err: r.err || 'fail', status: r.status }; }

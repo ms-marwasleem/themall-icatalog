@@ -21,7 +21,8 @@ const D = {
     backUnit: 'بيانات الوحدة', picked: 'محددة ✓', selectIt: 'تحديد',
     plansTitle: 'خطط السداد', listPrice: 'السعر الأساسي', total: 'إجمالي السعر', downPay: 'المقدم', instalments: 'الأقساط', nInst: n => `${n} قسط`, removeShort: 'حذف من المختارة', customCash: 'سداد كاش (مقدم 100%)',
     byPct: 'نسبة %', byAmt: 'قيمة', amountPh: 'القيمة بالجنيه', extraEvery: { yearly: 'دفعات سنوية', semi: 'دفعات نصف سنوية', quarterly: 'دفعات ربع سنوية' }, eachPay: 'قيمة كل دفعة', nPay: n => `${n} دفعة`, perPay: 'للدفعة',
-    sendMsg: name => `مقارنة الوحدات المتاحة لمشروع ${name}`, sendEmail: 'ابعت على الإيميل', preparing: 'جاري تجهيز ملف PDF…', pdfFail: 'تعذر تجهيز الملف، حاول تاني', pdfSaved: 'تم حفظ الملف، ارفقيه في الرسالة', unitsList: 'الوحدات المختارة', pdfPage: 'صفحة', toUnit: 'اضغط على الوحدة للانتقال لتفاصيلها', addOne: 'إضافة للمختارة',
+    sendMsg: name => `مقارنة الوحدات المتاحة لمشروع ${name}`, shareMsg: (name, n, url, rep) => `أهلاً بحضرتك 👋\nمقارنة الوحدات المتاحة لمشروع ${name}\n${n} ${n >= 3 && n <= 10 ? 'وحدات' : 'وحدة'} + خطط السداد المناسبة:\n${url}\nيمكنك تنزيل الملف PDF من داخل الصفحة.\n${rep} — فريق المبيعات`,
+    creatingLink: 'جاري تجهيز اللينك…', linkFail: 'تعذر تجهيز اللينك، حاول تاني', shareVia: 'ابعت اللينك للعميل عن طريق', viaOther: 'تطبيقات أخرى', copyLink: 'نسخ اللينك', linkCopied: 'تم نسخ اللينك ✓', sendEmail: 'ابعت على الإيميل', preparing: 'جاري تجهيز ملف PDF…', pdfFail: 'تعذر تجهيز الملف، حاول تاني', pdfSaved: 'تم حفظ الملف، ارفقيه في الرسالة', unitsList: 'الوحدات المختارة', pdfPage: 'صفحة', toUnit: 'اضغط على الوحدة للانتقال لتفاصيلها', addOne: 'إضافة للمختارة',
     fst: { available: 'متاح', reserved: 'محجوز', sold: 'مباع' }, unitStatuses: 'حالات الوحدات', actsAvail: 'النشاطات المتاحة',
     customPlan: 'عمل خطة مخصصة', customShort: 'مخصصة', customTitle: 'خطة مخصصة', backPlans: 'رجوع للخطط', yearsLbl: 'عدد السنين', freqLbl: 'نظام القسط', extraLbl: 'دفعة إضافية', extraAmt: 'قيمة الدفعة', none: 'بدون',
     extraKind: { yearly: 'سنوية', semi: 'نصف سنوية', quarterly: 'ربع سنوية' }, extraN: (n, k, a) => `${n} دفعة ${k} × ${Math.round(a).toLocaleString('en-US')}`,
@@ -60,7 +61,8 @@ const D = {
     backUnit: 'Unit details', picked: 'Selected ✓', selectIt: 'Select',
     plansTitle: 'Payment plans', listPrice: 'List price', total: 'Total price', downPay: 'Down payment', instalments: 'Installments', nInst: n => `${n} installments`, removeShort: 'Remove from shortlist', customCash: 'Cash payment (100% down)',
     byPct: '% of price', byAmt: 'Amount', amountPh: 'Amount', extraEvery: { yearly: 'Yearly payments', semi: 'Semi-annual payments', quarterly: 'Quarterly payments' }, eachPay: 'Each payment', nPay: n => `${n} payments`, perPay: 'each',
-    sendMsg: name => `Comparison of available units for ${name}`, sendEmail: 'Send by email', preparing: 'Preparing the PDF…', pdfFail: 'Could not prepare the file, try again', pdfSaved: 'File saved, attach it to the message', unitsList: 'Selected units', pdfPage: 'Page', toUnit: 'Tap a unit to jump to its details', addOne: 'Add to shortlist',
+    sendMsg: name => `Comparison of available units for ${name}`, shareMsg: (name, n, url, rep) => `Hello 👋\nComparison of available units for ${name}\n${n} ${n === 1 ? 'unit' : 'units'} + suitable payment plans:\n${url}\nYou can download the PDF from inside the page.\n${rep} — Sales team`,
+    creatingLink: 'Preparing the link…', linkFail: 'Could not prepare the link, try again', shareVia: 'Send the link to the client via', viaOther: 'Other apps', copyLink: 'Copy link', linkCopied: 'Link copied ✓', sendEmail: 'Send by email', preparing: 'Preparing the PDF…', pdfFail: 'Could not prepare the file, try again', pdfSaved: 'File saved, attach it to the message', unitsList: 'Selected units', pdfPage: 'Page', toUnit: 'Tap a unit to jump to its details', addOne: 'Add to shortlist',
     fst: { available: 'Available', reserved: 'Reserved', sold: 'Sold' }, unitStatuses: 'Unit status', actsAvail: 'Available activities',
     customPlan: 'Build custom plan', customShort: 'Custom', customTitle: 'Custom plan', backPlans: 'Back to plans', yearsLbl: 'Years', freqLbl: 'Installment frequency', extraLbl: 'Extra payment', extraAmt: 'Payment amount', none: 'None',
     extraKind: { yearly: 'yearly', semi: 'semi-annual', quarterly: 'quarterly' }, extraN: (n, k, a) => `${n} ${k} × ${Math.round(a).toLocaleString('en-US')}`,
@@ -80,6 +82,8 @@ const D = {
 };
 let lang = 'ar'; try { lang = localStorage.getItem('isales.lang') || 'ar'; } catch (e) {}
 export const getLang = () => lang;
+/** Use a language for this page only (client web page): never saved, so it can't change the app's language on the same device. */
+export function useLang(l) { lang = l; document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; }
 export function setLang(l) { lang = l; try { localStorage.setItem('isales.lang', l); } catch (e) {} document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; }
 export const t = () => D[lang];
 /** Currency comes from the dashboard (per project). */

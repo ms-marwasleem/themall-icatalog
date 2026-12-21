@@ -13,13 +13,14 @@ import { ppmMissing, unitsIncomplete, can } from '../../data/db.js';
 import { pendingFor } from './approvals.js';
 import { auditPage } from './audit.js';
 import { profile } from './profile.js';
+import { linksPage } from './links.js';
 
-const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, links: linksPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'audit', 'profile'];
-  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'audit', 'profile'];
-  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'profile'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'audit', 'profile'];
+  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'audit', 'profile'];
+  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'profile'];
 };
 let lastTab = null;
 /** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */

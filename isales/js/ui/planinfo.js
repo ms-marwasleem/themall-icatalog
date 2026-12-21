@@ -7,7 +7,7 @@ import { locName } from '../data/db.js';
 export const locLabel = u => locName(u, getLang());
 
 export const planOf = id => data.project.plans.find(p => p.id === id);
-export const FREQ = () => ({ monthly: t().monthly, quarterly: t().quarterly, semi: t().semi, yearly: t().yearly });
+export { FREQ } from '../core/planrows.js';
 /** Describe one picked payment plan (registered or custom) for a unit. */
 export function entryInfo(unit, e) {
   const T = t(), P = data.project;
