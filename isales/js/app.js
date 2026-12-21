@@ -1,4 +1,5 @@
 import { h } from './ui/dom.js';
+import { toast } from './ui/dialog.js';
 import { icon } from './ui/icons.js';
 import { t, getLang, setLang, setCurrency } from './i18n.js';
 import { state, set, subscribe, data, resetSession, logout } from './store.js';
@@ -58,6 +59,7 @@ function render() {
 setLang(getLang()); setCurrency(data.project.currency);
 subscribe(render);
 import { detectServer } from './sync.js';
+window.addEventListener('isales:syncerror', ev => toast(`⚠️ التعديل ما اتحفظش على السيرفر (${ev.detail.status || ''} ${ev.detail.err || ''})`, true));
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
 /* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */
