@@ -1,5 +1,6 @@
 import { h } from './dom.js';
 import { t } from '../i18n.js';
+import { latinDigits } from '../core/text.js';
 /** Small modal dialogs: confirm (ok/cancel), notice (ok only) and choice (list of options). Tap outside = cancel. */
 function open(body, onClose) {
   const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), body));
@@ -44,7 +45,7 @@ export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } 
     inputs[f.key] = el; el.f = f;
     return h('div.fld', {}, h('label', {}, f.label), el, f.hint ? h('small', {}, f.hint) : null);
   });
-  const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(String(el.value).replace(',', '.')) : el.value]; }));
+  const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(latinDigits(el.value).replace(',', '.')) : el.value]; }));
   const submit = () => { const r = onSubmit(read()); if (typeof r === 'string' && r) { errBox.textContent = r; errBox.hidden = false; } else close(); };
   const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg.form', {}, h('h3', {}, title), note ? h('p', {}, note) : null, rows, errBox,
     h('div.btn-row', {}, h('button.btn', { onclick: () => close() }, cancelLabel || T.cancel), onSubmit ? h('button.btn.primary', { onclick: submit }, okLabel || T.confirm) : null)));

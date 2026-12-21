@@ -3,6 +3,7 @@ import { db, addUser, updateUser, deleteUser, adminResetPassword, isAdmin } from
 import { dt, errMsg } from './dt.js';
 import { dtable } from './table.js';
 import { formDlg, confirmDlg, notice, toast } from '../dialog.js';
+import { X } from './strings.js';
 
 const STAT = ['available', 'reserved', 'sold'];
 const genPw = () => 'Tm' + Math.floor(1000 + Math.random() * 9000) + 'x';
@@ -12,10 +13,10 @@ export function employees({ user }) {
   const act = (id, patch) => { const r = updateUser(user, id, patch); return r; };
   const permsDlg = u => formDlg(E.permsOf(u.name), [
     { key: 'statuses', label: E.statuses, type: 'checks', value: u.perms.statuses, options: STAT.map(s => ({ value: s, label: D.stOne[s] })) },
-    { key: 'flags', label: D.tabs.units, type: 'checks', value: [u.perms.editArea && 'area', u.perms.editPrice && 'price', u.perms.managePlans && 'plans', u.perms.customPlan && 'custom'].filter(Boolean),
-      options: [{ value: 'area', label: E.pArea }, { value: 'price', label: E.pPrice }, { value: 'plans', label: E.pPlans }, { value: 'custom', label: E.pCustom }] },
+    { key: 'flags', label: D.tabs.units, type: 'checks', value: [u.perms.editArea && 'area', u.perms.editPrice && 'price', u.perms.managePlans && 'plans', u.perms.customPlan && 'custom', u.perms.viewClients && 'clients'].filter(Boolean),
+      options: [{ value: 'area', label: E.pArea }, { value: 'price', label: E.pPrice }, { value: 'plans', label: E.pPlans }, { value: 'custom', label: E.pCustom }, { value: 'clients', label: X().emp.pClients }] },
     { key: 'disc', label: E.pDisc, type: 'number', value: u.perms.maxDiscountPct }
-  ], v => { const r = act(u.id, { perms: { statuses: v.statuses, editArea: v.flags.includes('area'), editPrice: v.flags.includes('price'), managePlans: v.flags.includes('plans'), customPlan: v.flags.includes('custom'), maxDiscountPct: v.disc || 0 } }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save });
+  ], v => { const r = act(u.id, { perms: { statuses: v.statuses, editArea: v.flags.includes('area'), editPrice: v.flags.includes('price'), managePlans: v.flags.includes('plans'), customPlan: v.flags.includes('custom'), viewClients: v.flags.includes('clients'), maxDiscountPct: v.disc || 0 } }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save });
   const cols = [
     { key: 'name', label: E.name, type: 'text', editable: () => true, w: '14rem' },
     { key: 'username', label: E.username, type: 'text', editable: () => true, w: '13rem' },

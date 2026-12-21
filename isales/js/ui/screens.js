@@ -1,5 +1,5 @@
 import { h, s, countTo } from './dom.js';
-import { homePhotos } from '../data/db.js';
+import { homePhotos, autoCount } from '../data/db.js';
 import { icon } from './icons.js';
 import { t, getLang } from '../i18n.js';
 import { locLabel } from './planinfo.js';
@@ -13,7 +13,7 @@ import { money, millions, nf } from '../core/format.js';
 
 const FLOORS = () => data.project.floors.map(f => f.code);
 const legend = () => h('div.legend', {}, ['available', 'reserved', 'sold'].map(k => h('span.st-' + k, {}, h('i.dot'), t()[k])));
-const lettersEl = (active, onPick, enabled = FLOORS()) => h('div.letters', {}, ['R', '2', ...[...FLOORS()].reverse(), 'P'].map(c =>
+const lettersEl = (active, onPick, enabled = FLOORS()) => h('div.letters', {}, ['R', ...(FLOORS().includes('2') ? [] : ['2']), ...[...FLOORS()].reverse(), 'P'].map(c =>
   h('button' + (active.includes(c) ? '.on' : ''), { disabled: !FLOORS().includes(c) || !enabled.includes(c), onclick: () => onPick(c) }, c)));
 
 /* ---------------- HOME ---------------- */
@@ -22,7 +22,7 @@ export function home(content) {
   const slides = homePhotos().map((p, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url("${p.src}")` } }));
   const dots = homePhotos().map((_, k) => h('i' + (k ? '' : '.on')));
   const total = Object.keys(data.units).length;
-  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(x.id === 'units' ? total : x.n))), h('span', {}, x.name?.[getLang()] || x.name?.ar || T.hl[x.id] || '')));
+  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(autoCount(x.id) ?? x.n))), h('span', {}, x.name?.[getLang()] || x.name?.ar || T.hl[x.id] || '')));
   const el = h('div.home.screen', {}, h('div.slides', {}, slides), h('div.tilecol', {}, h('div.tilegrid', {}, tiles)),
     h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.unitsN(total)}`)), h('div.dots', {}, dots));
   const timer = setInterval(() => { slides[i].classList.remove('on'); dots[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); dots[i].classList.add('on'); }, 5000);

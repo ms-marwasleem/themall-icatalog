@@ -2,10 +2,12 @@
 export const COLORS = { available: '#48C484', sold: '#DE5454', reserved: '#9CA2B2' };
 
 /** opts: { geometry, plan (project.plan), lang, w, base (asset folder prefix, '' relative or '/' absolute) } */
+/** The drawn plan a unit's shape lives on (normally its own floor; a unit moved to another floor in the dashboard keeps its drawing). */
+export const geoKey = (geometry, unit) => geometry[unit.floor]?.masks[unit.code] ? unit.floor : (Object.keys(geometry).find(k => geometry[k].masks[unit.code]) || unit.floor);
 export async function drawPlanThumb(unit, { geometry, plan, lang, w = 700, base = '' }) {
-  const g = geometry[unit.floor], [vx, vy, vw, vh] = g.view, m = g.masks[unit.code];
+  const gk = geoKey(geometry, unit), g = geometry[gk], [vx, vy, vw, vh] = g.view, m = g.masks[unit.code];
   const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
-  const [bg, mk] = await Promise.all([load(`${base}assets/plan-bg/${unit.floor}.webp`), load(`${base}assets/plans/${unit.code}.png`)]);
+  const [bg, mk] = await Promise.all([load(`${base}assets/plan-bg/${gk}.webp`), load(`${base}assets/plans/${unit.code}.png`)]);
   // surroundings (same as the on-screen plan): street lines + names on the 4 sides, and "Mall front" on the front side
   const pl = plan || {}, side = pl.frontSide || 'bottom', st0 = pl.streets || {}, ar = lang === 'ar';
   const MAP = { bottom: { bottom: 'front', top: 'back', right: 'right', left: 'left' }, top: { top: 'front', bottom: 'back', left: 'right', right: 'left' }, left: { left: 'front', right: 'back', bottom: 'right', top: 'left' }, right: { right: 'front', left: 'back', top: 'right', bottom: 'left' } }[side] || {};

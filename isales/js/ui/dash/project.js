@@ -55,7 +55,7 @@ export function projectPage({ user, redraw }) {
   /* ---- mall features ---- */
   const featRow = x => h('div.payrow', {}, iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
     txtIn(x.name?.ar || '', v => v.trim() ? setHl(x.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameAr }), txtIn(x.name?.en || '', v => v.trim() ? setHl(x.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameEn, dir: 'ltr' }),
-    x.id === 'units' ? h('span.sub', {}, P.auto) : numIn(x.n, v => v >= 0 ? setHl(x.id, { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
+    (x.id === 'units' || x.id === 'floors') ? h('span.sub', {}, P.auto) : numIn(x.n, v => v >= 0 ? setHl(x.id, { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
     h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.featDel, P.featDelMsg(nm(x)), D.delete)) return; done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } }, D.delete));
   const addFeat = () => formDlg(P.featAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'n', label: P.featN, type: 'number', value: 1 }, ],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.n >= 0)) return D.errors.numBad; const r = save({ highlights: [...pr.highlights, { id: uid('f'), icon: 'star', n: Math.round(v.n), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add });

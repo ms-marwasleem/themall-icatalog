@@ -1,8 +1,8 @@
-import { s } from './dom.js';
+import { s, h } from './dom.js';
 import { data } from '../store.js';
-import { getLang } from '../i18n.js';
+import { getLang, t } from '../i18n.js';
 
-import { COLORS, drawPlanThumb } from './planThumb.js';
+import { COLORS, drawPlanThumb, geoKey } from './planThumb.js';
 export const statusColor = st => COLORS[st];
 const masks = new Map(); // code -> {w,h,alpha,cx,cy}
 
@@ -56,7 +56,9 @@ function marks(vx, vy, vw, vh) {
  * opts: { floor, onPick(code), styleFor(unit) -> {opacity, selected} | null (null = hide) }
  */
 export function planView(floor, opts = {}) {
-  const g = data.geometry[floor], [vx, vy, vw, vh] = g.view, mk = opts.marks === false ? null : marks(vx, vy, vw, vh);
+  const g = data.geometry[floor];
+  if (!g) { const none = h('div.noplan', {}, t().noPlan || ''); return { el: none, update() {}, anchor: async () => ({ x: 0, y: 0 }), rect: async () => ({ l: 0, t: 0, r: 0, b: 0 }) }; } // a floor added in the dashboard has no drawn plan yet
+  const [vx, vy, vw, vh] = g.view, mk = opts.marks === false ? null : marks(vx, vy, vw, vh);
   const svg = s('svg', { class: 'plan-svg', viewBox: mk ? mk.view.join(' ') : `${vx} ${vy} ${vw} ${vh}`, preserveAspectRatio: 'xMidYMid meet' });
   if (mk) svg.append(mk.node);
   const defs = s('defs'); svg.append(defs);
@@ -107,11 +109,11 @@ export function planView(floor, opts = {}) {
 
 /** Small static thumbnail with one unit highlighted (shortlist / comparison). */
 export function miniPlan(unit) {
-  const g = data.geometry[unit.floor], [vx, vy, vw, vh] = g.view, m = g.masks[unit.code];
+  const gk = geoKey(data.geometry, unit), g = data.geometry[gk], [vx, vy, vw, vh] = g.view, m = g.masks[unit.code];
   const id = `mini-${unit.code}-${Math.random().toString(36).slice(2, 7)}`;
   return s('svg', { class: 'thumb', viewBox: `${vx} ${vy} ${vw} ${vh}` },
     s('defs', {}, s('mask', { id, style: 'mask-type:alpha' }, s('image', { href: `assets/plans/${unit.code}.png`, x: m.x, y: m.y, width: m.w, height: m.h }))),
-    s('image', { href: `assets/plan-bg/${unit.floor}.webp`, x: g.bg.x, y: g.bg.y, width: g.bg.w, height: g.bg.h }),
+    s('image', { href: `assets/plan-bg/${gk}.webp`, x: g.bg.x, y: g.bg.y, width: g.bg.w, height: g.bg.h }),
     s('rect', { x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#${id})`, fill: COLORS[unit.status] }),
     s('circle', { cx: m.x + m.w / 2, cy: m.y + m.h / 2, r: Math.max(m.w, m.h) * .62, fill: 'none', stroke: '#E2BC70', 'stroke-width': 16 }));
 }
