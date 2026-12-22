@@ -33,7 +33,7 @@ export const project = {
   customPlan: {
     years: { min: 3, max: 10 }, yearPct: 3,                              // 1 year = list price; every extra year adds yearPct %
     down: { min: 0, max: 100, def: 20 }, downDrop: { perPct: 10, dropPct: 2 }, // every +perPct % of down payment above the default lowers the price by dropPct %
-    frequencies: ['monthly', 'quarterly', 'yearly'],                     // installment systems: no price effect
+    semiOpt: true, frequencies: ['monthly', 'quarterly', 'semi', 'yearly'],                     // installment systems: no price effect
     extras: { kinds: ['yearly', 'semi', 'quarterly'], perYear: { yearly: 1, semi: 2, quarterly: 4 }, maxPctEach: 50, maxTotalPct: 70 } // extra payments: no price effect
   },
   // Maintenance payment: paid ON TOP of the unit price in every plan (registered + custom) when enabled.

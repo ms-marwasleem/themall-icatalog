@@ -45,6 +45,7 @@ function migrate(doc) {
       C.down = { min: 0, max: 100, def: C.down?.def ?? 20 }; C.downDrop = { perPct: 10, dropPct: 2 };
       C.frequencies = [...new Set((C.frequencies || []).map(f => f === 'semi' ? 'yearly' : f))]; if (!C.frequencies.length) C.frequencies = ['monthly', 'quarterly', 'yearly'];
       delete C.yearsFactor; delete C.freqFactor; if (C.extras) delete C.extras.factor; } }
+  if (P.customPlan && !P.customPlan.semiOpt) { const C = P.customPlan; C.semiOpt = true; if (!C.frequencies.includes('semi')) C.frequencies = ['monthly', 'quarterly', 'semi', 'yearly'].filter(f => f === 'semi' || C.frequencies.includes(f)); } // one-time: semi-annual installment option added; keeps the admin's other choices
   if (!P.ppm) { // old model: one ppm2 per unit x plan factor -> average per floor+location+plan
     P.ppm = {}; const acc = {};
     for (const u of us) { const loc = u.loc ?? (u.front ? 'front' : 'back'); if (!(u.ppm2 > 0)) continue;
@@ -300,6 +301,7 @@ export function saveCustomPlan(actor, cfg) {
   if (!(c.down.min >= 0 && c.down.max <= 100 && c.down.min < c.down.max && c.down.def >= c.down.min && c.down.def <= c.down.max)) return err('numBad');
   if (!(+c.downDrop.perPct > 0 && +c.downDrop.perPct <= 100 && +c.downDrop.dropPct >= 0 && +c.downDrop.dropPct <= 100)) return err('numBad');
   if (!c.frequencies.length || !c.extras.kinds.length) return err('numBad');
+  c.frequencies = ['monthly', 'quarterly', 'semi', 'yearly'].filter(f => c.frequencies.includes(f));
   delete c.maintenance;
   log(actor, 'custom.update', 'customPlan', { from: db.project.customPlan, to: c }); db.project.customPlan = c; commit(); return ok();
 }
