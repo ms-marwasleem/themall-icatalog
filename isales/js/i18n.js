@@ -90,5 +90,5 @@ export function setLang(l) { lang = l; try { localStorage.setItem('isales.lang',
 export const t = () => D[lang];
 /** Currency comes from the dashboard (per project). */
 export function setCurrency(c) { D.ar.egp = c.ar; D.en.egp = c.en; }
-/** Floor names come from the dashboard (tab "الأدوار"); every `T.floorNames[code]` reads them. */
+/** Floor names come from the project data; every `T.floorNames[code]` reads them. */
 export function setFloors(list) { for (const l of ['ar', 'en']) { const o = D[l].floorNames; for (const k of Object.keys(o)) delete o[k]; for (const f of list || []) o[f.code] = f.name?.[l] || f.name?.ar || f.code; } }

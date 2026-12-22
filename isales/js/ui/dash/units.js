@@ -16,7 +16,7 @@ export function unitsPage({ user }) {
   const commit = (u, patch, base) => { const r = updateUnit(user, u.code, patch, base); if (r.conflict) notice(U.confirmTitle, U.conflictMsg); return r; };
   const cols = [
     { key: 'code', label: U.code, type: 'ro', w: '8rem' },
-    { key: 'floor', label: U.floor, type: 'select', get: u => admin ? u.floor : T.floorNames[u.floor], sort: u => db.project.floors.findIndex(f => f.code === u.floor), editable: () => admin, options: () => db.project.floors.map(f => ({ value: f.code, label: T.floorNames[f.code] })), w: '11rem' },
+    { key: 'floor', label: U.floor, type: 'ro', get: u => T.floorNames[u.floor], sort: u => u.floor, w: '11rem' },
     { key: 'status', label: U.status, type: 'select', editable: () => canStatus, options: () => STAT.map(s => ({ value: s, label: D.stOne[s], disabled: !can(user, 'status:' + s) })), w: '11rem' },
     { key: 'area', label: `${U.area} (${T.m2})`, type: 'num', editable: () => canArea, w: '10rem' },
     { key: 'w', label: `${U.w} (${U.m})`, type: 'num', get: u => u.dims[0], editable: () => canArea, w: '9rem' },
@@ -30,7 +30,6 @@ export function unitsPage({ user }) {
     if (c.key === 'area') { if (!(v > 0)) return { err: 'numBad' }; if (v === u.area) return; const base = u.rev; return ask(U.confirmTitle, U.confirmArea(u.code, u.area, v)).then(yes => { if (!yes) return; const r = commit(u, { area: v }, base); return r.err ? r : undefined; }); }
     if (c.key === 'w') return commit(u, { dims: [v, u.dims[1]] }); if (c.key === 'l') return commit(u, { dims: [u.dims[0], v] });
     if (c.key === 'loc') return commit(u, { loc: v });
-    if (c.key === 'floor') return v === u.floor ? undefined : commit(u, { floor: v });
     return commit(u, { [c.key]: v });
   };
   const chip = (on, label, fn) => h('button.pill.sm' + (on ? '.on' : ''), { onclick: fn }, label);

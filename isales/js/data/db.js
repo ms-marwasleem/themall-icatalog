@@ -225,7 +225,7 @@ const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims
 export function updateUnit(actor, code, patch, baseRev) {
   const u = db.units[code]; if (!u) return err('nf');
   for (const k of Object.keys(patch)) {
-    if (k === 'loc' || k === 'acts' || k === 'floor') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); if (k === 'floor' && !db.project.floors.some(f => f.code === patch.floor)) return err('badField'); continue; }
+    if (k === 'loc' || k === 'acts') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); continue; }
     if (!FIELD_PERM[k]) return err('badField'); if (!can(actor, FIELD_PERM[k](patch))) return err('denied');
   }
   if ('area' in patch && !(patch.area > 0)) return err('numBad');
@@ -348,40 +348,8 @@ export function saveProject(actor, patch) {
   log(actor, 'project.update', p.name, { keys: Object.keys(patch) }); commit(); return ok();
 }
 
-/* ---------------- floors (dashboard tab "الأدوار") ---------------- */
-/** Display name of a floor in a language (falls back to its code). */
-export const floorName = (code, lang = 'ar') => { const f = db.project.floors.find(x => x.code === code); return f ? (f.name?.[lang] || f.name?.ar || f.code) : String(code); };
-export const unitsOnFloor = code => Object.values(db.units).filter(u => u.floor === code).length;
-const floorOk = f => String(f.ar || '').trim() && String(f.en || '').trim();
-export function addFloor(actor, { code, ar, en }) {
-  if (!isAdmin(actor)) return err('denied'); const c = String(code || '').trim();
-  if (!floorOk({ ar, en }) || !c) return err('nameEmpty'); if (!/^[A-Za-z0-9]{1,3}$/.test(c)) return err('floorCode'); if (db.project.floors.some(f => f.code.toLowerCase() === c.toLowerCase())) return err('floorTaken');
-  const f = { code: c, name: { ar: ar.trim(), en: en.trim() }, services: [], restrooms: 0, prayer: 0, escalators: 0 }; db.project.floors.push(f); log(actor, 'floor.add', f.name.ar, { code: c }); commit(); return ok({ floor: f });
-}
-export function updateFloor(actor, code, patch) {
-  if (!isAdmin(actor)) return err('denied'); const f = db.project.floors.find(x => x.code === code); if (!f) return err('nf'); const from = {}, to = {};
-  if ('ar' in patch || 'en' in patch) { const n = { ar: String(patch.ar ?? f.name.ar).trim(), en: String(patch.en ?? f.name.en).trim() }; if (!floorOk(n)) return err('nameEmpty'); from.name = { ...f.name }; to.name = n; f.name = n; }
-  for (const k of ['restrooms', 'prayer', 'escalators']) if (k in patch) { const v = Math.round(+patch[k]); if (!(v >= 0)) return err('numBad'); from[k] = f[k]; to[k] = v; f[k] = v; }
-  log(actor, 'floor.update', f.name.ar, { code, from, to }); commit(); return ok();
-}
-export function moveFloor(actor, code, dir) {
-  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return ok();
-  [l[i], l[j]] = [l[j], l[i]]; log(actor, 'floor.move', code); commit(); return ok();
-}
-/** Drag-and-drop: put floor `code` at the position of floor `before` (list order = bottom to top, the ruler in the tool shows it top-down). */
-export function reorderFloors(actor, code, target) {
-  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = l.findIndex(x => x.code === target); if (i < 0 || j < 0 || i === j) return ok();
-  const [f] = l.splice(i, 1); l.splice(j, 0, f); log(actor, 'floor.move', code); commit(); return ok();
-}
-/** A floor can be deleted only when no unit is on it (move the units first). Its price rows disappear with it. */
-export function deleteFloor(actor, code) {
-  if (!isAdmin(actor)) return err('denied'); const L = db.project.floors, i = L.findIndex(x => x.code === code); if (i < 0) return err('nf'); if (L.length < 2) return err('lastFloor');
-  const n = unitsOnFloor(code); if (n) return err('floorHasUnits');
-  const [gone] = L.splice(i, 1); for (const k of Object.keys(db.project.ppm)) if (k.split('|')[0] === code) delete db.project.ppm[k];
-  log(actor, 'floor.delete', gone.name.ar, { code }); commit(); return ok();
-}
-/** Number of floors and of units on the home page are always computed, never typed. */
-export const autoCount = id => id === 'floors' ? db.project.floors.length : id === 'units' ? Object.keys(db.units).length : null;
+/** Number of units on the home page is always computed, never typed. */
+export const autoCount = id => id === 'units' ? Object.keys(db.units).length : null;
 
 /* ---------------- clients (data lives on the server; the dashboard only logs the actions here) ---------------- */
 export function saveClientSources(actor, list) {
