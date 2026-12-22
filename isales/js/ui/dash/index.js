@@ -14,14 +14,13 @@ import { pendingFor } from './approvals.js';
 import { auditPage } from './audit.js';
 import { profile } from './profile.js';
 import { linksPage } from './links.js';
-import { floorsPage } from './floors.js';
 import { clientsPage } from './clients.js';
 import { badgeCount, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, links: linksPage, floors: floorsPage, clients: clientsPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, links: linksPage, clients: clientsPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'floors', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'audit', 'profile'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'audit', 'profile'];
   if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'audit', 'profile'];
   return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'profile'];
 };
