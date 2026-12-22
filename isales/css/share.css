@@ -5,9 +5,9 @@ body{font-family:var(--font-ui);font-weight:300;background:#e9e6dd;color:#1b2236
 .num{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .msg{max-width:520px;margin:18vh auto 0;padding:0 24px;text-align:center;color:#4a5068;font-size:17px}.msg b{display:block;font-weight:500;color:#1b2236;font-size:20px;margin-bottom:6px}
 .page{max-width:760px;margin:14px auto 40px;background:#fff;box-shadow:0 10px 40px #0002;border-radius:14px}
-/* "what changed since it was sent": one thin green line at the top, on the north (left) side */
-.upd{background:#e9f6ee;color:#1d7a46;font-size:12px;line-height:1.5;padding:3px 14px;text-align:left;direction:rtl;border-radius:14px 14px 0 0;border-bottom:1px solid #cfe9d9}
-.upd+.hd{border-radius:0}
+/* "what changed since it was sent": green text inside the page body, under the sender line, no background */
+.upd{color:#1d7a46;font-size:14px;font-weight:500;line-height:1.6;margin-bottom:6px}
+.hd{border-radius:0}
 .hd{background:#141B2E;color:#E2BC70;padding:20px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-radius:14px 14px 0 0}
 .hd span{letter-spacing:2px;font-size:15px;direction:ltr;font-family:var(--font-display)}.hd b{color:#fff;font-weight:300;font-size:17px}
 .body{padding:20px 22px 8px}
@@ -44,6 +44,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 0;border
 .ft small{display:block;font-size:12px;color:#8d90a0;margin-top:4px}
 .up{position:fixed;left:16px;bottom:18px;width:46px;height:46px;border-radius:50%;background:#141B2E;color:#E2BC70;border:1px solid #E2BC7066;box-shadow:0 6px 18px #0004;display:grid;place-items:center;cursor:pointer;opacity:0;pointer-events:none;transform:translateY(14px);transition:opacity .25s,transform .25s;z-index:30}
 .up.on{opacity:1;pointer-events:auto;transform:none}.up svg{width:22px;height:22px}
-@media(max-width:520px){.page{margin:0 auto;border-radius:0}.upd,.hd{border-radius:0}.hd{padding:16px}.body{padding:16px 14px 6px}.uhd h2{font-size:28px}.uhd .compass{width:62px;height:62px}.lrow{padding:11px 12px}}
+@media(max-width:520px){.page{margin:0 auto;border-radius:0}.hd{border-radius:0}.hd{padding:16px}.body{padding:16px 14px 6px}.uhd h2{font-size:28px}.uhd .compass{width:62px;height:62px}.lrow{padding:11px 12px}}
 @media(min-width:1100px){.up{left:max(16px,calc(50% - 380px - 70px))}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
