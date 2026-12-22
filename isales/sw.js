@@ -2,7 +2,7 @@
 // Strategy: files are saved on first visit; afterwards they open instantly from the device
 // and are refreshed quietly in the background when online (new version shows on next open).
 // Bump VERSION when you want every device to drop old files at once.
-const VERSION = 'isales-v19';
+const VERSION = 'isales-v20';
 const FILES = [
  "./",
  "_headers",
