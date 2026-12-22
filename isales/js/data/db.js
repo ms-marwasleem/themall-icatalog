@@ -24,7 +24,11 @@ function migrate(doc) {
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
   { const DEF = { G: { ar: 'الدور الأرضي', en: 'Ground floor' }, '1': { ar: 'الدور الأول', en: 'First floor' } };
     for (const f of P.floors || []) { if (!f.name) f.name = DEF[f.code] || { ar: 'الدور ' + f.code, en: 'Floor ' + f.code }; for (const k of ['restrooms', 'prayer', 'escalators']) if (!(f[k] >= 0)) f[k] = 0; } }
-  if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'مواقع التواصل', en: 'Social media' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
+  if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'سوشيال ميديا', en: 'Social media' }, { id: 'past', ar: 'عميل سابق', en: 'Previous client' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
+  /* v2: add «سوشيال ميديا» / «عميل سابق» / «ترشيح» to saved lists once (admin edits afterwards are respected) */
+  if (P.clientSourcesV !== 2) { P.clientSourcesV = 2; const L = P.clientSources, has = id => L.some(x => x.id === id), o = L.findIndex(x => x.id === 'other'), put = x => { if (!has(x.id)) L.splice(o >= 0 ? L.findIndex(y => y.id === 'other') : L.length, 0, x); };
+    const so = L.find(x => x.id === 'social'); if (so && so.ar === 'مواقع التواصل') so.ar = 'سوشيال ميديا'; else if (!so && !L.some(x => x.ar === 'سوشيال ميديا')) put({ id: 'social', ar: 'سوشيال ميديا', en: 'Social media' });
+    put({ id: 'past', ar: 'عميل سابق', en: 'Previous client' }); if (!L.some(x => x.id === 'ref' || x.ar === 'ترشيح')) put({ id: 'ref', ar: 'ترشيح', en: 'Referral' }); }
   { const st = P.plan.streets, E = { ar: '', en: '' }; P.plan.streets = (st && 'front' in st) ? { front: { ...E, ...st.front }, right: { ...E, ...st.right }, left: { ...E, ...st.left }, back: { ...E, ...st.back } } : { front: { ...E }, right: { ...E }, left: { ...E }, back: { ...E } }; }
   /* demo logins changed: upgrade saved copies that still carry the old defaults (never touches credentials someone changed) */
   for (const u of doc.users || []) { if (u.id === 'u0' && u.username === 'admin' && u.password === 'admin123') u.password = 'admin'; if (u.id === 'u1' && u.username === 'ahmed' && u.password === '1234') { u.username = 'test'; u.password = 'test'; } }
