@@ -191,7 +191,7 @@ async function sharePage(req, env, id) {
 /** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
 async function shareList(env, actor, ws) {
   const own = actor.role === 'rep';
-  const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, s.cname, s.cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id WHERE s.ws = ? ${own ? 'AND s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
+  const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, CASE WHEN s.client_id IS NOT NULL THEN c.name ELSE s.cname END AS cname, CASE WHEN s.client_id IS NOT NULL THEN c.phone ELSE s.cphone END AS cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id WHERE s.ws = ? ${own ? 'AND s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
   const { results } = await (own ? q.bind(ws, actor.id) : q.bind(ws)).all();
   return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
 }
@@ -294,7 +294,8 @@ async function clientApi(req, env, actor, path, ws) {
   if ('follow' in b) { const f = b.follow == null ? null : +b.follow; if (f !== c.follow) { c.follow = f > 0 ? f : null; addEv(c, actor, 'follow', { at2: c.follow }); } }
   if ('unit' in b) { const u = clean(b.unit, 20); if (u && !doc.units[u]) return json({ err: 'badField' }, 400); if (u !== c.unit) { c.unit = u; if (u) addEv(c, actor, 'unit', { code: u }); } }
   if ('status' in b) { if (!CL_STATUS.includes(b.status)) return json({ err: 'badStatus' }, 400); if (b.status !== c.status) { addEv(c, actor, 'status', { from: c.status, to: b.status }); c.status = b.status; c.sold_at = b.status === 'sold' ? Date.now() : null; } }
-  await saveClient(env, c); return json({ ok: true, was });
+  await saveClient(env, c); await env.DB.prepare('UPDATE shares SET cname = ?, cphone = ? WHERE client_id = ?').bind(c.name, c.phone, c.id).run();
+  return json({ ok: true, was });
 }
 
 
@@ -465,6 +466,15 @@ async function isalesApi(req, env, path) {
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
   if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws);
   if (path === 'clients' || path === 'client' || path.startsWith('client/')) return clientApi(req, env, actor, path, ws);
+  { const m = /^share\/([A-Za-z0-9_-]{6,32})\/client$/.exec(path);
+    if (m && req.method === 'POST') {
+      // fix the name / phone of a quote that is not linked to a client record (e.g. the number belonged to another employee when it was sent)
+      const sh = await env.DB.prepare('SELECT id, uid, client_id, ws FROM shares WHERE id = ?').bind(m[1]).first();
+      if (!sh || sh.ws !== ws) return json({ err: 'notFound' }, 404); if (actor.role === 'rep' && sh.uid !== actor.id) return json({ err: 'denied' }, 403);
+      const b = await req.json().catch(() => ({})), nm = clean(b.name, 120), ph = clean(b.phone, 30);
+      if (ph && !phoneOk(ph)) return json({ err: 'phoneBad' }, 400);
+      if (ph) { const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE pkey = ? AND ws = ?').bind(phoneKey(ph), ws).first(); if (d && d.id !== sh.client_id && d.uid !== sh.uid) return json({ err: 'phoneDup', dup: { name: d.name, owner: (cur.doc.users.find(u => u.id === d.uid) || {}).name || '' } }, 409); }
+      await env.DB.prepare('UPDATE shares SET cname = ?, cphone = ? WHERE id = ?').bind(nm, ph, sh.id).run(); return json({ ok: true }); } }
   { const m = /^share\/([A-Za-z0-9_-]{6,32})\/ch$/.exec(path);
     if (m && req.method === 'POST') { const { ch } = await req.json().catch(() => ({})); if (!['wa', 'mail', 'other', 'copy'].includes(ch)) return json({ err: 'bad' }, 400);
       await env.DB.prepare('UPDATE shares SET ch = ? WHERE id = ? AND uid = ?').bind(ch, m[1], actor.id).run(); return json({ ok: true }); } }
