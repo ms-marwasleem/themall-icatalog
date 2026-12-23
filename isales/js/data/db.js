@@ -24,6 +24,7 @@ function migrate(doc) {
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
   { const DEF = { G: { ar: 'الدور الأرضي', en: 'Ground floor' }, '1': { ar: 'الدور الأول', en: 'First floor' } };
     for (const f of P.floors || []) { if (!f.name) f.name = DEF[f.code] || { ar: 'الدور ' + f.code, en: 'Floor ' + f.code }; for (const k of ['restrooms', 'prayer', 'escalators']) if (!(f[k] >= 0)) f[k] = 0; } }
+  if (!P.clientRequired || typeof P.clientRequired !== 'object') P.clientRequired = {};
   if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'سوشيال ميديا', en: 'Social media' }, { id: 'past', ar: 'عميل سابق', en: 'Previous client' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
   /* v2: add «سوشيال ميديا» / «عميل سابق» / «ترشيح» to saved lists once (admin edits afterwards are respected) */
   if (P.clientSourcesV !== 2) { P.clientSourcesV = 2; const L = P.clientSources, has = id => L.some(x => x.id === id), o = L.findIndex(x => x.id === 'other'), put = x => { if (!has(x.id)) L.splice(o >= 0 ? L.findIndex(y => y.id === 'other') : L.length, 0, x); };
@@ -363,6 +364,12 @@ export function saveClientSources(actor, list) {
   if (!isAdmin(actor)) return err('denied'); const out = [];
   for (const x of list) { const ar = String(x.ar || '').trim(), en = String(x.en || '').trim(); if (!ar || !en) return err('nameEmpty'); out.push({ id: x.id || uid('s'), ar, en }); }
   if (!out.length) return err('lastSource'); db.project.clientSources = out; log(actor, 'client.sources', 'sources'); commit(); return ok();
+}
+/** Which client fields are mandatory on the send screen (name / phone / source / meeting); everything else stays optional. */
+export function saveClientRules(actor, keys) {
+  if (!isAdmin(actor)) return err('denied'); const out = {};
+  for (const k of ['name', 'phone', 'source', 'meeting']) out[k] = keys.includes(k);
+  db.project.clientRequired = out; log(actor, 'client.rules', 'rules'); commit(); return ok();
 }
 /** Record a client action in the activity log (e.g. 'client.call'). */
 export function logClient(actor, action, target, detail) { log(actor, action, target, detail); commit(); }

@@ -50,6 +50,8 @@ export function openComparison() {
   async function send() {
     if (busy.v) return;
     const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), meeting: cf.meeting, source: cf.source };
+    const R = db.project.clientRequired || {}, miss = [['name', T.cName, client.name], ['phone', T.cPhone, client.phone], ['source', T.cSource, client.source], ['meeting', T.cMeeting, client.meeting]].find(([k, , v]) => R[k] && !v);
+    if (miss) { toast(T.cReq(miss[1])); return; }
     if (client.phone && !phoneValid(client.phone)) { toast(T.cBadPhone); return; } busy.v = true; const wait = h('div.toast', {}, T.creatingLink); document.body.append(wait);
     try {
       let r = null;
