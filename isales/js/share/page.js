@@ -75,10 +75,10 @@ function render() {
   const d = new Date(share.at), date = T.date(d.getDate(), d.getMonth(), d.getFullYear(), T.months);
   const cmp = () => compass(P.plan?.northDeg || 0, 'cl');
   const page = h('div.page', {},
-    msgs.length ? h('div.upd', {}, msgs.join(' · ')) : null,
     h('div.hd', {}, h('span', {}, name), h('b', {}, T.title(name))),
     h('div.body', {},
       h('div.rep', { html: T.sentBy(esc(share.rep || ''), date) }),
+      msgs.length ? h('div.upd', {}, msgs.join(' · ')) : null,
       h('div.dl', {}, h('button', { onclick: e => makePdf(e.currentTarget) }, h('span', {}, T.dl))),
       h('div.sub', {}, T.tap),
       rows.map(r => h('a.lrow', { href: `#u-${r.u.code}`, onclick: e => { e.preventDefault(); goUnit(r.u.code); } },

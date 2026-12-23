@@ -3,7 +3,7 @@ import { db, saveCustomPlan, isAdmin } from '../../data/db.js';
 import { dt } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
 
-const FREQ = ['monthly', 'quarterly', 'yearly'], KINDS = ['yearly', 'semi', 'quarterly'];
+const FREQ = ['monthly', 'quarterly', 'semi', 'yearly'], KINDS = ['yearly', 'semi', 'quarterly'];
 /** Pricing rules for the client's custom plan. Admin only. Years = slider (min..max); ONE % per extra year; down payment range + price drop; installment systems and extra payments never change the price; (maintenance payment moved to the Plans tab: it applies to all plans). */
 export function customPage({ user, redraw }) {
   const D = dt(), C = D.cp, P = D.pl;

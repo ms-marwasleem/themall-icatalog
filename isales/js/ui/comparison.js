@@ -2,7 +2,7 @@ import { h } from './dom.js';
 import { t, getLang } from '../i18n.js';
 import { state, data, plansOf } from '../store.js';
 import { miniPlan, planThumb } from './planView.js';
-import { logQuote, discountPct, mode } from '../data/db.js';
+import { logQuote, discountPct, mode, db } from '../data/db.js';
 import { entryInfo, orderedPicks, locLabel } from './planinfo.js';
 import { unitBlock, buildPdf } from '../share/doc.js';
 import { planSig } from '../share/calc.js';
@@ -35,11 +35,12 @@ export function openComparison() {
     location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`;
   }
   const cf = { meeting: '' };
+  const srcSel = h('select.cin.csrc', { 'aria-label': T.cSource }, h('option', { value: '' }, T.cSource + ': ' + T.cNone), ...(db.project.clientSources || []).map(x => h('option', { value: x.id }, x[getLang() === 'en' ? 'en' : 'ar'] || x.ar)));
   const nameIn = h('input.cin', { type: 'text', placeholder: T.cName, autocomplete: 'off', maxlength: 120 }), phoneIn = h('input.cin', { type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: T.cPhone, autocomplete: 'off', maxlength: 30 });
   const meetBtns = [['office', T.cOffice], ['phone', T.cOnPhone]].map(([k, l]) => h('button.cm', { type: 'button', onclick: () => { cf.meeting = cf.meeting === k ? '' : k; meetBtns.forEach((b, i) => b.classList.toggle('on', cf.meeting === ['office', 'phone'][i])); } }, l));
   async function send() {
     if (busy.v) return;
-    const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), meeting: cf.meeting };
+    const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), meeting: cf.meeting, source: srcSel.value };
     if (client.phone && !phoneValid(client.phone)) { toast(T.cBadPhone); return; } busy.v = true; const wait = h('div.toast', {}, T.creatingLink); document.body.append(wait);
     try {
       let r = null;
@@ -67,6 +68,6 @@ export function openComparison() {
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
     h('div.sheet', {}, h('header', {}, h('button.sheet-x', { onclick: close, 'aria-label': 'close', html: '✕' }), h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u), false, c)))),
-      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), nameIn, phoneIn, h('div.cms', {}, meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
+      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), nameIn, phoneIn, srcSel, h('div.cms', {}, meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
   document.body.append(bg);
 }

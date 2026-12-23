@@ -2,7 +2,7 @@
 // Strategy: files are saved on first visit; afterwards they open instantly from the device
 // and are refreshed quietly in the background when online (new version shows on next open).
 // Bump VERSION when you want every device to drop old files at once.
-const VERSION = 'isales-v19';
+const VERSION = 'isales-v22';
 const FILES = [
  "./",
  "_headers",
@@ -57,10 +57,10 @@ const FILES = [
  "css/fonts.css",
  "css/pdf.css",
  "css/tokens.css",
- "icons/apple-touch-icon.png",
- "icons/icon-192.png",
- "icons/icon-512.png",
- "icons/icon-maskable-512.png",
+ "icons/apple-touch-icon-v2.png",
+ "icons/icon-192-v2.png",
+ "icons/icon-512-v2.png",
+ "icons/icon-maskable-512-v2.png",
  "index.html",
  "js/app.js",
  "js/clients.js",
@@ -93,7 +93,6 @@ const FILES = [
  "js/ui/dash/dt.js",
  "js/ui/dash/employees.js",
  "js/ui/dash/fields.js",
- "js/ui/dash/floors.js",
  "js/ui/dash/index.js",
  "js/ui/dash/links.js",
  "js/ui/dash/locations.js",

@@ -24,7 +24,11 @@ function migrate(doc) {
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
   { const DEF = { G: { ar: 'الدور الأرضي', en: 'Ground floor' }, '1': { ar: 'الدور الأول', en: 'First floor' } };
     for (const f of P.floors || []) { if (!f.name) f.name = DEF[f.code] || { ar: 'الدور ' + f.code, en: 'Floor ' + f.code }; for (const k of ['restrooms', 'prayer', 'escalators']) if (!(f[k] >= 0)) f[k] = 0; } }
-  if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'مواقع التواصل', en: 'Social media' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
+  if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'سوشيال ميديا', en: 'Social media' }, { id: 'past', ar: 'عميل سابق', en: 'Previous client' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
+  /* v2: add «سوشيال ميديا» / «عميل سابق» / «ترشيح» to saved lists once (admin edits afterwards are respected) */
+  if (P.clientSourcesV !== 2) { P.clientSourcesV = 2; const L = P.clientSources, has = id => L.some(x => x.id === id), o = L.findIndex(x => x.id === 'other'), put = x => { if (!has(x.id)) L.splice(o >= 0 ? L.findIndex(y => y.id === 'other') : L.length, 0, x); };
+    const so = L.find(x => x.id === 'social'); if (so && so.ar === 'مواقع التواصل') so.ar = 'سوشيال ميديا'; else if (!so && !L.some(x => x.ar === 'سوشيال ميديا')) put({ id: 'social', ar: 'سوشيال ميديا', en: 'Social media' });
+    put({ id: 'past', ar: 'عميل سابق', en: 'Previous client' }); if (!L.some(x => x.id === 'ref' || x.ar === 'ترشيح')) put({ id: 'ref', ar: 'ترشيح', en: 'Referral' }); }
   { const st = P.plan.streets, E = { ar: '', en: '' }; P.plan.streets = (st && 'front' in st) ? { front: { ...E, ...st.front }, right: { ...E, ...st.right }, left: { ...E, ...st.left }, back: { ...E, ...st.back } } : { front: { ...E }, right: { ...E }, left: { ...E }, back: { ...E } }; }
   /* demo logins changed: upgrade saved copies that still carry the old defaults (never touches credentials someone changed) */
   for (const u of doc.users || []) { if (u.id === 'u0' && u.username === 'admin' && u.password === 'admin123') u.password = 'admin'; if (u.id === 'u1' && u.username === 'ahmed' && u.password === '1234') { u.username = 'test'; u.password = 'test'; } }
@@ -41,6 +45,7 @@ function migrate(doc) {
       C.down = { min: 0, max: 100, def: C.down?.def ?? 20 }; C.downDrop = { perPct: 10, dropPct: 2 };
       C.frequencies = [...new Set((C.frequencies || []).map(f => f === 'semi' ? 'yearly' : f))]; if (!C.frequencies.length) C.frequencies = ['monthly', 'quarterly', 'yearly'];
       delete C.yearsFactor; delete C.freqFactor; if (C.extras) delete C.extras.factor; } }
+  if (P.customPlan && !P.customPlan.semiOpt) { const C = P.customPlan; C.semiOpt = true; if (!C.frequencies.includes('semi')) C.frequencies = ['monthly', 'quarterly', 'semi', 'yearly'].filter(f => f === 'semi' || C.frequencies.includes(f)); } // one-time: semi-annual installment option added; keeps the admin's other choices
   if (!P.ppm) { // old model: one ppm2 per unit x plan factor -> average per floor+location+plan
     P.ppm = {}; const acc = {};
     for (const u of us) { const loc = u.loc ?? (u.front ? 'front' : 'back'); if (!(u.ppm2 > 0)) continue;
@@ -226,7 +231,7 @@ const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims
 export function updateUnit(actor, code, patch, baseRev) {
   const u = db.units[code]; if (!u) return err('nf');
   for (const k of Object.keys(patch)) {
-    if (k === 'loc' || k === 'acts' || k === 'floor') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); if (k === 'floor' && !db.project.floors.some(f => f.code === patch.floor)) return err('badField'); continue; }
+    if (k === 'loc' || k === 'acts') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); continue; }
     if (!FIELD_PERM[k]) return err('badField'); if (!can(actor, FIELD_PERM[k](patch))) return err('denied');
   }
   if ('area' in patch && !(patch.area > 0)) return err('numBad');
@@ -301,6 +306,7 @@ export function saveCustomPlan(actor, cfg) {
   if (!(c.down.min >= 0 && c.down.max <= 100 && c.down.min < c.down.max && c.down.def >= c.down.min && c.down.def <= c.down.max)) return err('numBad');
   if (!(+c.downDrop.perPct > 0 && +c.downDrop.perPct <= 100 && +c.downDrop.dropPct >= 0 && +c.downDrop.dropPct <= 100)) return err('numBad');
   if (!c.frequencies.length || !c.extras.kinds.length) return err('numBad');
+  c.frequencies = ['monthly', 'quarterly', 'semi', 'yearly'].filter(f => c.frequencies.includes(f));
   delete c.maintenance;
   log(actor, 'custom.update', 'customPlan', { from: db.project.customPlan, to: c }); db.project.customPlan = c; commit(); return ok();
 }
@@ -349,40 +355,8 @@ export function saveProject(actor, patch) {
   log(actor, 'project.update', p.name, { keys: Object.keys(patch) }); commit(); return ok();
 }
 
-/* ---------------- floors (dashboard tab "الأدوار") ---------------- */
-/** Display name of a floor in a language (falls back to its code). */
-export const floorName = (code, lang = 'ar') => { const f = db.project.floors.find(x => x.code === code); return f ? (f.name?.[lang] || f.name?.ar || f.code) : String(code); };
-export const unitsOnFloor = code => Object.values(db.units).filter(u => u.floor === code).length;
-const floorOk = f => String(f.ar || '').trim() && String(f.en || '').trim();
-export function addFloor(actor, { code, ar, en }) {
-  if (!isAdmin(actor)) return err('denied'); const c = String(code || '').trim();
-  if (!floorOk({ ar, en }) || !c) return err('nameEmpty'); if (!/^[A-Za-z0-9]{1,3}$/.test(c)) return err('floorCode'); if (db.project.floors.some(f => f.code.toLowerCase() === c.toLowerCase())) return err('floorTaken');
-  const f = { code: c, name: { ar: ar.trim(), en: en.trim() }, services: [], restrooms: 0, prayer: 0, escalators: 0 }; db.project.floors.push(f); log(actor, 'floor.add', f.name.ar, { code: c }); commit(); return ok({ floor: f });
-}
-export function updateFloor(actor, code, patch) {
-  if (!isAdmin(actor)) return err('denied'); const f = db.project.floors.find(x => x.code === code); if (!f) return err('nf'); const from = {}, to = {};
-  if ('ar' in patch || 'en' in patch) { const n = { ar: String(patch.ar ?? f.name.ar).trim(), en: String(patch.en ?? f.name.en).trim() }; if (!floorOk(n)) return err('nameEmpty'); from.name = { ...f.name }; to.name = n; f.name = n; }
-  for (const k of ['restrooms', 'prayer', 'escalators']) if (k in patch) { const v = Math.round(+patch[k]); if (!(v >= 0)) return err('numBad'); from[k] = f[k]; to[k] = v; f[k] = v; }
-  log(actor, 'floor.update', f.name.ar, { code, from, to }); commit(); return ok();
-}
-export function moveFloor(actor, code, dir) {
-  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return ok();
-  [l[i], l[j]] = [l[j], l[i]]; log(actor, 'floor.move', code); commit(); return ok();
-}
-/** Drag-and-drop: put floor `code` at the position of floor `before` (list order = bottom to top, the ruler in the tool shows it top-down). */
-export function reorderFloors(actor, code, target) {
-  if (!isAdmin(actor)) return err('denied'); const l = db.project.floors, i = l.findIndex(x => x.code === code), j = l.findIndex(x => x.code === target); if (i < 0 || j < 0 || i === j) return ok();
-  const [f] = l.splice(i, 1); l.splice(j, 0, f); log(actor, 'floor.move', code); commit(); return ok();
-}
-/** A floor can be deleted only when no unit is on it (move the units first). Its price rows disappear with it. */
-export function deleteFloor(actor, code) {
-  if (!isAdmin(actor)) return err('denied'); const L = db.project.floors, i = L.findIndex(x => x.code === code); if (i < 0) return err('nf'); if (L.length < 2) return err('lastFloor');
-  const n = unitsOnFloor(code); if (n) return err('floorHasUnits');
-  const [gone] = L.splice(i, 1); for (const k of Object.keys(db.project.ppm)) if (k.split('|')[0] === code) delete db.project.ppm[k];
-  log(actor, 'floor.delete', gone.name.ar, { code }); commit(); return ok();
-}
-/** Number of floors and of units on the home page are always computed, never typed. */
-export const autoCount = id => id === 'floors' ? db.project.floors.length : id === 'units' ? Object.keys(db.units).length : null;
+/** Number of units on the home page is always computed, never typed. */
+export const autoCount = id => id === 'units' ? Object.keys(db.units).length : null;
 
 /* ---------------- clients (data lives on the server; the dashboard only logs the actions here) ---------------- */
 export function saveClientSources(actor, list) {
