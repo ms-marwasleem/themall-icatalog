@@ -571,9 +571,20 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 .sheet .cform{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;color:#2a2f3d}
 .sheet .cform .cl{flex:1 1 100%;font-size:1.3rem;opacity:.75}
 .sheet .cform .cin{flex:1 1 14rem;min-width:0;height:4rem;border:1px solid #cfc9b8;border-radius:1rem;background:#fff;padding:0 1.2rem;font:inherit;font-size:1.5rem;color:#1b2033}
-.sheet .cform .cms{display:flex;gap:.6rem;flex:1 1 26rem}
+.sheet .cform .csec{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;padding-top:.9rem;border-top:2px dashed #cfc9b8}
+.sheet .cform .cl{border:0}
+.sheet .cform .cl2{flex:1 1 100%;font-size:1.3rem;opacity:.7}
+.sheet .cform .cfound{flex:1 1 100%;display:none;font-size:1.3rem;color:#2d7a4f}.sheet .cform .cfound.on{display:block}.sheet .cform .cfound.warn{color:#b8651b}
+.sheet .cform .cck{display:inline-flex;align-items:center;gap:.6rem;height:3.6rem;padding:0 1.2rem;border:1px solid #cfc9b8;border-radius:1rem;background:#fff;font:inherit;font-size:1.4rem;color:#1b2033;cursor:pointer}
+.sheet .cform .cck i{width:1.6rem;height:1.6rem;border:2px solid #8a8fa0;border-radius:.4rem;display:inline-block;position:relative}
+.sheet .cform .cck.on{border-color:#222C48;background:#eef0f6}.sheet .cform .cck.on i{background:#222C48;border-color:#222C48}.sheet .cform .cck.on i::after{content:'';position:absolute;left:.4rem;top:.1rem;width:.45rem;height:.8rem;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .sheet .cform .cm{flex:1;height:3.6rem;border:1px solid #cfc9b8;border-radius:1rem;background:#fff;font:inherit;font-size:1.4rem;color:#1b2033;cursor:pointer}
 .sheet .cform .cm.on{background:#222C48;color:#fff;border-color:#222C48}
-@media (orientation:portrait) and (max-width:700px){.sheet .cform .cms{flex-basis:100%}.sheet footer{flex-wrap:wrap}.sheet .cform .cin{font-size:16px;height:40px;flex:1 1 100%}.sheet .cform .cm{font-size:14px;height:36px}.sheet .cform .cl{font-size:13px}}
+@media (orientation:portrait) and (max-width:700px){.sheet .cform .cms{flex-basis:100%}.sheet footer{flex-wrap:wrap}.sheet .cform .cin{font-size:16px;height:40px;flex:1 1 100%}.sheet .cform .cck{font-size:14px;height:36px}.sheet .cform .cl2{font-size:13px}.sheet .cform .cfound{font-size:13px}.sheet .cform .cl{font-size:13px}}
 .noplan{display:flex;align-items:center;justify-content:center;height:100%;min-height:20rem;color:var(--text-2,#aab);font-size:1.8rem;text-align:center;padding:2rem}
 .sheet footer{z-index:6}
+.sheet .cform .csec:first-of-type{border-top:0;padding-top:0}
+.sheet .cform .cnamew{position:relative;flex:1 1 14rem;min-width:0;display:flex}.sheet .cform .cnamew .cin{flex:1}
+.sheet .cform .csug{display:none;position:absolute;inset-inline:0;bottom:100%;max-height:22rem;overflow:auto;background:#fff;border:1px solid #cfc9b8;border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.18);z-index:5}.sheet .cform .csug.on{display:block}
+.sheet .cform .csug .cs{display:flex;justify-content:space-between;gap:1rem;width:100%;padding:.8rem 1.2rem;border:0;border-bottom:1px solid #eee;background:none;font:inherit;font-size:1.4rem;color:#1b2033;cursor:pointer;text-align:start}
+.sheet .cform .csug .cs small{opacity:.65;direction:ltr}.sheet .cform .csug .cs.other{opacity:.55;cursor:default;color:#b8651b}

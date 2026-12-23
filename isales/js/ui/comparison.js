@@ -6,8 +6,9 @@ import { logQuote, discountPct, mode, db } from '../data/db.js';
 import { entryInfo, orderedPicks, locLabel } from './planinfo.js';
 import { unitBlock, buildPdf } from '../share/doc.js';
 import { planSig } from '../share/calc.js';
-import { createShare, setShareChannel, flush } from '../sync.js';
+import { createShare, setShareChannel, flush, api } from '../sync.js';
 import { choiceDlg, notice } from './dialog.js';
+import { norm } from '../core/text.js';
 import { whatsappUrl, phoneValid } from './phone.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
@@ -34,13 +35,31 @@ export function openComparison() {
     const a = h('a', { href: URL.createObjectURL(blob), download: fname }); document.body.append(a); a.click(); a.remove(); toast(T.pdfSaved);
     location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`;
   }
-  const cf = { meeting: '' };
-  const srcSel = h('select.cin.csrc', { 'aria-label': T.cSource }, h('option', { value: '' }, T.cSource + ': ' + T.cNone), ...(db.project.clientSources || []).map(x => h('option', { value: x.id }, x[getLang() === 'en' ? 'en' : 'ar'] || x.ar)));
+  const cf = { meeting: '', source: '' }, en = getLang() === 'en';
   const nameIn = h('input.cin', { type: 'text', placeholder: T.cName, autocomplete: 'off', maxlength: 120 }), phoneIn = h('input.cin', { type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: T.cPhone, autocomplete: 'off', maxlength: 30 });
-  const meetBtns = [['office', T.cOffice], ['phone', T.cOnPhone]].map(([k, l]) => h('button.cm', { type: 'button', onclick: () => { cf.meeting = cf.meeting === k ? '' : k; meetBtns.forEach((b, i) => b.classList.toggle('on', cf.meeting === ['office', 'phone'][i])); } }, l));
+  const found = h('div.cfound'), pick = (arr, key, val, btns) => { arr[key] = arr[key] === val ? '' : val; btns.forEach(b => b.classList.toggle('on', b.dataset.v === arr[key])); };
+  const srcBtns = (db.project.clientSources || []).map(x => h('button.cck', { type: 'button', 'data-v': x.id, role: 'checkbox', onclick: () => pick(cf, 'source', x.id, srcBtns) }, h('i'), x[en ? 'en' : 'ar'] || x.ar));
+  const meetKeys = ['office', 'phone'], meetBtns = [[meetKeys[0], T.cOffice], [meetKeys[1], T.cOnPhone]].map(([k, l]) => h('button.cck', { type: 'button', 'data-v': k, role: 'checkbox', onclick: () => pick(cf, 'meeting', k, meetBtns) }, h('i'), l));
+  // A phone number that is already registered shows its client name at once (no duplicate record).
+  const sug = h('div.csug'); let names = null, namesAt = 0;
+  const loadNames = async () => { if (!mode.server || (names && Date.now() - namesAt < 60000)) return; const r = await api('/client/names', undefined, 'GET'); if (r.names) { names = r.names; namesAt = Date.now(); } };
+  const showSug = () => { const q = norm(nameIn.value); sug.replaceChildren(); sug.classList.remove('on'); if (!q || !names) return;
+    const seen = new Set(), hits = names.filter(n => norm(n.name).includes(q) && !seen.has(n.name + '|' + n.phone) && seen.add(n.name + '|' + n.phone)).slice(0, 8); if (!hits.length) return;
+    sug.append(...hits.map(n => h('button.cs' + (n.mine ? '' : '.other'), { type: 'button', onclick: () => { if (!n.mine) return; nameIn.value = n.name; phoneIn.value = n.phone || ''; sug.classList.remove('on'); phoneIn.dispatchEvent(new Event('input')); } }, h('b', {}, n.name), h('small', {}, n.mine ? (n.phone || '') : T.cFoundOther(n.owner))))); sug.classList.add('on'); };
+  nameIn.addEventListener('focus', () => loadNames().then(showSug)); nameIn.addEventListener('input', () => loadNames().then(showSug));
+  nameIn.addEventListener('blur', () => setTimeout(() => sug.classList.remove('on'), 200));
+  let lookT = 0, lookSeq = 0;
+  phoneIn.addEventListener('input', () => { clearTimeout(lookT); found.textContent = ''; found.className = 'cfound'; const v = phoneIn.value.trim(), seq = ++lookSeq;
+    if (!mode.server || v.replace(/\D/g, '').length < 7) return;
+    lookT = setTimeout(async () => { const r = await api('/client/lookup?phone=' + encodeURIComponent(v), undefined, 'GET'); if (seq !== lookSeq || !r.found) return;
+      if (r.name) nameIn.value = r.name;
+      if (r.source && !cf.source) pick(cf, 'source', r.source, srcBtns); if (r.meeting && !cf.meeting) pick(cf, 'meeting', r.meeting, meetBtns);
+      found.textContent = (r.mine ? T.cFoundMine : T.cFoundOther(r.owner)) + (r.name ? ' · ' + r.name : ''); found.className = 'cfound on' + (r.mine ? '' : ' warn'); }, 350); });
   async function send() {
     if (busy.v) return;
-    const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), meeting: cf.meeting, source: srcSel.value };
+    const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), meeting: cf.meeting, source: cf.source };
+    const R = db.project.clientRequired || {}, miss = [['name', T.cName, client.name], ['phone', T.cPhone, client.phone], ['source', T.cSource, client.source], ['meeting', T.cMeeting, client.meeting]].find(([k, , v]) => R[k] && !v);
+    if (miss) { toast(T.cReq(miss[1])); return; }
     if (client.phone && !phoneValid(client.phone)) { toast(T.cBadPhone); return; } busy.v = true; const wait = h('div.toast', {}, T.creatingLink); document.body.append(wait);
     try {
       let r = null;
@@ -68,6 +87,6 @@ export function openComparison() {
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
     h('div.sheet', {}, h('header', {}, h('button.sheet-x', { onclick: close, 'aria-label': 'close', html: '✕' }), h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u), false, c)))),
-      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), nameIn, phoneIn, srcSel, h('div.cms', {}, meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
+      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, phoneIn, h('div.cnamew', {}, nameIn, sug), found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
   document.body.append(bg);
 }
