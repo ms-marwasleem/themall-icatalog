@@ -13,7 +13,7 @@ const uid = p => p + Math.random().toString(36).slice(2, 9);
 const num = () => String(Math.floor(100000 + Math.random() * 900000));
 
 /** Live documents. Identity of these objects never changes (reload merges in place) so the UI can hold references. */
-export const db = { rev: 0, units: {}, project: {}, users: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} };
+export const db = { rev: 0, ws: 'r', units: {}, project: {}, users: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} };
 
 const HL_NAMES = { floors: { ar: 'أدوار', en: 'Floors' }, units: { ar: 'وحدة تجارية', en: 'Retail units' }, wc: { ar: 'دورة مياه', en: 'Restrooms' }, escalators: { ar: 'سلالم كهربائية', en: 'Escalators' }, games: { ar: 'منطقة ألعاب', en: 'Play area' }, prayer: { ar: 'مصلى', en: 'Prayer room' }, garage: { ar: 'جراج سيارات', en: 'Car garage' }, fountain: { ar: 'نافورة راقصة', en: 'Dancing fountain' } };
 const LM_NAMES = { mosque: { ar: 'مسجد الرحمن', en: 'Al-Rahman Mosque' }, school: { ar: 'مدرسة التميز', en: 'Excellence School' }, metro: { ar: 'محطة المترو', en: 'Metro station' }, hospital: { ar: 'مستشفى السلام', en: 'Salam Hospital' }, club: { ar: 'نادي الشمس', en: 'Sun Club' } };
@@ -62,7 +62,7 @@ function fill(dst, src) {
   Object.assign(dst, src);
 }
 function apply(doc) {
-  db.rev = doc.rev;
+  db.rev = doc.rev; db.ws = doc.ws === 't' ? 't' : 'r';
   for (const code of Object.keys(db.units)) if (!doc.units[code]) delete db.units[code];
   for (const [code, u] of Object.entries(doc.units)) { const cur = db.units[code] || (db.units[code] = {}); fill(cur, u); }
   fill(db.project, doc.project);
@@ -105,6 +105,11 @@ export function resetDemo() { apply(freshDoc()); commit(); }
 const ok = (x = {}) => ({ ok: true, ...x });
 const err = code => ({ err: code });
 export const isAdmin = u => u?.role === 'admin';
+/** The super admin (the owner): his data is the reference the test accounts are reset to. He never appears in employee lists. */
+export const isSuper = u => u?.superAdmin === true && db.ws === 'r';
+export const staff = () => db.users.filter(u => !u.superAdmin);
+/** The TEST workspace (accounts given to people trying the tools): its data is rebuilt from the real data every hour. */
+export const isTestSpace = () => db.ws === 't';
 export const can = (u, what) => {
   if (!u) return false; if (u.role === 'admin') return true;
   const p = u.perms || {};

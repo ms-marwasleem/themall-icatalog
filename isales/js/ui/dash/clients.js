@@ -30,7 +30,7 @@ export function clientsPage({ user }) {
   const meetOpts = () => ['', 'office', 'phone'].map(v => ({ value: v, label: C.meetT[v] }));
   const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }],
     v => { if (!v.name.trim() && !v.phone.trim()) return D.errors.nameEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
-  const transferDlg = c => formDlg(C.transferTitle, [{ key: 'to', label: C.transferTo, type: 'select', options: db.users.filter(u => u.active && u.id !== c.uid).map(u => ({ value: u.id, label: u.name })), value: '' }],
+  const transferDlg = c => formDlg(C.transferTitle, [{ key: 'to', label: C.transferTo, type: 'select', options: db.users.filter(u => u.active && !u.superAdmin && u.id !== c.uid).map(u => ({ value: u.id, label: u.name })), value: '' }],
     v => { if (!v.to) return D.errors.nameEmpty; transferClient(user, c, v.to).then(r => toastRes(r, C.transferOk)); }, { okLabel: C.transfer, note: C.transferNote });
   const timelineDlg = async c => {
     const box = h('div.tl', {}, h('div.sub.dim', {}, C.load)); formDlg(`${C.timeline} · ${c.name || c.phone}`, [{ key: 'x', type: 'info', label: '', value: box }], null, { cancelLabel: D.close });

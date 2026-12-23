@@ -19,6 +19,8 @@
 const ThaMallDB = (() => {
     const API_URL    = './api/data';
     const SEED_URL   = './data.json';
+    // ?demo=1 (set by track.js) = the test copy of the data given to people who try the test accounts
+    const demoQ      = (() => { try { return localStorage.getItem('tm.demo') === '1' ? '&demo=1' : ''; } catch (e) { return ''; } })();
     const LOCAL_KEY  = 'tha_mall_admin_data';
     const TS_KEY     = 'tha_mall_data_ts';
 
@@ -123,7 +125,7 @@ const ThaMallDB = (() => {
 
             // Online: fetch latest data from API
             try {
-                const res = await fetch(`${API_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`${API_URL}?_t=${Date.now()}${demoQ}`, { cache: 'no-store' });
                 if (!res.ok) throw new Error(`API ${res.status}`);
                 if (res.headers.get('X-From-SW-Cache') === 'true') {
                     throw new Error('SW Cache');

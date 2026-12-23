@@ -152,3 +152,8 @@ a.pill{text-decoration:none;display:inline-flex;align-items:center}
 .dt td .acts{flex-wrap:nowrap}.phones a,.dc[dir=ltr]{direction:ltr;unicode-bidi:isolate}
 .calerts .card2.alert{flex-wrap:wrap}.calerts .card2.alert span{font-size:max(1.5rem,13px);color:var(--text);flex:1 1 12rem}
 .drow{cursor:grab}.drow:active{cursor:grabbing}
+
+/* project tracking + test-account note */
+.ln-svg{width:100%;height:auto;max-height:22rem;display:block}.ln-t{fill:var(--text-2);font-size:9px;font-family:inherit}
+.ln-lg{display:flex;gap:1.6rem;flex-wrap:wrap;font-size:max(1.4rem,12px);color:var(--text-2);margin-top:.6rem}.ln-lg i{display:inline-block;width:1rem;height:1rem;border-radius:50%;margin-inline-end:.5rem}
+.demo-note{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center;border:1px solid var(--gold);border-radius:1.2rem;padding:.8rem 1.2rem;font-size:max(1.4rem,12px);color:var(--gold)}.demo-note a{color:var(--text);text-decoration:underline}

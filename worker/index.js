@@ -23,9 +23,13 @@ function init(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL DEFAULT \'\', phone TEXT NOT NULL DEFAULT \'\', pkey TEXT NOT NULL DEFAULT \'\', email TEXT NOT NULL DEFAULT \'\', meeting TEXT NOT NULL DEFAULT \'\', source TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'new\', follow INTEGER, notes TEXT NOT NULL DEFAULT \'\', calls INTEGER NOT NULL DEFAULT 0, unit TEXT NOT NULL DEFAULT \'\', events TEXT NOT NULL DEFAULT \'[]\', created INTEGER NOT NULL, updated INTEGER NOT NULL, sold_at INTEGER, seen INTEGER NOT NULL DEFAULT 1)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS clients_pkey ON clients (pkey)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS clients_uid ON clients (uid)'),
+    // usage statistics for the super admin ("متابعة المشروع"): one small row per event (visit, install, login...), pruned after 400 days
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, tool TEXT NOT NULL, kind TEXT NOT NULL, ws TEXT NOT NULL DEFAULT \'r\', vid TEXT, src TEXT, country TEXT, city TEXT, dev TEXT, uid TEXT, lang TEXT)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS events_ts ON events (ts)'),
   ]).then(async r => {
     // older databases: add the client columns to `shares` (safe to run again: an existing column just raises and is ignored)
-    for (const c of ['client_id TEXT', 'cname TEXT', 'cphone TEXT']) { try { await env.DB.prepare('ALTER TABLE shares ADD COLUMN ' + c).run(); } catch (e) {} }
+    for (const c of ['client_id TEXT', 'cname TEXT', 'cphone TEXT', 'ws TEXT NOT NULL DEFAULT \'r\'']) { try { await env.DB.prepare('ALTER TABLE shares ADD COLUMN ' + c).run(); } catch (e) {} }
+    try { await env.DB.prepare('ALTER TABLE clients ADD COLUMN ws TEXT NOT NULL DEFAULT \'r\'').run(); } catch (e) {}
     return r;
   }));
 }
@@ -62,16 +66,16 @@ async function hmac(env, data) {
   const key = await crypto.subtle.importKey('raw', enc.encode('tok:' + (env.SESSION_SECRET || env.ADMIN_PASSWORD || 'unset')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64u(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
-async function makeToken(env, uid) { const p = b64u(enc.encode(JSON.stringify({ u: uid, exp: Date.now() + TOKEN_DAYS * 864e5 }))); return p + '.' + await hmac(env, p); }
+async function makeToken(env, uid, ws = 'r') { const p = b64u(enc.encode(JSON.stringify({ u: uid, w: ws, exp: Date.now() + TOKEN_DAYS * 864e5 }))); return p + '.' + await hmac(env, p); }
 async function readToken(env, req) {
   const m = /^Bearer (.+)\.(.+)$/.exec(req.headers.get('Authorization') || ''); if (!m) return null;
   if (await hmac(env, m[1]) !== m[2]) return null;
-  try { const p = JSON.parse(new TextDecoder().decode(unb64u(m[1]))); return p.exp > Date.now() ? p.u : null; } catch { return null; }
+  try { const p = JSON.parse(new TextDecoder().decode(unb64u(m[1]))); return p.exp > Date.now() ? { uid: p.u, ws: p.w === 't' ? 't' : 'r' } : null; } catch { return null; }
 }
 
 /* ---------- what clients may see ---------- */
-function publicDoc(doc, rev) {
-  const d = { ...doc, rev, resets: {}, pendingEmail: {} };
+function publicDoc(doc, rev, ws = 'r') {
+  const d = { ...doc, rev, resets: {}, pendingEmail: {}, ws };
   d.users = doc.users.map(({ password, oldPassword, ...u }) => u);
   return d;
 }
@@ -116,11 +120,11 @@ async function authorize(env, actor, cur, inc) {
 }
 
 /** Store a validated doc: move plain passwords into the hashed table, keep them out of the document. */
-async function persist(env, actor, cur, inc, rev) {
+async function persist(env, actor, cur, inc, rev, key = 'isales') {
   const pwSets = [];
   inc.users = inc.users.map(({ password, oldPassword, ...u }) => { if (typeof password === 'string' && password.length >= 4) pwSets.push([u.id, password]); return u; });
-  inc.resets = {}; inc.pendingEmail = {};
-  const next = await putKV(env, 'isales', inc, rev);
+  inc.resets = {}; inc.pendingEmail = {}; delete inc.ws;
+  const next = await putKV(env, key, inc, rev);
   if (next == null) return null;
   for (const [uid, pw] of pwSets) await setPw(env, uid, pw);
   const keep = new Set(inc.users.map(u => u.id));
@@ -132,22 +136,23 @@ async function persist(env, actor, cur, inc, rev) {
 const SHARE_DAYS = 60, ID_CHARS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ID_CHARS[b % ID_CHARS.length]).join('');
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-let docCache = { rev: -1, doc: null };
+const KEYS = { r: 'isales', t: 'isales_t' };
+const docCache = { r: { rev: -1, doc: null }, t: { rev: -1, doc: null } };
 /** The live doc, re-parsed only when its revision changed (client pages poll it). */
-async function liveDoc(env) {
-  const r = await env.DB.prepare('SELECT rev FROM kv WHERE k = ?').bind('isales').first(); if (!r) return null;
-  if (docCache.rev !== r.rev) { const c = await getKV(env, 'isales'); if (!c) return null; docCache = { rev: c.rev, doc: c.doc }; }
-  return docCache;
+async function liveDoc(env, ws = 'r') {
+  const r = await env.DB.prepare('SELECT rev FROM kv WHERE k = ?').bind(KEYS[ws]).first(); if (!r) return null;
+  if (docCache[ws].rev !== r.rev) { const c = await getKV(env, KEYS[ws]); if (!c) return null; docCache[ws] = { rev: c.rev, doc: c.doc }; }
+  return docCache[ws];
 }
 async function shareGet(req, env, id) {
   const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
-  const row = await env.DB.prepare('SELECT data, expires, last_open FROM shares WHERE id = ?').bind(id).first();
+  const row = await env.DB.prepare('SELECT data, expires, last_open, ws FROM shares WHERE id = ?').bind(id).first();
   if (!row) return json({ err: 'gone' }, 404);
   if (row.expires < Date.now()) return json({ err: 'gone' }, 410);
   const now = Date.now();
   // only the first load of a page counts as an "open" (not the 30 s refreshes, not link previews); repeats within a minute are ignored
   if (q.get('o') === '1' && !(row.last_open && now - row.last_open < 60000)) await env.DB.prepare('UPDATE shares SET opens = opens + 1, first_open = COALESCE(first_open, ?1), last_open = ?1 WHERE id = ?2').bind(now, id).run();
-  const live = await liveDoc(env); if (!live) return json({ err: 'gone' }, 404);
+  const live = await liveDoc(env, row.ws); if (!live) return json({ err: 'gone' }, 404);
   if (since === live.rev && q.get('o') !== '1') return json({ unchanged: true, rev: live.rev });
   const share = JSON.parse(row.data), P = live.doc.project, codes = share.items.map(i => i.code);
   const units = {}, pre = new Set();
@@ -156,7 +161,7 @@ async function shareGet(req, env, id) {
   const project = { name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
   return json({ share, now: { project, units }, rev: live.rev });
 }
-async function shareCreate(req, env, actor, cur) {
+async function shareCreate(req, env, actor, cur, ws) {
   const b = await req.json().catch(() => null);
   if (!b || !Array.isArray(b.items) || !b.items.length || b.items.length > 40) return json({ err: 'badShare' }, 400);
   const items = []; const codes = [];
@@ -168,8 +173,8 @@ async function shareCreate(req, env, actor, cur) {
   if (data.length > 64000) return json({ err: 'tooBig' }, 413);
   await env.DB.prepare('DELETE FROM shares WHERE expires < ?').bind(at).run();
   const id = newId(), exp = at + SHARE_DAYS * 864e5;
-  const cl = await upsertClient(env, actor, b.client, at);
-  await env.DB.prepare('INSERT INTO shares (id, created, expires, uid, n, codes, ch, data, client_id, cname, cphone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, at, exp, actor.id, items.length, codes.join(','), null, data, cl.id || null, cl.name || null, cl.phone || null).run();
+  const cl = await upsertClient(env, actor, b.client, at, ws);
+  await env.DB.prepare('INSERT INTO shares (id, created, expires, uid, n, codes, ch, data, client_id, cname, cphone, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, at, exp, actor.id, items.length, codes.join(','), null, data, cl.id || null, cl.name || null, cl.phone || null, ws).run();
   return json({ ok: true, id, url: new URL('/s/' + id, req.url).href, expires: exp, client: cl.id ? { id: cl.id, name: cl.name } : null, dup: cl.dup || null });
 }
 /** HTML of /s/<id>: the static page with the WhatsApp preview tags (og:*) filled in. */
@@ -184,10 +189,10 @@ async function sharePage(req, env, id) {
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 /** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
-async function shareList(env, actor) {
+async function shareList(env, actor, ws) {
   const own = actor.role === 'rep';
-  const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, s.cname, s.cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id ${own ? 'WHERE s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
-  const { results } = await (own ? q.bind(actor.id) : q).all();
+  const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, s.cname, s.cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id WHERE s.ws = ? ${own ? 'AND s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
+  const { results } = await (own ? q.bind(ws, actor.id) : q.bind(ws)).all();
   return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
 }
 
@@ -206,32 +211,32 @@ const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clie
 const saveClient = (env, c) => env.DB.prepare('UPDATE clients SET uid=?, name=?, phone=?, pkey=?, email=?, meeting=?, source=?, status=?, follow=?, notes=?, calls=?, unit=?, events=?, updated=?, sold_at=?, seen=? WHERE id=?')
   .bind(c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.id).run();
 /** Find or create the client typed on the send screen. A phone number that already belongs to ANOTHER employee is never duplicated: the quote is still sent, without a client link, and the caller is told who owns it. */
-async function upsertClient(env, actor, inp, at) {
+async function upsertClient(env, actor, inp, at, ws) {
   const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '';
   if (!name && !phone) return {};
   if (phone && !phoneOk(phone)) return { dup: { err: 'phoneBad' } };
   let row = null;
   if (phone) {
-    row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = ?`).bind(phoneKey(phone)).first();
-    if (row && row.uid !== actor.id) { const doc = (await getKV(env, 'isales'))?.doc; return { dup: { name: row.name, owner: doc?.users.find(u => u.id === row.uid)?.name || '—' } }; }
-  } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE uid = ? AND pkey = '' AND name = ?`).bind(actor.id, name).first();
+    row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = ? AND ws = ?`).bind(phoneKey(phone), ws).first();
+    if (row && row.uid !== actor.id) { const doc = (await getKV(env, KEYS[ws]))?.doc; return { dup: { name: row.name, owner: doc?.users.find(u => u.id === row.uid)?.name || '—' } }; }
+  } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE uid = ? AND pkey = '' AND name = ? AND ws = ?`).bind(actor.id, name, ws).first();
   if (row) { let ch = false; if (name && !row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone }; }
   const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email: '', meeting, source: '', status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
   addEv(c, actor, 'created');
-  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen) VALUES (?, ?, ?, ?, ?, \'\', ?, \'\', \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1)').bind(id, actor.id, name, phone, phoneKey(phone), meeting, c.events, at, at).run();
+  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws) VALUES (?, ?, ?, ?, ?, \'\', ?, \'\', \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1, ?)').bind(id, actor.id, name, phone, phoneKey(phone), meeting, c.events, at, at, ws).run();
   return { id, name, phone };
 }
-async function clientList(env, actor) {
+async function clientList(env, actor, ws) {
   const all = canSeeAll(actor);
-  const q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes FROM clients c ${all ? '' : 'WHERE c.uid = ?'} ORDER BY c.updated DESC LIMIT 2000`);
-  const { results } = await (all ? q : q.bind(actor.id)).all();
+  const q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes FROM clients c WHERE c.ws = ? ${all ? '' : 'AND c.uid = ?'} ORDER BY c.updated DESC LIMIT 2000`);
+  const { results } = await (all ? q.bind(ws) : q.bind(ws, actor.id)).all();
   return json({ clients: results.map(({ events, pkey, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))] })) });
 }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
-async function syncClientsWithUnits(env, oldDoc, newDoc) {
+async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
   for (const [code, u] of Object.entries(newDoc.units || {})) {
     const o = oldDoc?.units?.[code]; if (!o || o.status === u.status || !['reserved', 'sold'].includes(u.status)) continue;
-    const { results } = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE unit = ?`).bind(code).all();
+    const { results } = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE unit = ? AND ws = ?`).bind(code, ws).all();
     for (const c of results) {
       const open = ['new', 'interested', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
       if (!(u.status === 'reserved' ? open : upSold)) continue;
@@ -239,17 +244,17 @@ async function syncClientsWithUnits(env, oldDoc, newDoc) {
     }
   }
 }
-async function clientApi(req, env, actor, path) {
-  const doc = (await getKV(env, 'isales')).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
-  if (path === 'clients' && req.method === 'GET') return clientList(env, actor);
+async function clientApi(req, env, actor, path, ws) {
+  const doc = (await getKV(env, KEYS[ws])).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
+  if (path === 'clients' && req.method === 'GET') return clientList(env, actor, ws);
   if (path === 'client' && req.method === 'POST') {
-    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, meeting: b.meeting }, Date.now());
+    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, meeting: b.meeting }, Date.now(), ws);
     if (r.dup) return json({ err: r.dup.err || 'phoneDup', dup: r.dup }, 409); if (!r.id) return json({ err: 'nameEmpty' }, 400);
     const c = await clientRow(env, r.id); if (c.uid === actor.id) { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source', 'email']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
     return json({ ok: true, id: r.id });
   }
   const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|transfer|seen|delete|events))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
-  const c = await clientRow(env, m[1]); if (!c) return json({ err: 'clientNotFound' }, 404);
+  const c = await clientRow(env, m[1]); if (!c || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(c.id).first())?.ws !== ws) return json({ err: 'clientNotFound' }, 404);
   if (m[2] === 'events' && req.method === 'GET') {
     if (!canSeeAll(actor) && c.uid !== actor.id) return json({ err: 'denied' }, 403);
     const { results } = await env.DB.prepare('SELECT id, created, n, codes, ch, opens, first_open, last_open FROM shares WHERE client_id = ? ORDER BY created').bind(c.id).all();
@@ -270,7 +275,7 @@ async function clientApi(req, env, actor, path) {
   if ('name' in b) c.name = clean(b.name, 120);
   if ('phone' in b) {
     const p = clean(b.phone, 30); if (p && !phoneOk(p)) return json({ err: 'phoneBad' }, 400);
-    if (p) { const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE pkey = ? AND id <> ?').bind(phoneKey(p), c.id).first(); if (d) return json({ err: 'phoneDup', dup: { name: d.name, owner: name(d.uid) } }, 409); }
+    if (p) { const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE pkey = ? AND id <> ? AND ws = ?').bind(phoneKey(p), c.id, ws).first(); if (d) return json({ err: 'phoneDup', dup: { name: d.name, owner: name(d.uid) } }, 409); }
     c.phone = p;
   }
   if ('email' in b) c.email = clean(b.email, 120);
@@ -281,6 +286,95 @@ async function clientApi(req, env, actor, path) {
   if ('unit' in b) { const u = clean(b.unit, 20); if (u && !doc.units[u]) return json({ err: 'badField' }, 400); if (u !== c.unit) { c.unit = u; if (u) addEv(c, actor, 'unit', { code: u }); } }
   if ('status' in b) { if (!CL_STATUS.includes(b.status)) return json({ err: 'badStatus' }, 400); if (b.status !== c.status) { addEv(c, actor, 'status', { from: c.status, to: b.status }); c.status = b.status; c.sold_at = b.status === 'sold' ? Date.now() : null; } }
   await saveClient(env, c); return json({ ok: true, was });
+}
+
+
+/* ---------- workspaces: the super admin's REAL data ('r') and the TEST data ('t') that demo accounts play with ----------
+   Test data is rebuilt from the real document at the top of every hour (cron) and whenever the super admin asks.
+   The real document is the reference: whatever the super admin changes becomes what the test side is reset to. */
+const TEST_PW = { tadmin: 'admin123', temployee: 'employee123' };
+const FULL_PERMS = { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, maxDiscountPct: 100 };
+let ensured = false;
+/** One-time (idempotent) set-up: mark the super admin, move the old "employee" account to the test side, create the test document. */
+async function ensureWorkspaces(env) {
+  if (ensured) return;
+  const real = await getKV(env, 'isales'); if (!real) return; // server not set up yet
+  const doc = real.doc;
+  if (!await getKV(env, 'test_tpl')) {
+    const emp = doc.users.find(u => u.username === 'employee' && u.role === 'rep');
+    const mk = async (id, pw, own) => { const c = own ? await env.DB.prepare('SELECT hash, salt FROM creds WHERE uid = ?').bind(own).first() : null; return c || await hashPw(pw); };
+    const tpl = { lastReset: 0, pw: { tadmin: await mk('tadmin', TEST_PW.tadmin), temployee: await mk('temployee', TEST_PW.temployee, emp?.id) },
+      users: [
+        { id: 'tadmin', username: 'admin', name: 'Admin', email: '', role: 'admin', active: true, mustChange: false, perms: { ...FULL_PERMS } },
+        { id: 'temployee', username: 'employee', name: emp?.name || 'Employee', email: '', role: 'rep', active: true, mustChange: false, perms: emp?.perms || { statuses: ['reserved'], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, maxDiscountPct: 2 } }] };
+    await putKV(env, 'test_tpl', tpl, 0);
+  }
+  if (!doc.users.some(u => u.superAdmin)) {
+    await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, rev) VALUES (?, ?, 0)').bind('backup_before_superadmin', JSON.stringify(doc)).run(); // safety copy of the real document
+    const adm = doc.users.filter(u => u.role === 'admin' && u.active), sup = adm.find(u => u.email) || adm[0]; if (!sup) return;
+    sup.superAdmin = true;
+    const gone = doc.users.filter(u => u.username === 'employee' && u.role === 'rep'); doc.users = doc.users.filter(u => !gone.includes(u));
+    if (await putKV(env, 'isales', doc, real.rev) == null) return; // someone saved meanwhile: try again on the next request
+    for (const u of gone) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
+  }
+  if (!await getKV(env, 'isales_t')) await resetTest(env);
+  ensured = true;
+}
+/** Rebuild the test document from the real one (reference) and restore the test accounts, passwords, quotes and clients. */
+async function resetTest(env) {
+  const real = await getKV(env, 'isales'), tplR = await getKV(env, 'test_tpl'); if (!real || !tplR) return false;
+  const tpl = tplR.doc, d = JSON.parse(JSON.stringify(real.doc)), old = await getKV(env, 'isales_t');
+  d.users = tpl.users.map(u => ({ ...JSON.parse(JSON.stringify(u)), createdAt: Date.now() }));
+  d.audit = []; d.discounts = []; d.conflicts = []; d.resets = {}; d.pendingEmail = {}; delete d.ws;
+  const rev = (old?.rev || 0) + 1;
+  await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, rev) VALUES (?, ?, ?)').bind('isales_t', JSON.stringify(d), rev).run();
+  for (const u of old?.doc.users || []) if (!tpl.users.some(x => x.id === u.id)) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
+  for (const u of tpl.users) await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(u.id, tpl.pw[u.id].hash, tpl.pw[u.id].salt).run();
+  await env.DB.batch([env.DB.prepare("DELETE FROM shares WHERE ws = 't'"), env.DB.prepare("DELETE FROM clients WHERE ws = 't'")]);
+  docCache.t = { rev: -1, doc: null };
+  tpl.lastReset = Date.now(); await putKV(env, 'test_tpl', tpl, tplR.rev);
+  return true;
+}
+
+/* ---------- usage statistics (super admin only) ---------- */
+const SRC_MAP = { wa: 'whatsapp', whatsapp: 'whatsapp', 'whatsapp.com': 'whatsapp', fb: 'facebook', facebook: 'facebook', ig: 'instagram', instagram: 'instagram', tiktok: 'tiktok', linkedin: 'linkedin', twitter: 'twitter', x: 'twitter', telegram: 'telegram', youtube: 'youtube', snapchat: 'snapchat', email: 'email', mail: 'email', google: 'search', bing: 'search', sms: 'sms' };
+const REF_RULES = [[/(^|\.)(google|bing|yahoo|duckduckgo|yandex|baidu|ecosia)\./, 'search'], [/(^|\.)(facebook|fb)\.com$|^l\.facebook|^lm\.facebook/, 'facebook'], [/instagram\.com$|^l\.instagram/, 'instagram'], [/(^|\.)(t\.co|twitter\.com|x\.com)$/, 'twitter'], [/linkedin\.com$|^lnkd\.in$/, 'linkedin'], [/tiktok\.com$/, 'tiktok'], [/youtube\.com$|^youtu\.be$/, 'youtube'], [/(^|\.)(wa\.me|whatsapp\.com)$/, 'whatsapp'], [/(^|\.)(t\.me|telegram\.org)$/, 'telegram'], [/snapchat\.com$/, 'snapchat'], [/mail\.google\.com$|outlook\.|mail\.yahoo/, 'email'], [/\.workers\.dev$/, 'tool']];
+function classifySource(param, ref, ownHost) {
+  const p = String(param || '').toLowerCase().replace(/[^a-z0-9.]/g, '').slice(0, 20); if (p) return SRC_MAP[p] || 'other:' + p;
+  let host = ''; try { host = new URL(ref).hostname.toLowerCase(); } catch (e) {} if (!host) return 'direct';
+  if (host === ownHost) return 'internal';
+  for (const [re, name] of REF_RULES) if (re.test(host)) return name;
+  return 'other:' + host.slice(0, 40);
+}
+const deviceOf = ua => /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? 'tablet' : /Mobi|iPhone|Android/i.test(ua) ? 'mobile' : 'desktop';
+const logEvent = (env, req, tool, kind, extra = {}) => env.DB.prepare('INSERT INTO events (ts, tool, kind, ws, vid, src, country, city, dev, uid, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  .bind(Date.now(), tool, kind, extra.ws || 'r', extra.vid || null, extra.src || null, req.cf?.country || null, (req.cf?.city || '').slice(0, 40) || null, deviceOf(req.headers.get('User-Agent') || ''), extra.uid || null, extra.lang || null).run();
+/** Public beacon from both tools: { tool: 'c'|'s', kind: 'visit'|'install'|'app', vid, ref, src, lang } */
+async function beacon(req, env) {
+  const b = await req.json().catch(() => null);
+  if (!b || !['c', 's'].includes(b.tool) || !['visit', 'install', 'app'].includes(b.kind) || !/^[A-Za-z0-9_-]{8,40}$/.test(b.vid || '')) return json({ ok: false }, 400);
+  const dup = await env.DB.prepare('SELECT 1 FROM events WHERE vid = ? AND tool = ? AND kind = ? AND ts > ?').bind(b.vid, b.tool, b.kind, Date.now() - (b.kind === 'install' ? 864e5 : 25 * 60000)).first();
+  if (!dup) { await logEvent(env, req, b.tool, b.kind, { vid: b.vid, src: b.kind === 'visit' ? classifySource(b.src, b.ref, new URL(req.url).hostname) : null, lang: b.lang === 'en' ? 'en' : 'ar', ws: b.demo ? 't' : 'r' });
+    if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM events WHERE ts < ?').bind(Date.now() - 400 * 864e5).run(); }
+  return json({ ok: true });
+}
+async function statsApi(env, days) {
+  days = [7, 30, 90, 365].includes(days) ? days : 30;
+  const from = Date.now() - days * 864e5, one = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
+  const [tot, daily, src, geo, dev, news, logins, lang] = await Promise.all([
+    one("SELECT tool, kind, COUNT(*) n, COUNT(DISTINCT vid) u FROM events WHERE ts >= ? AND kind IN ('visit','install','app') GROUP BY tool, kind", from),
+    one("SELECT strftime('%Y-%m-%d', ts / 1000, 'unixepoch') d, tool, COUNT(*) n FROM events WHERE ts >= ? AND kind = 'visit' GROUP BY d, tool ORDER BY d", from),
+    one("SELECT tool, src, COUNT(*) n FROM events WHERE ts >= ? AND kind = 'visit' GROUP BY tool, src", from),
+    one("SELECT country, city, COUNT(*) n FROM events WHERE ts >= ? AND kind = 'visit' GROUP BY country, city ORDER BY n DESC LIMIT 60", from),
+    one("SELECT dev, COUNT(*) n FROM events WHERE ts >= ? AND kind = 'visit' GROUP BY dev", from),
+    one("SELECT COUNT(*) n FROM (SELECT vid, MIN(ts) m FROM events WHERE kind = 'visit' AND vid IS NOT NULL GROUP BY vid) WHERE m >= ?", from),
+    one("SELECT ws, COUNT(*) n, COUNT(DISTINCT uid) u FROM events WHERE ts >= ? AND kind = 'login' GROUP BY ws", from),
+    one("SELECT lang, COUNT(*) n FROM events WHERE ts >= ? AND kind = 'visit' GROUP BY lang", from),
+  ]);
+  const real = await one("SELECT COUNT(*) sent, COALESCE(SUM(CASE WHEN opens > 0 THEN 1 ELSE 0 END), 0) opened, COALESCE(SUM(opens), 0) opens FROM shares WHERE ws = 'r' AND created >= ?", from);
+  const clients = await one("SELECT COUNT(*) n FROM clients WHERE ws = 'r' AND created >= ?", from);
+  const allUniq = await one("SELECT tool, COUNT(DISTINCT vid) u FROM events WHERE kind = 'visit' GROUP BY tool");
+  return { days, tot, daily, src, geo, dev, newVisitors: news[0]?.n || 0, logins, lang, quotes: real[0], clients: clients[0]?.n || 0, allUniq, since: (await one('SELECT MIN(ts) t FROM events'))[0]?.t || null };
 }
 
 /* ---------- iSALES API ---------- */
@@ -300,36 +394,65 @@ async function isalesApi(req, env, path) {
 
   if (path === 'login' && req.method === 'POST') {
     const { id, password } = await req.json();
-    const cur = await getKV(env, 'isales'); if (!cur) return json({ err: 'notSeeded' }, 503);
+    if (!await getKV(env, 'isales')) return json({ err: 'notSeeded' }, 503);
     const k = String(id || '').trim().toLowerCase();
-    const u = cur.doc.users.find(x => x.username === k || (x.email && x.email.toLowerCase() === k));
-    if (!u || !(await checkPw(env, u.id, password))) return json({ err: 'badLogin' }, 401);
-    if (!u.active) return json({ err: 'disabled' }, 403);
-    return json({ token: await makeToken(env, u.id), userId: u.id, rev: cur.rev, doc: publicDoc(cur.doc, cur.rev) });
+    // the real workspace is tried first, then the test one (test accounts: admin / employee)
+    for (const w of ['r', 't']) {
+      const cur = await getKV(env, KEYS[w]); if (!cur) continue;
+      const u = cur.doc.users.find(x => x.username === k || (x.email && x.email.toLowerCase() === k));
+      if (!u || !(await checkPw(env, u.id, password))) continue;
+      if (!u.active) return json({ err: 'disabled' }, 403);
+      try { await logEvent(env, req, 's', 'login', { ws: w, uid: u.id }); } catch (e) {}
+      return json({ token: await makeToken(env, u.id, w), userId: u.id, rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, w) });
+    }
+    return json({ err: 'badLogin' }, 401);
   }
+  if (path === 'ev' && req.method === 'POST') return beacon(req, env);
 
-  const uid = await readToken(env, req); if (!uid) return json({ err: 'auth' }, 401);
-  const cur = await getKV(env, 'isales'); if (!cur) return json({ err: 'notSeeded' }, 503);
-  const actor = cur.doc.users.find(u => u.id === uid);
+  const tk = await readToken(env, req); if (!tk) return json({ err: 'auth' }, 401);
+  const ws = tk.ws, key = KEYS[ws];
+  const cur = await getKV(env, key); if (!cur) return json({ err: 'notSeeded' }, 503);
+  const actor = cur.doc.users.find(u => u.id === tk.uid);
   if (!actor || !actor.active) return json({ err: 'auth' }, 401);
+  const isSuper = ws === 'r' && actor.superAdmin === true;
+
+  // ---- super admin only: usage statistics and the test accounts
+  if (path === 'stats' && req.method === 'GET') { if (!isSuper) return json({ err: 'denied' }, 403); return json(await statsApi(env, +new URL(req.url).searchParams.get('days'))); }
+  if (path === 'test' && req.method === 'GET') {
+    if (!isSuper) return json({ err: 'denied' }, 403); const t = await getKV(env, 'test_tpl'); const now = Date.now();
+    return json({ users: t?.doc.users.map(u => ({ id: u.id, username: u.username, name: u.name, role: u.role })) || [], lastReset: t?.doc.lastReset || 0, next: Math.ceil((now + 1) / 36e5) * 36e5 });
+  }
+  if (path === 'test/reset' && req.method === 'POST') { if (!isSuper) return json({ err: 'denied' }, 403); await resetTest(env); return json({ ok: true }); }
+  if (path === 'test/pw' && req.method === 'POST') {
+    if (!isSuper) return json({ err: 'denied' }, 403); const { uid, password } = await req.json().catch(() => ({}));
+    const t = await getKV(env, 'test_tpl'); if (!t || !t.doc.pw[uid] || typeof password !== 'string' || password.length < 4) return json({ err: 'pwShort' }, 400);
+    t.doc.pw[uid] = await hashPw(password); if (await putKV(env, 'test_tpl', t.doc, t.rev) == null) return json({ err: 'stale' }, 409);
+    await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(uid, t.doc.pw[uid].hash, t.doc.pw[uid].salt).run(); return json({ ok: true });
+  }
 
   if (path === 'doc' && req.method === 'GET') {
     const since = +new URL(req.url).searchParams.get('rev') || 0;
-    return since === cur.rev ? json({ unchanged: true, rev: cur.rev }) : json({ rev: cur.rev, doc: publicDoc(cur.doc, cur.rev) });
+    return since === cur.rev ? json({ unchanged: true, rev: cur.rev }) : json({ rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws) });
   }
   if (path === 'doc' && req.method === 'PUT') {
     const { baseRev, doc } = await req.json();
-    if (baseRev !== cur.rev) return json({ err: 'stale', rev: cur.rev, doc: publicDoc(cur.doc, cur.rev) }, 409);
+    if (baseRev !== cur.rev) return json({ err: 'stale', rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws) }, 409);
+    // the super admin account can never be removed, demoted or created by anyone else (he may edit his own entry)
+    if (Array.isArray(doc?.users)) {
+      const sup = cur.doc.users.filter(u => u.superAdmin), supIds = new Set(sup.map(u => u.id)), inc = new Map(doc.users.map(u => [u.id, u]));
+      doc.users = doc.users.filter(u => !supIds.has(u.id)).map(u => { delete u.superAdmin; return u; });
+      for (const o of sup) { const mine = actor.id === o.id ? inc.get(o.id) : null; doc.users.push(mine ? { ...mine, superAdmin: true, role: 'admin', active: true } : o); }
+    }
     const bad = await authorize(env, actor, cur.doc, doc); if (bad) return json({ err: bad }, 403);
-    const next = await persist(env, actor, cur.doc, doc, cur.rev);
-    if (next == null) { const c2 = await getKV(env, 'isales'); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev) }, 409); }
-    const now = await getKV(env, 'isales');
-    try { await syncClientsWithUnits(env, cur.doc, doc); } catch (e) { console.error('client sync', e); }
-    return json({ ok: true, rev: next, doc: publicDoc(now.doc, next) });
+    const next = await persist(env, actor, cur.doc, doc, cur.rev, key);
+    if (next == null) { const c2 = await getKV(env, key); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev, ws) }, 409); }
+    const now = await getKV(env, key);
+    try { await syncClientsWithUnits(env, cur.doc, doc, ws); } catch (e) { console.error('client sync', e); }
+    return json({ ok: true, rev: next, doc: publicDoc(now.doc, next, ws) });
   }
-  if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur);
-  if (path === 'shares' && req.method === 'GET') return shareList(env, actor);
-  if (path === 'clients' || path === 'client' || path.startsWith('client/')) return clientApi(req, env, actor, path);
+  if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
+  if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws);
+  if (path === 'clients' || path === 'client' || path.startsWith('client/')) return clientApi(req, env, actor, path, ws);
   { const m = /^share\/([A-Za-z0-9_-]{6,32})\/ch$/.exec(path);
     if (m && req.method === 'POST') { const { ch } = await req.json().catch(() => ({})); if (!['wa', 'mail', 'other', 'copy'].includes(ch)) return json({ err: 'bad' }, 400);
       await env.DB.prepare('UPDATE shares SET ch = ? WHERE id = ? AND uid = ?').bind(ch, m[1], actor.id).run(); return json({ ok: true }); } }
@@ -341,7 +464,7 @@ async function isalesApi(req, env, path) {
 const FLOOR_AR = { G: 'ارضي', '1': 'اول علوي', '2': 'ثاني علوي', '3': 'ثالث علوي' };
 const LOC_AR = { front: 'خارجي', back: 'داخلي' };
 const ACT_AR = { shop: 'محل', restaurant: 'مطعم', office: 'مكتب', clothes: 'ملابس', homeware: 'ادوات منزلية', electronics: 'ادوات كهربائية', mobiles: 'موبايلات' };
-function fromDashboard(base, sales) {
+function fromDashboard(base, sales, ws = 'r') {
   const P = sales.doc.project, locs = P.locations || [];
   const floorAr = c => FLOOR_AR[c] || (P.floors || []).find(f => f.code === c)?.name?.ar || c; // G and 1 keep the names the catalog already uses; floors added in the dashboard use their own name
   const posOf = u => { const l = locs.find(x => x.id === u.loc); return `${floorAr(u.floor)} / ${LOC_AR[u.loc] || (l && l.ar) || u.loc}`; };
@@ -360,15 +483,17 @@ function fromDashboard(base, sales) {
     prices[position] ||= {};
     for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
   }
-  return { ...base, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|s${sales.rev}` };
+  return { ...base, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}` };
 }
 
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
 async function icatalogGet(req, env) {
   let base = (await getKV(env, 'icatalog'))?.doc;
   if (!base) { const r = await env.ASSETS.fetch(new URL('/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
-  const sales = await getKV(env, 'isales');
-  if (sales) base = fromDashboard(base, sales);
+  // ?demo=1 (the link given to people who try the test accounts) shows the TEST data; everyone else sees the real data
+  const demo = new URL(req.url).searchParams.get('demo') === '1', test = demo ? await getKV(env, 'isales_t') : null;
+  const sales = test || await getKV(env, 'isales');
+  if (sales) base = fromDashboard(base, sales, test ? 't' : 'r');
   return json(base);
 }
 export default {
@@ -379,11 +504,16 @@ export default {
     if (sm && req.method === 'GET') { try { await init(env); } catch (e) {} return sharePage(req, env, sm[1]); }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
-      await init(env);
+      await init(env); await ensureWorkspaces(env);
       const p = url.pathname;
       if (p === '/api/data') return req.method === 'GET' ? icatalogGet(req, env) : json({ error: 'Edit data from the iSALES dashboard' }, 405);
       if (p.startsWith('/api/isales/')) return await isalesApi(req, env, p.slice('/api/isales/'.length));
       return json({ error: 'notFound' }, 404);
     } catch (e) { console.error(e); return json({ error: 'server' }, 500); }
+  },
+  /** Cron trigger (top of every hour, set in wrangler.isales.jsonc): reset the test data to the super admin's reference data. */
+  async scheduled(event, env) {
+    await init(env); await ensureWorkspaces(env); await resetTest(env);
+    await env.DB.prepare('DELETE FROM events WHERE ts < ?').bind(Date.now() - 400 * 864e5).run();
   },
 };

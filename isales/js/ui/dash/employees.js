@@ -38,5 +38,5 @@ export function employees({ user }) {
     { key: 'role', label: E.role, type: 'select', value: 'rep', options: ['rep', 'manager', 'admin'].map(r => ({ value: r, label: D.role[r] })) },
     { key: 'password', label: E.tempPw, hint: E.tempPwHint, value: genPw(), dir: 'ltr' }
   ], v => { const r = addUser(user, v); if (r.err) return errMsg(r.err); toast(E.created); }, { okLabel: D.add }) }, '+ ' + E.add);
-  return dtable({ cols, rows: () => db.users, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
+  return dtable({ cols, rows: () => db.users.filter(u => !u.superAdmin), searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
 }
