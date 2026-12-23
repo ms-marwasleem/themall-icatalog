@@ -207,7 +207,7 @@ const saveClient = (env, c) => env.DB.prepare('UPDATE clients SET uid=?, name=?,
   .bind(c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.id).run();
 /** Find or create the client typed on the send screen. A phone number that already belongs to ANOTHER employee is never duplicated: the quote is still sent, without a client link, and the caller is told who owns it. */
 async function upsertClient(env, actor, inp, at) {
-  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '';
+  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '', source = clean(inp?.source, 40);
   if (!name && !phone) return {};
   if (phone && !phoneOk(phone)) return { dup: { err: 'phoneBad' } };
   let row = null;
@@ -215,10 +215,10 @@ async function upsertClient(env, actor, inp, at) {
     row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = ?`).bind(phoneKey(phone)).first();
     if (row && row.uid !== actor.id) { const doc = (await getKV(env, 'isales'))?.doc; return { dup: { name: row.name, owner: doc?.users.find(u => u.id === row.uid)?.name || '—' } }; }
   } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE uid = ? AND pkey = '' AND name = ?`).bind(actor.id, name).first();
-  if (row) { let ch = false; if (name && !row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone }; }
-  const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email: '', meeting, source: '', status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
+  if (row) { let ch = false; if (name && !row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (source && !row.source) { row.source = source; ch = true; } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone }; }
+  const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email: '', meeting, source, status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
   addEv(c, actor, 'created');
-  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen) VALUES (?, ?, ?, ?, ?, \'\', ?, \'\', \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1)').bind(id, actor.id, name, phone, phoneKey(phone), meeting, c.events, at, at).run();
+  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen) VALUES (?, ?, ?, ?, ?, \'\', ?, ?, \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1)').bind(id, actor.id, name, phone, phoneKey(phone), meeting, source, c.events, at, at).run();
   return { id, name, phone };
 }
 async function clientList(env, actor) {
