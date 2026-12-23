@@ -247,6 +247,11 @@ async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
 async function clientApi(req, env, actor, path, ws) {
   const doc = (await getKV(env, KEYS[ws])).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
   if (path === 'clients' && req.method === 'GET') return clientList(env, actor, ws);
+  if (path === 'client/lookup' && req.method === 'GET') {
+    const k = phoneKey(new URL(req.url).searchParams.get('phone')); if (k.length < 7) return json({ found: false });
+    const r = await env.DB.prepare('SELECT uid, name, source, meeting FROM clients WHERE pkey = ? AND ws = ?').bind(k, ws).first();
+    return json(r ? { found: true, name: r.name, source: r.source, meeting: r.meeting, mine: r.uid === actor.id, owner: name(r.uid) } : { found: false });
+  }
   if (path === 'client' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, meeting: b.meeting }, Date.now(), ws);
     if (r.dup) return json({ err: r.dup.err || 'phoneDup', dup: r.dup }, 409); if (!r.id) return json({ err: 'nameEmpty' }, 400);
