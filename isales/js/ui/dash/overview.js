@@ -20,5 +20,5 @@ export function overview({ user, go }) {
     h('div.card2', {}, h('h4', {}, D.ov.byFloor), floors),
     pend ? h('button.card2.alert', { onclick: () => go('audit') }, h('b', {}, D.ov.pending), h('span.num', {}, String(pend)), h('i', {}, D.ov.open + ' ›')) : null,
     h('div.card2', {}, h('h4', {}, D.ov.recent), recent.length ? recent : h('div.sub', {}, D.none)),
-    h('div.sub', {}, `${D.ov.staff}: ${db.users.filter(u => u.active).length}`));
+    h('div.sub', {}, `${D.ov.staff}: ${db.users.filter(u => u.active && !u.superAdmin).length}`));
 }

@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { db, onChange, isAdmin } from '../../data/db.js';
+import { db, onChange, isAdmin, isSuper, isTestSpace } from '../../data/db.js';
 import { dt } from './dt.js';
 import { overview } from './overview.js';
 import { employees } from './employees.js';
@@ -15,9 +15,11 @@ import { auditPage } from './audit.js';
 import { profile } from './profile.js';
 import { linksPage } from './links.js';
 import { clientsPage } from './clients.js';
+import { statsPage } from './stats.js';
+import { getLang } from '../../i18n.js';
 import { badgeCount, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, links: linksPage, clients: clientsPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, links: linksPage, clients: clientsPage, stats: statsPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
   if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'audit', 'profile'];
@@ -41,5 +43,7 @@ export function dashboard(user) {
   const off = onChange(() => { if (!document.contains(body)) return off(); if (body.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; draw(); });
   draw();
   startPolling(); const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } drawBar(); });
-  return h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title)), bar, body);
+  const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),
+    h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open iCATALOG' : 'افتح iCATALOG')) : null;
+  return h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title)), demo, bar, body);
 }

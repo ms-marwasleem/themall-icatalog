@@ -2,7 +2,7 @@
 // Strategy: files are saved on first visit; afterwards they open instantly from the device
 // and are refreshed quietly in the background when online (new version shows on next open).
 // Bump VERSION when you want every device to drop old files at once.
-const VERSION = 'isales-v21';
+const VERSION = 'isales-v22';
 const FILES = [
  "./",
  "_headers",
@@ -80,6 +80,7 @@ const FILES = [
  "js/share/calc.js",
  "js/share/doc.js",
  "js/store.js",
+ "js/track.js",
  "js/sync.js",
  "js/ui/account.js",
  "js/ui/auth.js",
@@ -92,7 +93,6 @@ const FILES = [
  "js/ui/dash/dt.js",
  "js/ui/dash/employees.js",
  "js/ui/dash/fields.js",
- "js/ui/dash/floors.js",
  "js/ui/dash/index.js",
  "js/ui/dash/links.js",
  "js/ui/dash/locations.js",
@@ -102,6 +102,7 @@ const FILES = [
  "js/ui/dash/ppm.js",
  "js/ui/dash/profile.js",
  "js/ui/dash/project.js",
+ "js/ui/dash/stats.js",
  "js/ui/dash/strings.js",
  "js/ui/dash/table.js",
  "js/ui/dash/units.js",
