@@ -45,6 +45,6 @@ export function dashboard(user) {
   draw();
   startPolling(); const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } drawBar(); });
   const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),
-    h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/?demo=1`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open the test iCATALOG' : 'افتح iCATALOG التجريبي')) : null;
+    h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open iCATALOG' : 'افتح iCATALOG')) : null;
   return h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title)), demo, bar, body);
 }

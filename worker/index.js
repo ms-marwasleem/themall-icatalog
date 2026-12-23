@@ -332,7 +332,7 @@ async function resetTest(env) {
   for (const u of tpl.users) await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(u.id, tpl.pw[u.id].hash, tpl.pw[u.id].salt).run();
   await env.DB.batch([env.DB.prepare("DELETE FROM shares WHERE ws = 't'"), env.DB.prepare("DELETE FROM clients WHERE ws = 't'")]);
   docCache.t = { rev: -1, doc: null };
-  tpl.lastReset = Date.now(); await putKV(env, 'test_tpl', tpl, tplR.rev);
+  tpl.lastReset = Date.now(); tpl.lastRev = rev; await putKV(env, 'test_tpl', tpl, tplR.rev);
   return true;
 }
 
@@ -354,7 +354,7 @@ async function beacon(req, env) {
   const b = await req.json().catch(() => null);
   if (!b || !['c', 's'].includes(b.tool) || !['visit', 'install', 'app'].includes(b.kind) || !/^[A-Za-z0-9_-]{8,40}$/.test(b.vid || '')) return json({ ok: false }, 400);
   const dup = await env.DB.prepare('SELECT 1 FROM events WHERE vid = ? AND tool = ? AND kind = ? AND ts > ?').bind(b.vid, b.tool, b.kind, Date.now() - (b.kind === 'install' ? 864e5 : 25 * 60000)).first();
-  if (!dup) { await logEvent(env, req, b.tool, b.kind, { vid: b.vid, src: b.kind === 'visit' ? classifySource(b.src, b.ref, new URL(req.url).hostname) : null, lang: b.lang === 'en' ? 'en' : 'ar', ws: b.demo ? 't' : 'r' });
+  if (!dup) { await logEvent(env, req, b.tool, b.kind, { vid: b.vid, src: b.kind === 'visit' ? classifySource(b.src, b.ref, new URL(req.url).hostname) : null, lang: b.lang === 'en' ? 'en' : 'ar' });
     if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM events WHERE ts < ?').bind(Date.now() - 400 * 864e5).run(); }
   return json({ ok: true });
 }
@@ -448,6 +448,9 @@ async function isalesApi(req, env, path) {
     if (next == null) { const c2 = await getKV(env, key); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev, ws) }, 409); }
     const now = await getKV(env, key);
     try { await syncClientsWithUnits(env, cur.doc, doc, ws); } catch (e) { console.error('client sync', e); }
+    // the super admin changed the reference: if nobody touched the test copy since its last reset, update it right away (otherwise at the top of the next hour)
+    if (isSuper) { try { const t = await getKV(env, 'test_tpl'), tv = await getKV(env, 'isales_t'), used = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM shares WHERE ws = 't') + (SELECT COUNT(*) FROM clients WHERE ws = 't') n").first();
+      if (t && tv && t.doc.lastRev === tv.rev && !used.n) await resetTest(env); } catch (e) { console.error('auto reset', e); } }
     return json({ ok: true, rev: next, doc: publicDoc(now.doc, next, ws) });
   }
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
@@ -490,8 +493,8 @@ function fromDashboard(base, sales, ws = 'r') {
 async function icatalogGet(req, env) {
   let base = (await getKV(env, 'icatalog'))?.doc;
   if (!base) { const r = await env.ASSETS.fetch(new URL('/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
-  // ?demo=1 (the link given to people who try the test accounts) shows the TEST data; everyone else sees the real data
-  const demo = new URL(req.url).searchParams.get('demo') === '1', test = demo ? await getKV(env, 'isales_t') : null;
+  // the public catalog shows the TEST copy (what people trying the test accounts edit); it is rebuilt from the real data every hour (and right away when nobody has changed it)
+  const test = await getKV(env, 'isales_t');
   const sales = test || await getKV(env, 'isales');
   if (sales) base = fromDashboard(base, sales, test ? 't' : 'r');
   return json(base);

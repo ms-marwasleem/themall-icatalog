@@ -19,7 +19,7 @@ const T = {
     since: d => `أول تسجيل: ${d}`,
     demo: 'حسابات التجربة', demoIntro: 'هذان الحسابان يُعطيان للعملاء لتجربة الأدوات. تعاد بياناتهما إلى بياناتك أنت (المرجع) في بداية كل ساعة، وتُحذف عروض الأسعار والعملاء الذين أنشأوهم.',
     u: 'اسم المستخدم', role: 'الدور', pw: 'تغيير كلمة المرور', last: 'آخر إعادة ضبط', next: 'الإعادة القادمة', now: 'إعادة الضبط الآن', nowT: 'إعادة ضبط بيانات التجربة؟', nowM: 'ستُعاد بيانات حسابات التجربة إلى بياناتك الحالية فورًا، ويُحذف كل ما غيّروه.', done: 'تمت إعادة الضبط ✓', pwDone: 'تم تغيير كلمة المرور ✓',
-    pwTitle: n => `كلمة مرور «${n}»`, newPw: 'كلمة المرور الجديدة', pwShort: 'كلمة المرور 4 خانات على الأقل', roleN: { admin: 'مدير', rep: 'موظف', manager: 'مدير مبيعات' }, demoLink: 'رابط iCATALOG التجريبي', save: 'حفظ',
+    pwTitle: n => `كلمة مرور «${n}»`, newPw: 'كلمة المرور الجديدة', pwShort: 'كلمة المرور 4 خانات على الأقل', roleN: { admin: 'مدير', rep: 'موظف', manager: 'مدير مبيعات' }, demoLink: 'فتح iCATALOG (يعرض بيانات التجربة)', save: 'حفظ',
   },
   en: {
     title: 'Project tracking', intro: 'Usage of both tools (iCATALOG and iSALES) since tracking began. A visit counts once per session; unique visitors are counted per device.',
@@ -33,7 +33,7 @@ const T = {
     since: d => `Tracking since ${d}`,
     demo: 'Test accounts', demoIntro: 'These two accounts are given to clients to try the tools. At the top of every hour their data is reset to YOUR data (the reference) and the quotes and clients they created are deleted.',
     u: 'Username', role: 'Role', pw: 'Change password', last: 'Last reset', next: 'Next reset', now: 'Reset now', nowT: 'Reset the test data?', nowM: 'The test accounts’ data is restored to your current data right now; everything they changed is lost.', done: 'Reset done ✓', pwDone: 'Password changed ✓',
-    pwTitle: n => `Password for “${n}”`, newPw: 'New password', pwShort: 'At least 4 characters', roleN: { admin: 'Admin', rep: 'Employee', manager: 'Sales manager' }, demoLink: 'Test iCATALOG link', save: 'Save',
+    pwTitle: n => `Password for “${n}”`, newPw: 'New password', pwShort: 'At least 4 characters', roleN: { admin: 'Admin', rep: 'Employee', manager: 'Sales manager' }, demoLink: 'Open iCATALOG (shows the test data)', save: 'Save',
   }
 };
 const D = () => T[getLang() === 'en' ? 'en' : 'ar'];
@@ -93,7 +93,7 @@ export function statsPage({ user }) {
         h('button.pill.sm', { onclick: () => formDlg(S.pwTitle(u.username), [{ key: 'pw', label: S.newPw, type: 'text', value: '' }], v => { if (String(v.pw || '').length < 4) return S.pwShort; api('/test/pw', { uid: u.id, password: v.pw }).then(x => toast(x.ok ? S.pwDone : S.pwShort, !x.ok)); }, { okLabel: S.save }) }, S.pw))),
       h('div.sub', {}, `${S.last}: ${when(r.lastReset)} · ${S.next}: ${when(r.next)}`),
       h('div.chips', {}, h('button.pill', { onclick: () => confirmDlg(S.nowT, S.nowM, async () => { const x = await api('/test/reset', {}); toast(x.ok ? S.done : S.fail, !x.ok); loadTest(); }) }, S.now),
-        h('a.pill', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/?demo=1`, target: '_blank', rel: 'noopener' }, S.demoLink)));
+        h('a.pill', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, S.demoLink)));
   };
   load(); loadTest();
   if (cache) draw(cache);
