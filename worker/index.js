@@ -396,8 +396,8 @@ async function isalesApi(req, env, path) {
     const { id, password } = await req.json();
     if (!await getKV(env, 'isales')) return json({ err: 'notSeeded' }, 503);
     const k = String(id || '').trim().toLowerCase();
-    // the real workspace is tried first, then the test one (test accounts: admin / employee)
-    for (const w of ['r', 't']) {
+    // the TEST workspace is tried first, so the public demo logins can never open a real account that happens to share a username; then the real workspace
+    for (const w of ['t', 'r']) {
       const cur = await getKV(env, KEYS[w]); if (!cur) continue;
       const u = cur.doc.users.find(x => x.username === k || (x.email && x.email.toLowerCase() === k));
       if (!u || !(await checkPw(env, u.id, password))) continue;
