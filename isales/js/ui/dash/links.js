@@ -10,6 +10,8 @@ import { editClient } from '../../clients.js';
 import { logClient } from '../../data/db.js';
 import { toast, notice } from '../dialog.js';
 import { phoneValid } from '../phone.js';
+import { phoneCell, confirmChange } from './phonecell.js';
+import { errMsg } from './dt.js';
 import { whatsappUrl } from '../phone.js';
 
 const DAY = 864e5;
@@ -42,14 +44,15 @@ export function linksPage({ user }) {
     const cols = [{ key: 'created', label: S.time, type: 'ro', get: s => fmtDate(s.created, true), sort: s => s.created, w: '16rem' },
       ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), w: '12rem' }] : []),
       { key: 'cname', label: S.client, type: 'text', get: s => s.cname || '', editable: canEdit, ph: '—', w: '13rem' },
-      { key: 'cphone', label: S.phone, type: 'text', get: s => s.cphone || '', editable: canEdit, ph: '—', dir: 'ltr', w: '13rem' },
-      { key: 'contact', label: S.contact, type: 'node', w: '11rem', render: s => s.cphone ? h('span.phones', {}, h('a.num', { href: 'tel:' + s.cphone }, C.call), h('a.wa', { href: whatsappUrl(s.cphone), target: '_blank', rel: 'noopener', title: 'WhatsApp' }, 'WhatsApp')) : h('span.ro', {}, '—') },
+      { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: '17rem', render: s => phoneCell(s.cphone, canEdit(s), v => onEdit(s, { key: 'cphone' }, v).then(r => { if (r?.err) { toast(errMsg(r.err), true); return false; } draw(cache); })) },
       { key: 'meet', label: S.meet, type: 'ro', get: s => s.meet ? C.meetT[s.meet] : '', w: '10rem' },
       { key: 'codes', label: S.unitsCol, type: 'ro', get: s => s.codes.join(' · '), w: '22rem' }, { key: 'ch', label: S.ch, type: 'ro', get: s => S.chs[s.ch || ''], w: '11rem' },
       { key: 'st', label: S.state, type: 'ro', get: s => s.opens ? '✓ ' + S.open : S.no, sort: s => s.opens, w: '10rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' },
       { key: 'first_open', label: S.first, type: 'ro', get: s => fmtDate(s.first_open, true), sort: s => s.first_open || 0, w: '16rem' }, { key: 'last_open', label: S.last, type: 'ro', get: s => fmtDate(s.last_open, true), sort: s => s.last_open || 0, w: '16rem' }];
     const onEdit = async (s, col, v) => {
       v = String(v ?? '').trim(); if ((s[col.key] || '') === v) return;
+      if (col.key === 'cphone' && v && !phoneValid(v)) return { err: 'phoneBad' };
+      if (!await confirmChange(col.key === 'cname' ? 'name' : 'phone', s.cname || s.cphone, s[col.key], v)) return { err: null };
       if (col.key === 'cphone' && v && !phoneValid(v)) return { err: 'phoneBad' };
       const patch = { [col.key === 'cname' ? 'name' : 'phone']: v };
       const r = s.client_id ? await editClient(user, { id: s.client_id, name: s.cname, phone: s.cphone }, patch) : await api('/share/' + s.id + '/client', { name: col.key === 'cname' ? v : s.cname || '', phone: col.key === 'cphone' ? v : s.cphone || '' });

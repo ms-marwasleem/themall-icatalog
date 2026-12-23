@@ -22,6 +22,7 @@ const P = {
   escalator: '<path d="M3 19h4l6-7h4l4-5"/><path d="M3 15h2.5l5-6H15l6-4" opacity=".55"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   whatsapp: '<path d="M4 20l1.3-4.2A8 8 0 118 18.8L4 20z"/><path d="M9 9.5c.3 2.5 2.5 4.8 5.5 5.5l1-1.2-1.8-.9-.8.6c-.9-.4-1.7-1.2-2.1-2.1l.6-.8-.9-1.8L9 9.5z"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 };
 export const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
