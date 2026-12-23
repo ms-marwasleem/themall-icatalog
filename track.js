@@ -8,3 +8,6 @@ const send = (kind, extra = {}) => { if (!location.protocol.startsWith('http')) 
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 if (!sessionStorage.getItem('tm.sess')) { sessionStorage.setItem('tm.sess', '1'); const q = new URLSearchParams(location.search); send('visit', { ref: document.referrer, src: q.get('src') || q.get('utm_source') || '' }); if (standalone) send('app'); }
 addEventListener('appinstalled', () => send('install'));
+
+// Test copy of the catalog: a small badge so nobody mistakes it for the real one
+if (localStorage.getItem('tm.demo') === '1') addEventListener('DOMContentLoaded', () => { const b = document.createElement('div'); b.textContent = 'نسخة تجريبية · DEMO'; b.style.cssText = 'position:fixed;top:6px;left:6px;z-index:99999;padding:3px 10px;border-radius:99px;background:rgba(226,188,112,.92);color:#111;font:600 11px/1.4 sans-serif;pointer-events:none;letter-spacing:.04em'; document.body.append(b); });

@@ -292,7 +292,7 @@ async function clientApi(req, env, actor, path, ws) {
 /* ---------- workspaces: the super admin's REAL data ('r') and the TEST data ('t') that demo accounts play with ----------
    Test data is rebuilt from the real document at the top of every hour (cron) and whenever the super admin asks.
    The real document is the reference: whatever the super admin changes becomes what the test side is reset to. */
-const TEST_PW = { tadmin: 'admin123', temployee: 'employee123' };
+const TEST_PW = { tadmin: 'admin', temployee: 'employee' }; // public demo logins given to people who try the tools
 const FULL_PERMS = { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, maxDiscountPct: 100 };
 let ensured = false;
 /** One-time (idempotent) set-up: mark the super admin, move the old "employee" account to the test side, create the test document. */
@@ -302,8 +302,8 @@ async function ensureWorkspaces(env) {
   const doc = real.doc;
   if (!await getKV(env, 'test_tpl')) {
     const emp = doc.users.find(u => u.username === 'employee' && u.role === 'rep');
-    const mk = async (id, pw, own) => { const c = own ? await env.DB.prepare('SELECT hash, salt FROM creds WHERE uid = ?').bind(own).first() : null; return c || await hashPw(pw); };
-    const tpl = { lastReset: 0, pw: { tadmin: await mk('tadmin', TEST_PW.tadmin), temployee: await mk('temployee', TEST_PW.temployee, emp?.id) },
+    const mk = (id, pw) => hashPw(pw);
+    const tpl = { lastReset: 0, pw: { tadmin: await mk('tadmin', TEST_PW.tadmin), temployee: await mk('temployee', TEST_PW.temployee) },
       users: [
         { id: 'tadmin', username: 'admin', name: 'Admin', email: '', role: 'admin', active: true, mustChange: false, perms: { ...FULL_PERMS } },
         { id: 'temployee', username: 'employee', name: emp?.name || 'Employee', email: '', role: 'rep', active: true, mustChange: false, perms: emp?.perms || { statuses: ['reserved'], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, maxDiscountPct: 2 } }] };
