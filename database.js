@@ -21,6 +21,7 @@ const ThaMallDB = (() => {
     const SEED_URL   = './data.json';
     const LOCAL_KEY  = 'tha_mall_admin_data';
     const TS_KEY     = 'tha_mall_data_ts';
+    const SYNC_TS_KEY = 'tha_mall_last_sync';
 
     let _lastSource = 'cache';
     let _isOnline   = null;
@@ -43,12 +44,22 @@ const ThaMallDB = (() => {
 
     // ── INTERNAL HELPERS ────────────────────────────────────────────────────
 
+    const MIRROR = 'thamall-data-v1', MIRROR_KEY = '/__thamall_last_data';
     function _cacheWrite(data) {
         try {
             localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
             localStorage.setItem(TS_KEY, data._savedAt || new Date().toISOString());
+            localStorage.setItem(SYNC_TS_KEY, new Date().toISOString());
         } catch(e) { /* storage full or private mode */ }
+        // second copy in Cache Storage: if the browser clears localStorage we still have the last dashboard data
+        try { if (window.caches) caches.open(MIRROR).then(c => c.put(MIRROR_KEY, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json', 'X-Synced-At': new Date().toISOString() } }))).catch(() => {}); } catch(e) {}
     }
+    let _mirrorTs = null;
+    async function _mirrorRead() {
+        try { if (!window.caches) return null; const c = await caches.open(MIRROR), r = await c.match(MIRROR_KEY); if (!r) return null; const d = await r.json(); _mirrorTs = r.headers.get('X-Synced-At'); return d; } catch(e) { return null; }
+    }
+    // ask the browser to keep our saved data (not to clear it when storage is low / the site is unused for a while)
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e) {}
 
     function _cacheRead() {
         try {
@@ -78,12 +89,15 @@ const ThaMallDB = (() => {
         // Read local cache instantly
         let cached = _cacheRead();
         // First visit (no cache yet): wait for the real server data so pages never paint the bundled defaults (all-green bug)
+        if (!cached) { cached = await _mirrorRead(); if (cached) { _cacheWrite(cached); if (_mirrorTs) { try { localStorage.setItem(SYNC_TS_KEY, _mirrorTs); } catch(e) {} } } }
         if (!cached) {
             await _backgroundSync(true);
             cached = _cacheRead();
         }
-        const initialData = cached || _defaults();
-        _lastSource = cached ? 'cache' : 'default';
+        // Never show the bundled defaults (all units "available"): without any saved dashboard data we say so instead of showing wrong statuses.
+        if (!cached) _showNoData();
+        const initialData = cached || { units: {}, plans: [], positions: [], prices: {}, categories: [], _noData: true };
+        _lastSource = cached ? 'cache' : 'none';
 
         // Notify client pages asynchronously so that they render the local data immediately
         setTimeout(() => {
@@ -131,18 +145,8 @@ const ThaMallDB = (() => {
                 newData = await res.json();
                 newSource = 'api';
             } catch (e) {
-                // Seed fallback
-                try {
-                    const res = await fetch(`${SEED_URL}?_t=${Date.now()}`, { cache: 'no-store' });
-                    if (!res.ok) throw new Error(`Seed ${res.status}`);
-                    if (res.headers.get('X-From-SW-Cache') === 'true') {
-                        throw new Error('SW Cache');
-                    }
-                    newData = await res.json();
-                    newSource = 'seed';
-                } catch (se) {
-                    console.log('[ThaMallDB] BG sync fetch failed:', se.message);
-                }
+                // Do NOT fall back to the old bundled data.json: it holds outdated demo statuses and would overwrite the last real dashboard data.
+                console.log('[ThaMallDB] BG sync fetch failed:', e.message);
             }
 
             if (newData) {
@@ -160,6 +164,7 @@ const ThaMallDB = (() => {
                     _notify('loaded', { source: newSource, data: newData });
                     window.dispatchEvent(new CustomEvent('thaMallRemoteUpdate'));
                 } else {
+                    try { localStorage.setItem(SYNC_TS_KEY, new Date().toISOString()); } catch(e) {}
                     _notify('networkStatus', { online: true, checked: true });
                 }
             }
@@ -231,6 +236,24 @@ const ThaMallDB = (() => {
     function isOnline()     { return _isOnline; }
     function getSyncStatus() { return { online: _isOnline, checked: _connChecked, source: _lastSource }; }
     function getCacheTime() { return localStorage.getItem(TS_KEY); }
+    /** When this device last received data from the dashboard, as "day month year hh:mm" (Arabic), or '' if never. */
+    function getLastSyncText() {
+        const v = localStorage.getItem(SYNC_TS_KEY); if (!v) return '';
+        const d = new Date(v); if (isNaN(d)) return '';
+        const M = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'], p = n => String(n).padStart(2, '0');
+        return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()} الساعة ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+    function _showNoData() {
+        const draw = () => {
+            if (document.getElementById('thamall-nodata')) return;
+            const o = document.createElement('div'); o.id = 'thamall-nodata';
+            o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0d1b3d;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font:600 18px/1.9 Alexandria,Tahoma,sans-serif;direction:rtl';
+            o.innerHTML = '<div>لا توجد بيانات محفوظة على هذا الجهاز بعد.<br><span style="font-weight:400;font-size:15px;opacity:.85">افتح الكتالوج مرة واحدة وأنت متصل بالإنترنت ليحفظ آخر بيانات محدّثة، وبعدها يعمل دون اتصال.</span></div>';
+            document.body.appendChild(o);
+            const rm = () => { o.remove(); location.reload(); }; window.addEventListener('online', rm, { once: true });
+        };
+        document.body ? draw() : document.addEventListener('DOMContentLoaded', draw);
+    }
 
     /**
      * Actively verify connection to the server
@@ -393,7 +416,7 @@ const ThaMallDB = (() => {
     }
 
     return { 
-        load, save, isOnline, getSyncStatus, getCacheTime, ping, calcPlan, planLabel, FREQ_AR,
+        load, save, isOnline, getSyncStatus, getCacheTime, getLastSyncText, ping, calcPlan, planLabel, FREQ_AR,
         LOCAL_KEY, on: (ev, cb) => {
             if (window._listeners && window._listeners[ev]) window._listeners[ev].push(cb);
         } 

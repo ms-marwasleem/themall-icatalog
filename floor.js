@@ -77,7 +77,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const status = (typeof ThaMallDB !== 'undefined') ? ThaMallDB.getSyncStatus() : { online: navigator.onLine, checked: true, source: 'cache' };
         
         const onlineMsg = "اونلاين - البيانات محدثة";
-        const offlineMsg = "اوفلاين - البيانات غير محدثة";
+        const lastSync = (typeof ThaMallDB !== 'undefined' && ThaMallDB.getLastSyncText) ? ThaMallDB.getLastSyncText() : '';
+        const offlineMsg = "اوفلاين - البيانات غير محدثة" + (lastSync ? " (آخر تحديث: " + lastSync + ")" : "");
         const checkingMsg = "جاري اختبار الاتصال...";
 
         if (!status.checked) {

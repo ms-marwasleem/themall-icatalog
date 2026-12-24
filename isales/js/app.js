@@ -1,6 +1,6 @@
 import './track.js';
 import { h } from './ui/dom.js';
-import { toast } from './ui/dialog.js';
+import { toast, notice } from './ui/dialog.js';
 import { icon } from './ui/icons.js';
 import { t, getLang, setLang, setCurrency, setFloors } from './i18n.js';
 import { state, set, subscribe, data, resetSession, logout } from './store.js';
@@ -69,8 +69,13 @@ function measureViewport() {
 measureViewport(); addEventListener('resize', measureViewport); addEventListener('orientationchange', () => setTimeout(measureViewport, 300));
 setLang(getLang()); setCurrency(data.project.currency); setFloors(data.project.floors);
 subscribe(render);
-import { detectServer } from './sync.js';
+import { detectServer, onSyncStatus, syncState } from './sync.js';
 window.addEventListener('isales:syncerror', ev => toast(`⚠️ لم يُحفظ التعديل على الخادم (${ev.detail.status || ''} ${ev.detail.err || ''})`, true));
+window.addEventListener('isales:conflict', ev => notice('تنبيه: تعارض في التعديل', `الوحدة ${ev.detail.codes.join('، ')} تغيّرت من موظف آخر أثناء عملك دون اتصال. لم يُطبَّق تعديلك، وأُرسل إلى المسؤول الأعلى للمراجعة في لوحة التحكم.`));
+/* small pill: offline / changes waiting to be sent (only when a server is behind the app) */
+{ const pill = h('div', { style: 'position:fixed;z-index:99;left:10px;bottom:calc(var(--sab,8px) + 58px);padding:5px 11px;border-radius:14px;font-size:11px;background:#2a3350;color:#f3d28a;border:1px solid #f3d28a55;display:none;pointer-events:none' }); document.body.append(pill);
+  const upd = s => { const wait = s.server && s.pending, off = s.server && !s.online; pill.style.display = wait || off ? 'block' : 'none'; pill.textContent = wait ? (off ? 'دون اتصال: تعديلاتك محفوظة وستُرسل عند عودة الاتصال' : 'جارٍ إرسال التعديلات…') : 'دون اتصال: تُعرض آخر بيانات محدّثة'; };
+  onSyncStatus(upd); addEventListener('online', () => upd(syncState)); addEventListener('offline', () => upd(syncState)); }
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
 /* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */
