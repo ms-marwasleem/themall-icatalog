@@ -6,6 +6,7 @@ import { dt, errMsg } from './dt.js';
 import { X } from './strings.js';
 import { dtable } from './table.js';
 import { pie } from './pie.js';
+import { phoneCell, confirmChange } from './phonecell.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
 import { whatsappUrl, phoneValid } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
@@ -57,7 +58,7 @@ export function clientsPage({ user }) {
   const followCell = c => h('div.fcell' + (isOverdue(c) ? '.late' : ''), {}, h('input.dc', { type: 'date', disabled: !canEdit(c), value: toInputDate(c.follow), onchange: e => edit(c, { follow: fromInputDate(e.target.value) }) }), isOverdue(c) ? h('b.tag', {}, C.overdueTag) : null, c.follow ? h('small', {}, fmtDate(c.follow)) : null);
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
-    { key: 'phone', label: C.phone, type: 'text', editable: canEdit, w: '13rem', ph: '—', dir: 'ltr' },
+    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', w: '17rem', render: c => phoneCell(c.phone, canEdit(c), async v => { if (v && !phoneValid(v)) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; }) },
     { key: 'act', label: C.actions, type: 'node', w: '30rem', render: c => h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, c.phone ? h('a.pill.sm.wa', { href: whatsappUrl(c.phone), target: '_blank', rel: 'noopener' }, C.wa) : null,
       h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), canEdit(c) ? h('button.pill.sm', { onclick: () => transferDlg(c) }, C.transfer) : null, manager ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) },
     { key: 'status', label: C.status, type: 'node', sort: c => STATUSES.indexOf(c.status), render: statusCell, w: '11rem' },
@@ -72,7 +73,7 @@ export function clientsPage({ user }) {
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, render: unitCell, w: '9rem' },
     { key: 'notes', label: C.notes, type: 'text', editable: canEdit, w: '22rem', ph: '—' }
   ];
-  const onEdit = (c, col, v) => { const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
+  const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 
   let table = null, lastSig = '';
   const visible = () => store.list.filter(c => (!fStatus || c.status === fStatus) && (!fEmp || c.uid === fEmp) && (!fOverdue || isOverdue(c)));

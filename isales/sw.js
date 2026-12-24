@@ -100,6 +100,7 @@ const FILES = [
  "js/ui/dash/pie.js",
  "js/ui/dash/plans.js",
  "js/ui/dash/ppm.js",
+ "js/ui/dash/phonecell.js",
  "js/ui/dash/profile.js",
  "js/ui/dash/project.js",
  "js/ui/dash/stats.js",
