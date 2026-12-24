@@ -64,7 +64,7 @@ async function push() {
     if (r.status === 0) { syncState.pending = true; emit(); return; }
     if (r.status === 401) { onAuthLost(); return; }
     if (r.status === 200) { remember(r.doc); if (v === version) applyRemote(r.doc); else { /* edited meanwhile: keep local, merge on next round */ } syncState.error = null; continue; }
-    if (r.status === 409) { const merged = merge3(base, exportDoc(), r.doc); remember(r.doc); applyRemote(merged); continue; }
+    if (r.status === 409) { const merged = merge3(base, exportDoc(), r.doc); remember(r.doc); applyRemote(merged); if (merged._newConflicts?.length) { const codes = merged._newConflicts; delete merged._newConflicts; window.dispatchEvent(new CustomEvent('isales:conflict', { detail: { codes } })); } continue; }
     syncState.error = r.err || 'denied'; console.warn('[sync] save rejected', r.status, r.err); window.dispatchEvent(new CustomEvent('isales:syncerror', { detail: { status: r.status, err: r.err } })); remember(base || r.doc); if (r.doc) applyRemote(r.doc); else await pullNow(); syncState.pending = false; emit(); return;
   }
 }
@@ -81,6 +81,7 @@ function onAuthLost() { endSession(); syncState.error = 'auth'; emit(); window.d
 /** Three-way merge: base = what this device last got from the server, local = now, server = latest on the server. */
 function merge3(base, local, server) {
   const out = clone(server); out.conflicts ||= []; out.audit ||= [];
+  const created = [];
   const roleOf = id => (out.users.find(u => u.id === id) || {}).role, nameOf = id => (out.users.find(u => u.id === id) || {}).name || '—';
   for (const [code, l] of Object.entries(local.units)) {
     const b = base.units[code]; if (!b || same(l, b)) continue;
@@ -88,7 +89,7 @@ function merge3(base, local, server) {
     if (same(s, b) || s.rev === b.rev) { out.units[code] = l; continue; }       // nobody else touched it: our change goes in
     const patch = {}, from = {};                                                // someone was faster: ours becomes a conflict for the higher-up
     for (const k of ['status', 'area', 'dims', 'loc', 'acts']) if (!same(l[k], b[k])) { patch[k] = l[k]; from[k] = s[k]; }
-    if (Object.keys(patch).length) out.conflicts.unshift({ id: 'c' + Math.random().toString(36).slice(2, 9), at: Date.now(), code, by: l.updatedBy, byName: nameOf(l.updatedBy), byRole: roleOf(l.updatedBy) || 'rep', patch, from, state: 'open' });
+    if (Object.keys(patch).length) created.push(code), out.conflicts.unshift({ id: 'c' + Math.random().toString(36).slice(2, 9), at: Date.now(), code, by: l.updatedBy, byName: nameOf(l.updatedBy), byRole: roleOf(l.updatedBy) || 'rep', patch, from, state: 'open' });
   }
   for (const k of ['project', 'users', 'discounts']) if (!same(local[k], base[k])) out[k] = local[k];
   for (const k of ['audit', 'conflicts']) {
@@ -96,6 +97,7 @@ function merge3(base, local, server) {
     for (const x of local[k] || []) { if (!ids.has(x.id)) (out[k] ||= []).push(x); else if (!same(x, bm.get(x.id))) out[k] = out[k].map(y => y.id === x.id ? x : y); }
     out[k].sort((a, b) => b.at - a.at);
   }
+  Object.defineProperty(out, '_newConflicts', { value: created, enumerable: false, configurable: true });
   return out;
 }
 

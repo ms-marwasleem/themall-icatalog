@@ -5,7 +5,6 @@
 const VERSION = 'isales-v22';
 const FILES = [
  "./",
- "_headers",
  "assets/fonts/Alexandria-200.ttf",
  "assets/fonts/Alexandria-300.ttf",
  "assets/fonts/Alexandria-400.ttf",
@@ -124,8 +123,21 @@ const FILES = [
  "vendor/jspdf.umd.min.js"
 ];
 
+// Files are saved one by one: a single missing file must never stop the whole install (that was the offline bug:
+// "_headers" is not served by Cloudflare Workers, so cache.addAll() failed and the service worker never installed).
+// Only the shell (page + code) has to succeed; photos/plans/fonts are saved on a best-effort basis.
+const SHELL = /^(\.\/|index\.html|manifest\.json|sw\.js|css\/|js\/|icons\/)/;
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    let shellFailed = 0;
+    await Promise.all(FILES.map(async f => {
+      try { const r = await fetch(f, { cache: 'reload' }); if (!r.ok || r.redirected) throw new Error(r.status); await cache.put(f, r); }
+      catch (err) { if (SHELL.test(f)) shellFailed++; }
+    }));
+    if (shellFailed) throw new Error('shell incomplete'); // retry on the next visit instead of installing a broken copy
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
@@ -136,7 +148,8 @@ self.addEventListener('activate', e => {
 });
 
 const HEAVY = /\/(assets|vendor)\//;
-// Heavy files (photos, plans, fonts, libraries): from the device first. Code (html/js/css): from the network first so updates show at once, saved copy when offline.
+const withTimeout = (p, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('slow')), ms); p.then(v => { clearTimeout(t); ok(v); }, v => { clearTimeout(t); no(v); }); });
+// Heavy files (photos, plans, fonts, libraries): from the device first. Code (html/js/css): network first (4 s, so a weak signal never hangs) then the saved copy.
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
   if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/s/')) return;
@@ -144,11 +157,11 @@ self.addEventListener('fetch', e => {
     const hit = await cache.match(req, { ignoreSearch: true });
     if (hit && HEAVY.test(u.pathname)) return hit;
     try {
-      const res = await fetch(req);
+      const res = await withTimeout(fetch(req), hit ? 4000 : 20000);
       if (res.ok && !res.redirected) cache.put(req, res.clone());
       return res;
     } catch (err) {
-      return hit || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+      return hit || (req.mode === 'navigate' ? (await cache.match('index.html')) || (await cache.match('./')) || Response.error() : Response.error());
     }
   }));
 });
