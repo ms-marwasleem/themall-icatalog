@@ -75,7 +75,14 @@ window.addEventListener('isales:conflict', ev => notice('تنبيه: تعارض 
 /* small pill: offline / changes waiting to be sent (only when a server is behind the app) */
 { const pill = h('div', { style: 'position:fixed;z-index:99;left:10px;bottom:calc(var(--sab,8px) + 58px);padding:5px 11px;border-radius:14px;font-size:11px;background:#2a3350;color:#f3d28a;border:1px solid #f3d28a55;display:none;pointer-events:none' }); document.body.append(pill);
   const upd = s => { const wait = s.server && s.pending, off = s.server && !s.online; pill.style.display = wait || off ? 'block' : 'none'; pill.textContent = wait ? (off ? 'دون اتصال: تعديلاتك محفوظة وستُرسل عند عودة الاتصال' : 'جارٍ إرسال التعديلات…') : 'دون اتصال: تُعرض آخر بيانات محدّثة'; };
-  onSyncStatus(upd); addEventListener('online', () => upd(syncState)); addEventListener('offline', () => upd(syncState)); }
+  /* portrait: sit in the free space of the bottom row (between the iSALES logo and the tool buttons) so it never covers the nav buttons */
+  const place = () => { const logo = document.querySelector('.logo-s'), tools = document.querySelector('.btools');
+    if (!matchMedia('(orientation:portrait)').matches || !logo || !tools) { pill.style.cssText = pill.style.cssText.replace(/(left|right|top|bottom|transform|width|max-width|white-space|text-align|line-height|font-size):[^;]*;?/g, '') + ';left:10px;bottom:calc(var(--sab,8px) + 58px)'; return; }
+    const a = logo.getBoundingClientRect(), b = tools.getBoundingClientRect(), L = a.right + 8, R = innerWidth - b.left + 8;
+    Object.assign(pill.style, { left: L + 'px', right: R + 'px', width: 'auto', top: a.top + a.height / 2 + 'px', bottom: 'auto', transform: 'translateY(-50%)', whiteSpace: 'normal', textAlign: 'center', lineHeight: '1.3', fontSize: '10px', padding: '3px 8px' }); };
+  const upd0 = upd, upd2 = s => { upd0(s); requestAnimationFrame(place); };
+  onSyncStatus(upd2); addEventListener('online', () => upd2(syncState)); addEventListener('offline', () => upd2(syncState)); addEventListener('resize', place); addEventListener('orientationchange', () => setTimeout(place, 200));
+  setInterval(() => pill.style.display !== 'none' && place(), 1500); }
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
 /* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */
