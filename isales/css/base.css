@@ -1,6 +1,8 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{font-size:min(calc(100vw/176),calc(100vh/90));background:#0c1120;height:100%}
+html{font-size:min(calc(100vw/150),calc(100vh/78));background:#0c1120;height:100%}
 @media (orientation:portrait){html{font-size:calc(100vw/40)}}
+/* tablets held upright: same text size as in landscape (phones keep the 40-column scale) */
+@media (orientation:portrait) and (min-width:600px){html{font-size:calc(100vw/82)}}
 body{font-family:var(--font-ui);font-weight:300;color:var(--text);background:#0c1120;overflow:hidden;height:100%;position:fixed;inset:0;width:100%;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 [hidden]{display:none!important}
