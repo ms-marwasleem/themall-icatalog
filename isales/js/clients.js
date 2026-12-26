@@ -32,7 +32,7 @@ export const clientEvents = id => api(`/client/${id}/events`, undefined, 'GET');
 /* ---- tab badges: clients transferred to me (not yet seen) and overdue follow-ups ---- */
 export const isOverdue = c => !!c.follow && c.follow < Date.now() && !['sold', 'notint'].includes(c.status);
 export const movedToMe = (user, list = store.list) => list.filter(c => c.uid === user.id && c.seen === 0);
-export const overdueFor = (user, list = store.list) => list.filter(c => (c.uid === user.id) && isOverdue(c));
+export const overdueFor = (user, list = store.list) => list.filter(c => (true) && isOverdue(c));
 export const badgeCount = user => movedToMe(user).length + overdueFor(user).length;
 
 /** Keep the cache fresh while the dashboard is open. */

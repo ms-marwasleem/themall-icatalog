@@ -203,8 +203,8 @@ const CL_STATUS = ['new', 'interested', 'negotiating', 'reserved', 'sold', 'noti
 const phoneKey = p => { let d = String(p || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };
 const phoneOk = p => { const k = phoneKey(p); return k.length >= 7 && k.length <= 15; };
 const clean = (v, n = 200) => String(v ?? '').trim().slice(0, n);
-const canSeeAll = a => a.role !== 'rep' || a.perms?.viewClients === true;
-const canEditClient = (a, c) => a.role !== 'rep' || c.uid === a.id;
+const canSeeAll = a => true; // clients are shared: every employee sees and edits every client
+const canEditClient = (a, c) => true;
 const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
 const CL_COLS = 'id, uid, name, phone, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen';
 const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
@@ -218,7 +218,7 @@ async function upsertClient(env, actor, inp, at, ws) {
   let row = null;
   if (phone) {
     row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = ? AND ws = ?`).bind(phoneKey(phone), ws).first();
-    if (row && row.uid !== actor.id) { const doc = (await getKV(env, KEYS[ws]))?.doc; return { dup: { name: row.name, owner: doc?.users.find(u => u.id === row.uid)?.name || '—' } }; }
+    
   } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE uid = ? AND pkey = '' AND name = ? AND ws = ?`).bind(actor.id, name, ws).first();
   if (row) { let ch = false; if (name && !row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (source && !row.source) { row.source = source; ch = true; } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone }; }
   const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email: '', meeting, source, status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
@@ -259,7 +259,7 @@ async function clientApi(req, env, actor, path, ws) {
   if (path === 'client' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, meeting: b.meeting }, Date.now(), ws);
     if (r.dup) return json({ err: r.dup.err || 'phoneDup', dup: r.dup }, 409); if (!r.id) return json({ err: 'nameEmpty' }, 400);
-    const c = await clientRow(env, r.id); if (c.uid === actor.id) { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source', 'email']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
+    const c = await clientRow(env, r.id); { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source', 'email']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
     return json({ ok: true, id: r.id });
   }
   const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|transfer|seen|delete|events))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
