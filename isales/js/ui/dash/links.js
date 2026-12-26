@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
-import { isAdmin, userById } from '../../data/db.js';
-import { getLang } from '../../i18n.js';
+import { isAdmin, userById, db } from '../../data/db.js';
+import { getLang, t } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
 import { dtable } from './table.js';
 import { pie } from './pie.js';
@@ -22,7 +22,7 @@ const top = (m, n = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 /** Price quotes: statistics of the quotes (client links) the employees sent. An employee sees his own, managers and the admin see everyone's. Cards filter the table. */
 export function linksPage({ user }) {
   const S = X().qt, C = X().cl, root = h('div.cpage', {}, h('div.sub.dim', {}, S.load));
-  const all = isAdmin(user) || user.role === 'manager', canEdit = s => all || s.uid === user.id;
+  const all = isAdmin(user) || user.role === 'manager', canEdit = () => true;
   const draw = shares => {
     const since = fRange === 'all' ? 0 : Date.now() - (fRange === 'd7' ? 7 : 30) * DAY;
     const list = shares.filter(s => s.created >= since && (!fEmp || s.uid === fEmp)), nm = id => userById(id)?.name || '—';
@@ -46,7 +46,8 @@ export function linksPage({ user }) {
       { key: 'cname', label: S.client, type: 'text', get: s => s.cname || '', editable: canEdit, ph: '—', w: '13rem' },
       { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: '17rem', render: s => phoneCell(s.cphone, canEdit(s), v => onEdit(s, { key: 'cphone' }, v).then(r => { if (r?.err) { toast(errMsg(r.err), true); return false; } draw(cache); })) },
       { key: 'meet', label: S.meet, type: 'ro', get: s => s.meet ? C.meetT[s.meet] : '', w: '10rem' },
-      { key: 'codes', label: S.unitsCol, type: 'ro', get: s => s.codes.join(' · '), w: '22rem' }, { key: 'ch', label: S.ch, type: 'ro', get: s => S.chs[s.ch || ''], w: '11rem' },
+      { key: 'codes', label: S.unitsCol, type: 'ro', get: s => s.codes.map(k => k + (db.units[k] ? ' (' + t().fst[db.units[k].status] + ')' : '')).join(' · '), w: '26rem' },
+      { key: 'view', label: S.view, type: 'node', w: '9rem', render: s => h('a.pill.sm', { href: '/s/' + s.id + '?view=1', target: '_blank', rel: 'noopener' }, S.view) }, { key: 'ch', label: S.ch, type: 'ro', get: s => S.chs[s.ch || ''], w: '11rem' },
       { key: 'st', label: S.state, type: 'ro', get: s => s.opens ? '✓ ' + S.open : S.no, sort: s => s.opens, w: '10rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' },
       { key: 'first_open', label: S.first, type: 'ro', get: s => fmtDate(s.first_open, true), sort: s => s.first_open || 0, w: '16rem' }, { key: 'last_open', label: S.last, type: 'ro', get: s => fmtDate(s.last_open, true), sort: s => s.last_open || 0, w: '16rem' }];
     const onEdit = async (s, col, v) => {

@@ -190,7 +190,7 @@ async function sharePage(req, env, id) {
 }
 /** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
 async function shareList(env, actor, ws) {
-  const own = actor.role === 'rep';
+  const own = false; // every employee sees every quote
   const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, CASE WHEN s.client_id IS NOT NULL THEN c.name ELSE s.cname END AS cname, CASE WHEN s.client_id IS NOT NULL THEN c.phone ELSE s.cphone END AS cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id WHERE s.ws = ? ${own ? 'AND s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
   const { results } = await (own ? q.bind(ws, actor.id) : q.bind(ws)).all();
   return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
@@ -219,7 +219,7 @@ async function upsertClient(env, actor, inp, at, ws) {
   if (phone) {
     row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = ? AND ws = ?`).bind(phoneKey(phone), ws).first();
     
-  } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE uid = ? AND pkey = '' AND name = ? AND ws = ?`).bind(actor.id, name, ws).first();
+  } else row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE pkey = '' AND name = ? AND ws = ?`).bind(name, ws).first();
   if (row) { let ch = false; if (name && !row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (source && !row.source) { row.source = source; ch = true; } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone }; }
   const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email: '', meeting, source, status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
   addEv(c, actor, 'created');
@@ -228,9 +228,9 @@ async function upsertClient(env, actor, inp, at, ws) {
 }
 async function clientList(env, actor, ws) {
   const all = canSeeAll(actor);
-  const q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes FROM clients c WHERE c.ws = ? ${all ? '' : 'AND c.uid = ?'} ORDER BY c.updated DESC LIMIT 2000`);
+  const q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes, (SELECT GROUP_CONCAT(DISTINCT uid) FROM shares s WHERE s.client_id = c.id) AS senders FROM clients c WHERE c.ws = ? ${all ? '' : 'AND c.uid = ?'} ORDER BY c.updated DESC LIMIT 2000`);
   const { results } = await (all ? q.bind(ws) : q.bind(ws, actor.id)).all();
-  return json({ clients: results.map(({ events, pkey, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))] })) });
+  return json({ clients: results.map(({ events, pkey, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean) })) });
 }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
@@ -249,12 +249,12 @@ async function clientApi(req, env, actor, path, ws) {
   if (path === 'clients' && req.method === 'GET') return clientList(env, actor, ws);
   if (path === 'client/names' && req.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT name, phone, uid FROM clients WHERE ws = ? AND name <> \'\' ORDER BY updated DESC LIMIT 3000').bind(ws).all();
-    return json({ names: results.map(r => r.uid === actor.id ? { name: r.name, phone: r.phone, mine: true } : { name: r.name, mine: false, owner: name(r.uid) }) });
+    return json({ names: results.map(r => ({ name: r.name, phone: r.phone, mine: true })) });
   }
   if (path === 'client/lookup' && req.method === 'GET') {
     const k = phoneKey(new URL(req.url).searchParams.get('phone')); if (k.length < 7) return json({ found: false });
     const r = await env.DB.prepare('SELECT uid, name, source, meeting FROM clients WHERE pkey = ? AND ws = ?').bind(k, ws).first();
-    return json(r ? { found: true, name: r.name, source: r.source, meeting: r.meeting, mine: r.uid === actor.id, owner: name(r.uid) } : { found: false });
+    return json(r ? { found: true, name: r.name, source: r.source, meeting: r.meeting, mine: true, owner: name(r.uid) } : { found: false });
   }
   if (path === 'client' && req.method === 'POST') {
     const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, meeting: b.meeting }, Date.now(), ws);
@@ -266,7 +266,7 @@ async function clientApi(req, env, actor, path, ws) {
   const c = await clientRow(env, m[1]); if (!c || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(c.id).first())?.ws !== ws) return json({ err: 'clientNotFound' }, 404);
   if (m[2] === 'events' && req.method === 'GET') {
     if (!canSeeAll(actor) && c.uid !== actor.id) return json({ err: 'denied' }, 403);
-    const { results } = await env.DB.prepare('SELECT id, created, n, codes, ch, opens, first_open, last_open FROM shares WHERE client_id = ? ORDER BY created').bind(c.id).all();
+    const { results } = await env.DB.prepare('SELECT id, uid, created, n, codes, ch, opens, first_open, last_open FROM shares WHERE client_id = ? ORDER BY created').bind(c.id).all();
     return json({ events: JSON.parse(c.events || '[]'), shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
   }
   if (req.method !== 'POST') return json({ err: 'notFound' }, 404);
