@@ -24,7 +24,7 @@ const allAllowed = u => isAdmin(u) || u.role === 'manager' || u.perms?.viewClien
 /** Clients: follow-up table for the employee (his own clients; managers and the admin see everyone's; a rep may be allowed to see others'). */
 export function clientsPage({ user }) {
   const D = dt(), C = X().cl, S = X().qt, en = getLang() === 'en', root = h('div.cpage', {}, h('div.sub.dim', {}, C.load));
-  const manager = isAdmin(user) || user.role === 'manager';
+  const manager = isAdmin(user) || user.role === 'manager', all = manager;
   const canEdit = () => true, nm = id => userById(id)?.name || '—';
   const dur = ms => ms == null ? '—' : ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
   const toastRes = (r, okMsg) => { if (r.err === 'phoneDup' && r.dup) notice(C.dupTitle, C.dupMsg(r.dup.name || '—', r.dup.owner)); else if (r.err) toast(errMsg(r.err), true); else toast(okMsg || C.saved); return r; };
@@ -81,13 +81,13 @@ export function clientsPage({ user }) {
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 
   let table = null, lastSig = '';
-  const visible = () => store.list.filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fEmp || c.uid === fEmp) && (!fOverdue || isOverdue(c)));
+  const visible = () => store.list.filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
     const mine = store.list, moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
     const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus ? '.on' : ''), { onclick: () => { fStatus = ''; draw(); } }, C.all + ' ' + mine.length),
       ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
-      null);
+      all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const bar = h('div.dt-bar.cbar', {}, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add), h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export), isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.card2.alert', { onclick: () => { fOverdue = !fOverdue; draw(); } }, h('b', {}, C.overdue(late.length)), h('i', {}, fOverdue ? S.clearFilter : '›')) : null].filter(Boolean));
