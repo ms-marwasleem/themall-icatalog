@@ -33,8 +33,8 @@ export function clientsPage({ user }) {
   /* ---- dialogs ---- */
   const srcOpts = () => [{ value: '', label: C.none }, ...(db.project.clientSources || []).map(s => ({ value: s.id, label: s[en ? 'en' : 'ar'] || s.ar }))];
   const meetOpts = () => ['', 'office', 'phone'].map(v => ({ value: v, label: C.meetT[v] }));
-  const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }],
-    v => { if (!v.name.trim() && !v.phone.trim()) return D.errors.nameEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
+  const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'email', label: C.email, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }],
+    v => { if (!v.name.trim()) return D.errors.nameEmpty; if (!v.phone.trim() && !v.email.trim()) return D.errors.contactEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) return D.errors.emailBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
   const transferDlg = c => formDlg(C.transferTitle, [{ key: 'to', label: C.transferTo, type: 'select', options: db.users.filter(u => u.active && !u.superAdmin && u.id !== c.uid).map(u => ({ value: u.id, label: u.name })), value: '' }],
     v => { if (!v.to) return D.errors.nameEmpty; transferClient(user, c, v.to).then(r => toastRes(r, C.transferOk)); }, { okLabel: C.transfer, note: C.transferNote });
   const timelineDlg = async c => {
@@ -50,8 +50,8 @@ export function clientsPage({ user }) {
     formDlg(C.sources, [{ key: 'x', type: 'info', label: '', value: box }], () => { import('../../data/db.js').then(m => { const r = m.saveClientSources(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.srcIntro }); };
   const rulesDlg = () => { const R = db.project.clientRequired || {}, K = ['name', 'phone', 'source', 'meeting'], L = { name: C.name, phone: C.phone, source: C.source, meeting: C.meet };
     formDlg(C.rules, [{ key: 'req', type: 'checks', label: C.rulesReq, options: K.map(k => ({ value: k, label: L[k] })), value: K.filter(k => R[k]) }], v => { import('../../data/db.js').then(m => { const r = m.saveClientRules(user, v.req); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.rulesIntro }); };
-  const exportXlsx = rows => { const head = [C.name, C.phone, C.ch, C.status, C.source, C.meet, C.offers, C.units, C.open, C.calls, C.follow, C.unit, C.notes, S.first];
-    const data = rows.map(c => [c.name, c.phone, S.chs[c.last_ch || ''], C.st[c.status], sourceName(c.source), C.meetT[c.meeting || ''], c.offers, c.units_n, c.gap == null ? '' : dur(c.gap), c.calls, c.follow ? fmtDate(c.follow) : '', c.unit, c.notes, fmtDate(c.created)]);
+  const exportXlsx = rows => { const head = [C.name, C.phone, C.phonesX, C.email, C.emailsX, C.ch, C.status, C.source, C.meet, C.offers, C.units, C.open, C.calls, C.follow, C.unit, C.notes, S.first];
+    const data = rows.map(c => [c.name, c.phone, (c.phones || []).slice(1).join(' / '), c.email, (c.emails || []).slice(1).join(' / '), S.chs[c.last_ch || ''], C.st[c.status], sourceName(c.source), C.meetT[c.meeting || ''], c.offers, c.units_n, c.gap == null ? '' : dur(c.gap), c.calls, c.follow ? fmtDate(c.follow) : '', c.unit, c.notes, fmtDate(c.created)]);
     download(xlsx([head, ...data], C.exportName, !en), `clients-${toInputDate(Date.now())}.xlsx`); logClient(user, 'client.export', String(rows.length)); };
 
   /* ---- table ---- */
@@ -64,6 +64,9 @@ export function clientsPage({ user }) {
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
     { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', w: 'max(24rem,260px)', render: c => phoneCell(c.phone, canEdit(c), async v => { if (v && !phoneValid(v)) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; }) },
+    { key: 'phones', label: C.phonesX, type: 'text', get: c => (c.phones || []).slice(1).join('، '), editable: canEdit, ph: C.listHint, dir: 'ltr', w: '16rem' },
+    { key: 'email', label: C.email, type: 'text', get: c => c.email || '', editable: canEdit, ph: '—', dir: 'ltr', w: '18rem' },
+    { key: 'emails', label: C.emailsX, type: 'text', get: c => (c.emails || []).slice(1).join('، '), editable: canEdit, ph: C.listHint, dir: 'ltr', w: '18rem' },
     { key: 'act', label: C.actions, type: 'node', w: '30rem', render: c => h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, c.phone ? h('a.pill.sm.wa', { href: whatsappUrl(c.phone), target: '_blank', rel: 'noopener' }, C.wa) : null,
       h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), manager ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) },
     { key: 'status', label: C.status, type: 'node', sort: c => STATUSES.indexOf(c.status), render: statusCell, w: '11rem' },
@@ -92,7 +95,7 @@ export function clientsPage({ user }) {
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.card2.alert', { onclick: () => { fOverdue = !fOverdue; draw(); } }, h('b', {}, C.overdue(late.length)), h('i', {}, fOverdue ? S.clearFilter : '›')) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
-    if (!table) table = dtable({ cols, rows: visible, searchKeys: ['name', 'phone', 'notes'], searchPh: C.search, onEdit, count: C.count }); else table.refresh();
+    if (!table) table = dtable({ cols, rows: visible, searchKeys: ['name', 'phone', 'notes', 'email', c => (c.phones || []).join(' '), c => (c.emails || []).join(' ')], searchPh: C.search, onEdit, count: C.count }); else table.refresh();
     const charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;
     const wrap = table.querySelector('.dt-wrap'), sl = wrap?.scrollLeft || 0, stp = wrap?.scrollTop || 0, sc = root.closest('.adm-body'), ot = sc?.scrollTop || 0;
     root.replaceChildren(...[h('div.sub', {}, C.intro), alerts, chips, bar, uin, ucard, rows.length || mine.length ? table : h('div.empty', {}, C.empty), charts, isAdmin(user) ? statsBlock(mine) : null].filter(Boolean));
