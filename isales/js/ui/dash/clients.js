@@ -1,10 +1,12 @@
 import { h } from '../dom.js';
 import { db, isAdmin, userById, logClient } from '../../data/db.js';
-import { getLang } from '../../i18n.js';
+import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
 import { dt, errMsg } from './dt.js';
+import { listShares } from '../../sync.js';
 import { X } from './strings.js';
 import { dtable } from './table.js';
+import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
 import { phoneCell, confirmChange } from './phonecell.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
@@ -13,15 +15,17 @@ import { xlsx, download } from '../xlsx.js';
 import { store, onClients, refresh, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5;
-let fStatus = '', fEmp = '', fOverdue = false;
+let fStatus = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
+const stColor = k => ({ reserved: '#E2BC70', sold: '#DE5454', available: '#48C484' }[k] || '#9CA2B2');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
 const allAllowed = u => isAdmin(u) || u.role === 'manager' || u.perms?.viewClients === true;
 
 /** Clients: follow-up table for the employee (his own clients; managers and the admin see everyone's; a rep may be allowed to see others'). */
 export function clientsPage({ user }) {
   const D = dt(), C = X().cl, S = X().qt, en = getLang() === 'en', root = h('div.cpage', {}, h('div.sub.dim', {}, C.load));
-  const manager = isAdmin(user) || user.role === 'manager', canAll = allAllowed(user);
-  const canEdit = c => manager || c.uid === user.id, nm = id => userById(id)?.name || '—';
+  const manager = isAdmin(user) || user.role === 'manager', all = manager;
+  const canEdit = () => true, nm = id => userById(id)?.name || '—';
   const dur = ms => ms == null ? '—' : ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
   const toastRes = (r, okMsg) => { if (r.err === 'phoneDup' && r.dup) notice(C.dupTitle, C.dupMsg(r.dup.name || '—', r.dup.owner)); else if (r.err) toast(errMsg(r.err), true); else toast(okMsg || C.saved); return r; };
   const edit = (c, patch) => editClient(user, c, patch).then(r => { toastRes(r); return r; });
@@ -29,25 +33,25 @@ export function clientsPage({ user }) {
   /* ---- dialogs ---- */
   const srcOpts = () => [{ value: '', label: C.none }, ...(db.project.clientSources || []).map(s => ({ value: s.id, label: s[en ? 'en' : 'ar'] || s.ar }))];
   const meetOpts = () => ['', 'office', 'phone'].map(v => ({ value: v, label: C.meetT[v] }));
-  const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }],
-    v => { if (!v.name.trim() && !v.phone.trim()) return D.errors.nameEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
+  const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'email', label: C.email, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }],
+    v => { if (!v.name.trim()) return D.errors.nameEmpty; if (!v.phone.trim() && !v.email.trim()) return D.errors.contactEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) return D.errors.emailBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
   const transferDlg = c => formDlg(C.transferTitle, [{ key: 'to', label: C.transferTo, type: 'select', options: db.users.filter(u => u.active && !u.superAdmin && u.id !== c.uid).map(u => ({ value: u.id, label: u.name })), value: '' }],
     v => { if (!v.to) return D.errors.nameEmpty; transferClient(user, c, v.to).then(r => toastRes(r, C.transferOk)); }, { okLabel: C.transfer, note: C.transferNote });
   const timelineDlg = async c => {
     const box = h('div.tl', {}, h('div.sub.dim', {}, C.load)); formDlg(`${C.timeline} · ${c.name || c.phone}`, [{ key: 'x', type: 'info', label: '', value: box }], null, { cancelLabel: D.close });
     const r = await clientEvents(c.id); if (!r.events) { box.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
     const E = C.ev, items = r.events.map(e => ({ at: e.at, by: e.by, text: ({ created: () => E.created, call: () => E.call(e.n), note: () => E.note + (e.text ? ': ' + e.text : ''), status: () => E.status(C.st[e.from] || e.from, C.st[e.to] || e.to), auto: () => E.auto(C.st[e.to] || e.to, e.unit), follow: () => E.follow + (e.at2 ? ' · ' + fmtDate(e.at2) : ''), transfer: () => E.transfer(e.from, e.to), meet: () => E.meet + ': ' + (C.meetT[e.to] || ''), unit: () => E.unit(e.code) })[e.t]?.() || e.t }));
-    for (const s of r.shares) { items.push({ at: s.created, by: '', text: E.quote(s.n, s.ch ? S.chs[s.ch] : '') + ' · ' + s.codes.join(' ') }); if (s.first_open) items.push({ at: s.first_open, by: '', text: s.opens > 1 ? E.opened2(s.opens) : E.opened }); }
+    for (const s of r.shares) { items.push({ at: s.created, by: nm(s.uid), id: s.id, text: E.quote(s.n, s.ch ? S.chs[s.ch] : '') + ' · ' + s.codes.map(k => k + (db.units[k] ? ' (' + stName(db.units[k].status) + ')' : '')).join(' ') }); if (s.first_open) items.push({ at: s.first_open, by: '', text: s.opens > 1 ? E.opened2(s.opens) : E.opened }); }
     items.sort((a, b) => a.at - b.at);
-    box.replaceChildren(...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : ''))))) : [h('div.sub.dim', {}, D.none)]));
+    box.replaceChildren(...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)]));
   };
   const sourcesDlg = () => { let list = (db.project.clientSources || []).map(s => ({ ...s }));
     const box = h('div.srcs'), paint = () => box.replaceChildren(...list.map((s, i) => h('div.srow', {}, h('input.numin.sm', { value: s.ar, placeholder: C.source + ' (ar)', onchange: e => { s.ar = e.target.value; } }), h('input.numin.sm', { value: s.en, dir: 'ltr', placeholder: 'English', onchange: e => { s.en = e.target.value; } }), h('button.pill.sm.danger', { onclick: () => { list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 's' + Math.random().toString(36).slice(2, 7), ar: '', en: '' }); paint(); } }, '+ ' + C.srcAdd)); paint();
     formDlg(C.sources, [{ key: 'x', type: 'info', label: '', value: box }], () => { import('../../data/db.js').then(m => { const r = m.saveClientSources(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.srcIntro }); };
   const rulesDlg = () => { const R = db.project.clientRequired || {}, K = ['name', 'phone', 'source', 'meeting'], L = { name: C.name, phone: C.phone, source: C.source, meeting: C.meet };
     formDlg(C.rules, [{ key: 'req', type: 'checks', label: C.rulesReq, options: K.map(k => ({ value: k, label: L[k] })), value: K.filter(k => R[k]) }], v => { import('../../data/db.js').then(m => { const r = m.saveClientRules(user, v.req); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.rulesIntro }); };
-  const exportXlsx = rows => { const head = [C.name, C.phone, C.ch, C.owner, C.status, C.source, C.meet, C.offers, C.units, C.open, C.calls, C.follow, C.unit, C.notes, S.first];
-    const data = rows.map(c => [c.name, c.phone, S.chs[c.last_ch || ''], nm(c.uid), C.st[c.status], sourceName(c.source), C.meetT[c.meeting || ''], c.offers, c.units_n, c.gap == null ? '' : dur(c.gap), c.calls, c.follow ? fmtDate(c.follow) : '', c.unit, c.notes, fmtDate(c.created)]);
+  const exportXlsx = rows => { const head = [C.name, C.phone, C.phonesX, C.email, C.emailsX, C.ch, C.status, C.source, C.meet, C.offers, C.units, C.open, C.calls, C.follow, C.unit, C.notes, S.first];
+    const data = rows.map(c => [c.name, c.phone, (c.phones || []).slice(1).join(' / '), c.email, (c.emails || []).slice(1).join(' / '), S.chs[c.last_ch || ''], C.st[c.status], sourceName(c.source), C.meetT[c.meeting || ''], c.offers, c.units_n, c.gap == null ? '' : dur(c.gap), c.calls, c.follow ? fmtDate(c.follow) : '', c.unit, c.notes, fmtDate(c.created)]);
     download(xlsx([head, ...data], C.exportName, !en), `clients-${toInputDate(Date.now())}.xlsx`); logClient(user, 'client.export', String(rows.length)); };
 
   /* ---- table ---- */
@@ -55,16 +59,20 @@ export function clientsPage({ user }) {
   const unitCell = c => h('select.dsel.dc', { disabled: !canEdit(c), onchange: e => edit(c, { unit: e.target.value }).then(r => !r.err && e.target.value && toast(C.unitHint)) },
     h('option', { value: '' }, C.noUnit), ...(c.sent_codes.length ? [h('optgroup', { label: C.interest }, c.sent_codes.filter(k => db.units[k]).map(k => h('option', { value: k, selected: k === c.unit }, k)))] : []),
     h('optgroup', { label: C.linkUnit }, Object.keys(db.units).filter(k => !c.sent_codes.includes(k)).map(k => h('option', { value: k, selected: k === c.unit }, k))));
-  const followCell = c => h('div.fcell' + (isOverdue(c) ? '.late' : ''), {}, h('input.dc', { type: 'date', disabled: !canEdit(c), value: toInputDate(c.follow), onchange: e => edit(c, { follow: fromInputDate(e.target.value) }) }), isOverdue(c) ? h('b.tag', {}, C.overdueTag) : null, c.follow ? h('small', {}, fmtDate(c.follow)) : null);
+  const followCell = c => h('div.fcell' + (isOverdue(c) ? '.late' : ''), {}, h('input.dc', { type: 'date', disabled: !canEdit(c), value: toInputDate(c.follow), onchange: e => edit(c, { follow: fromInputDate(e.target.value) }) }), isOverdue(c) ? h('b.tag', {}, C.overdueTag) : null);
+  const unitList = c => [...new Set([...(c.sent_codes || []), c.unit].filter(Boolean))];
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
-    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', w: '17rem', render: c => phoneCell(c.phone, canEdit(c), async v => { if (v && !phoneValid(v)) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; }) },
+    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', w: 'max(24rem,260px)', render: c => phoneCell(c.phone, canEdit(c), async v => { if (v && !phoneValid(v)) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; }) },
+    { key: 'phones', label: C.phonesX, type: 'text', get: c => (c.phones || []).slice(1).join('، '), editable: canEdit, ph: C.listHint, dir: 'ltr', w: '16rem' },
+    { key: 'email', label: C.email, type: 'text', get: c => c.email || '', editable: canEdit, ph: '—', dir: 'ltr', w: '18rem' },
+    { key: 'emails', label: C.emailsX, type: 'text', get: c => (c.emails || []).slice(1).join('، '), editable: canEdit, ph: C.listHint, dir: 'ltr', w: '18rem' },
     { key: 'act', label: C.actions, type: 'node', w: '30rem', render: c => h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, c.phone ? h('a.pill.sm.wa', { href: whatsappUrl(c.phone), target: '_blank', rel: 'noopener' }, C.wa) : null,
-      h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), canEdit(c) ? h('button.pill.sm', { onclick: () => transferDlg(c) }, C.transfer) : null, manager ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) },
+      h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), manager ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) },
     { key: 'status', label: C.status, type: 'node', sort: c => STATUSES.indexOf(c.status), render: statusCell, w: '11rem' },
     { key: 'ch', label: C.ch, type: 'ro', get: c => S.chs[c.last_ch || ''] || '—', w: '9rem' },
-    ...(canAll ? [{ key: 'owner', label: C.owner, type: 'ro', get: c => nm(c.uid), w: '11rem' }] : []),
-    { key: 'offers', label: C.offers, type: 'ro', w: '7rem' }, { key: 'units_n', label: C.units, type: 'ro', w: '7rem' },
+    { key: 'offers', label: C.offers, type: 'ro', w: '7rem' }, { key: 'senders', label: C.senders, type: 'ro', get: c => (c.senders || []).map(nm).join('، ') || '—', w: '13rem' },
+    { key: 'sent', label: C.sentUnits, type: 'node', sort: c => c.units_n, w: '22rem', render: c => h('div.uchips', {}, ...(unitList(c).length ? unitList(c).map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])) },
     { key: 'gap', label: C.open, type: 'ro', get: c => dur(c.gap), sort: c => c.gap ?? 1e15, w: '9rem' },
     { key: 'calls', label: C.calls, type: 'node', sort: c => c.calls, w: '12rem', render: c => h('div.ccell', {}, h('b.num', {}, String(c.calls)), canEdit(c) ? h('button.pill.sm', { onclick: () => callClient(user, c).then(r => toastRes(r)) }, C.callBtn) : null) },
     { key: 'follow', label: C.follow, type: 'node', sort: c => c.follow || 1e15, render: followCell, w: '14rem' },
@@ -76,20 +84,32 @@ export function clientsPage({ user }) {
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 
   let table = null, lastSig = '';
-  const visible = () => store.list.filter(c => (!fStatus || c.status === fStatus) && (!fEmp || c.uid === fEmp) && (!fOverdue || isOverdue(c)));
+  const visible = () => store.list.filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
-    const mine = store.list, moved = movedToMe(user), late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
+    const mine = store.list, moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
     const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus ? '.on' : ''), { onclick: () => { fStatus = ''; draw(); } }, C.all + ' ' + mine.length),
       ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
-      canAll ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.map(c => c.uid))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
+      all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const bar = h('div.dt-bar.cbar', {}, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add), h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export), isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.card2.alert', { onclick: () => { fOverdue = !fOverdue; draw(); } }, h('b', {}, C.overdue(late.length)), h('i', {}, fOverdue ? S.clearFilter : '›')) : null].filter(Boolean));
-    const rows = visible();
-    table = dtable({ cols, rows: visible, searchKeys: ['name', 'phone', 'notes'], searchPh: C.search, onEdit, count: C.count });
+    const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
+    if (!table) table = dtable({ cols, rows: visible, searchKeys: ['name', 'phone', 'notes', 'email', c => (c.phones || []).join(' '), c => (c.emails || []).join(' ')], searchPh: C.search, onEdit, count: C.count }); else table.refresh();
     const charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;
-    root.replaceChildren(...[h('div.sub', {}, C.intro), alerts, chips, bar, rows.length || mine.length ? table : h('div.empty', {}, C.empty), charts, isAdmin(user) ? statsBlock(mine) : null].filter(Boolean));
+    const wrap = table.querySelector('.dt-wrap'), sl = wrap?.scrollLeft || 0, stp = wrap?.scrollTop || 0, sc = root.closest('.adm-body'), ot = sc?.scrollTop || 0;
+    root.replaceChildren(...[h('div.sub', {}, C.intro), alerts, chips, bar, uin, ucard, rows.length || mine.length ? table : h('div.empty', {}, C.empty), charts, isAdmin(user) ? statsBlock(mine) : null].filter(Boolean));
+    const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
+  }
+  /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */
+  function unitCard(code) {
+    const k = Object.keys(db.units).find(x => norm(x) === norm(code)); if (!k) return h('div.card2', {}, h('div.sub.dim', {}, C.uNoUnit));
+    const u = db.units[k], who = store.list.filter(c => c.unit === k && ['reserved', 'sold'].includes(c.status)).map(c => c.name || c.phone);
+    const set = (db.audit || []).find(a => a.action === 'unit.update' && a.target === k && ['reserved', 'sold'].includes(a.detail?.to?.status));
+    const sh = sharesCache.filter(s => s.codes.includes(k)), senders = [...new Set(sh.map(s => nm(s.uid)))], to = [...new Set(sh.map(s => s.cname || s.cphone).filter(Boolean))];
+    const row = (l, v) => h('div.prow2', {}, h('span.dim', {}, l), h('b', {}, v || C.uNone));
+    return h('div.card2', {}, h('h4', {}, `${C.uTitle} ${k}`), row(C.uStatus, stName(u.status)), u.status !== 'available' ? row(u.status === 'sold' ? C.uSoldTo : C.uReservedFor, who.join('، ')) : null,
+      u.status !== 'available' ? row(C.uClosedBy, set?.byName || (u.updatedBy ? nm(u.updatedBy) : '')) : null, row(C.uSentBy, senders.join('، ')), row(C.uSentTo, to.join('، ')));
   }
   function statsBlock(list) {
     const ids = [...new Set(list.map(c => c.uid))], rows = ids.map(id => { const m = list.filter(c => c.uid === id), sold = m.filter(c => c.status === 'sold'), t = sold.filter(c => c.sold_at).map(c => c.sold_at - c.created);
@@ -97,6 +117,7 @@ export function clientsPage({ user }) {
     return h('div.cstats', {}, h('h4.sech', {}, C.stats), dtable({ cols: [{ key: 'name', label: C.sEmp, type: 'ro', w: '14rem' }, { key: 'n', label: C.sClients, type: 'ro', w: '8rem' }, { key: 'res', label: C.sReserved, type: 'ro', w: '8rem' }, { key: 'sold', label: C.sSold, type: 'ro', w: '8rem' },
       { key: 'rate', label: C.sRate, type: 'ro', get: r => Math.round(r.rate * 100) + '%', sort: r => r.rate, w: '9rem' }, { key: 'avg', label: C.sAvg, type: 'ro', get: r => r.avg == null ? '—' : (Math.round(r.avg * 10) / 10) + ' ' + C.days, sort: r => r.avg ?? 1e9, w: '12rem' }], rows: () => rows, onEdit: () => {} }));
   }
+  listShares().then(r => { if (r.shares) { sharesCache = r.shares; if (fUnit && store.loaded) draw(); } });
   const off = onClients(() => { if (!document.contains(root)) return off(); const a = document.activeElement; if (root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; draw(); });
   if (store.loaded) draw();
   refresh().then(() => { if (!store.loaded) draw(); });

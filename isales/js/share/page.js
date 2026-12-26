@@ -12,6 +12,7 @@ import { S } from './strings.js';
 
 /** TEMPORARY: the address of the iSALES website page (the footer "iSALES" links to it). To be replaced when the page exists. */
 const ISALES_SITE_URL = 'https://isales.themall.workers.dev/';
+const VIEW = new URLSearchParams(location.search).has('view'); // opened by staff from the dashboard: not counted as a client open
 const ID = location.pathname.split('/').filter(Boolean)[1] || '';
 const root = document.getElementById('root');
 let share = null, now = null, rev = 0, lastKey = '', rows = [], live = null;
@@ -24,7 +25,7 @@ const arrowSvg = side => s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 
 function message(title, hint) { root.replaceChildren(h('div.msg', {}, h('b', {}, title), hint || '')); }
 
 async function load() {
-  let r; try { r = await fetch(`/api/isales/s/${encodeURIComponent(ID)}?rev=${rev}${share ? '' : '&o=1'}`, { cache: 'no-store' }); } catch (e) { if (!share) message(S().offline); return; }
+  let r; try { r = await fetch(`/api/isales/s/${encodeURIComponent(ID)}?rev=${rev}${share || VIEW ? '' : '&o=1'}`, { cache: 'no-store' }); } catch (e) { if (!share) message(S().offline); return; }
   if (r.status === 404 || r.status === 410) { share = null; return message(S().gone, S().goneHint); }
   const j = await r.json().catch(() => null); if (!r.ok || !j) { if (!share) message(S().offline); return; }
   if (j.unchanged) return;
