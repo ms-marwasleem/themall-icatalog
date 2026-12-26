@@ -123,17 +123,19 @@ const FILES = [
  "vendor/jspdf.umd.min.js"
 ];
 
-// Files are saved one by one: a single missing file must never stop the whole install (that was the offline bug:
-// "_headers" is not served by Cloudflare Workers, so cache.addAll() failed and the service worker never installed).
-// Only the shell (page + code) has to succeed; photos/plans/fonts are saved on a best-effort basis.
-const SHELL = /^(\.\/|index\.html|manifest\.json|sw\.js|css\/|js\/|icons\/)/;
+// Shell (page + code + icons) is saved at install so the app opens instantly from the device, with no network wait.
+// Heavy files (photos, plans, fonts, libraries) live in one persistent cache that survives deploys, so an update never re-downloads them.
+// Every deploy changes this file (VERSION = hash), which makes devices fetch the new shell once; the app then opens from the device.
+const SHELL = /^(\.\/|index\.html|manifest\.json|sw\.js|css\/|js\/|icons\/|setup\.html)/;
+const ASSETS = 'isales-assets-v1';
+const HEAVY = /(^|\/)(assets|vendor)\//;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
     let shellFailed = 0;
-    await Promise.all(FILES.map(async f => {
+    await Promise.all(FILES.filter(f => SHELL.test(f)).map(async f => {
       try { const r = await fetch(f, { cache: 'reload' }); if (!r.ok || r.redirected) throw new Error(r.status); await cache.put(f, r); }
-      catch (err) { if (SHELL.test(f)) shellFailed++; }
+      catch (err) { shellFailed++; }
     }));
     if (shellFailed) throw new Error('shell incomplete'); // retry on the next visit instead of installing a broken copy
     await self.skipWaiting();
@@ -142,26 +144,36 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== ASSETS && k.startsWith('isales')).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-const HEAVY = /\/(assets|vendor)\//;
-const withTimeout = (p, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('slow')), ms); p.then(v => { clearTimeout(t); ok(v); }, v => { clearTimeout(t); no(v); }); });
-// Heavy files (photos, plans, fonts, libraries): from the device first. Code (html/js/css): network first (4 s, so a weak signal never hangs) then the saved copy.
+// The page asks (when idle, after the first screen) to save every heavy file for offline use; only missing ones are downloaded.
+self.addEventListener('message', e => {
+  if (e.data !== 'precache') return;
+  e.waitUntil((async () => {
+    const cache = await caches.open(ASSETS), todo = [];
+    for (const f of FILES.filter(f => HEAVY.test(f))) if (!(await cache.match(f))) todo.push(f);
+    for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async f => { try { const r = await fetch(f); if (r.ok && !r.redirected) await cache.put(f, r); } catch (err) {} }));
+  })());
+});
+
+// Everything is answered from the device first (instant, works offline); only files not saved yet go to the network.
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
   if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/s/')) return;
-  e.respondWith(caches.open(VERSION).then(async cache => {
-    const hit = await cache.match(req, { ignoreSearch: true });
-    if (hit && HEAVY.test(u.pathname)) return hit;
+  const heavy = HEAVY.test(u.pathname);
+  e.respondWith((async () => {
+    const cache = await caches.open(heavy ? ASSETS : VERSION);
+    const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && /^\/(index\.html)?$/.test(u.pathname) ? await (await caches.open(VERSION)).match('index.html') : null);
+    if (hit) return hit;
     try {
-      const res = await withTimeout(fetch(req), hit ? 4000 : 20000);
+      const res = await fetch(req);
       if (res.ok && !res.redirected) cache.put(req, res.clone());
       return res;
     } catch (err) {
-      return hit || (req.mode === 'navigate' ? (await cache.match('index.html')) || (await cache.match('./')) || Response.error() : Response.error());
+      return req.mode === 'navigate' ? (await (await caches.open(VERSION)).match('index.html')) || Response.error() : Response.error();
     }
-  }));
+  })());
 });
