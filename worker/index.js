@@ -149,12 +149,14 @@ async function liveDoc(env, ws = 'r') {
 }
 async function shareGet(req, env, id) {
   const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
-  const row = await env.DB.prepare('SELECT data, expires, last_open, ws FROM shares WHERE id = ?').bind(id).first();
+  const row = await env.DB.prepare('SELECT data, expires, last_open, ws, client_id FROM shares WHERE id = ?').bind(id).first();
   if (!row) return json({ err: 'gone' }, 404);
   if (row.expires < Date.now()) return json({ err: 'gone' }, 410);
   const now = Date.now();
   // only the first load of a page counts as an "open" (not the 30 s refreshes, not link previews); repeats within a minute are ignored
   if (q.get('o') === '1' && !(row.last_open && now - row.last_open < 60000)) await env.DB.prepare('UPDATE shares SET opens = opens + 1, first_open = COALESCE(first_open, ?1), last_open = ?1 WHERE id = ?2').bind(now, id).run();
+  // the client opened the quote: a client still marked "new" becomes "interested" (never changes any other status)
+  if (q.get('o') === '1' && row.client_id && !(row.last_open && now - row.last_open < 60000)) { try { const c = await clientRow(env, row.client_id); if (c && c.status === 'new') { addEv(c, null, 'auto', { to: 'interested', open: 1 }); c.status = 'interested'; await saveClient(env, c); } } catch (e) {} }
   const live = await liveDoc(env, row.ws); if (!live) return json({ err: 'gone' }, 404);
   if (since === live.rev && q.get('o') !== '1') return json({ unchanged: true, rev: live.rev });
   const share = JSON.parse(row.data), P = live.doc.project, codes = share.items.map(i => i.code);
@@ -250,8 +252,13 @@ async function clientList(env, actor, ws) {
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
   for (const [code, u] of Object.entries(newDoc.units || {})) {
-    const o = oldDoc?.units?.[code]; if (!o || o.status === u.status || !['reserved', 'sold'].includes(u.status)) continue;
+    const o = oldDoc?.units?.[code]; if (!o || o.status === u.status) continue;
     const { results } = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE unit = ? AND ws = ?`).bind(code, ws).all();
+    if (u.status === 'available') { // the unit is free again: it is released from the client, and a reserved / sold status that came from it goes back to "interested"
+      for (const c of results) { const back = ['reserved', 'sold'].includes(c.status); addEv(c, null, 'unlink', { code, from: back ? c.status : '', to: back ? 'interested' : '' }); c.unit = ''; if (back) { c.status = 'interested'; c.sold_at = null; } await saveClient(env, c); }
+      continue;
+    }
+    if (!['reserved', 'sold'].includes(u.status)) continue;
     for (const c of results) {
       const open = ['new', 'interested', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
       if (!(u.status === 'reserved' ? open : upSold)) continue;
