@@ -80,7 +80,7 @@ label.f{display:flex;flex-direction:column;gap:.5rem;font-size:max(1.3rem,12px);
   .acc-side .logout{margin:0;margin-inline-start:auto;height:3.8rem;font-size:1.4rem;padding:0 1.4rem}
   .dt-wrap{max-height:none}.adm-body{padding-bottom:2rem}
 }
-@media (orientation:portrait){.dash{zoom:.82}}
+@media (orientation:portrait) and (max-width:599px){.dash{zoom:.82}}
 /* empty cells other tables depend on */
 table.dt td.miss{background:rgba(222,84,84,.08)}table.dt td.miss input.dc{border-color:rgba(222,84,84,.6)}
 .pill b.dot{background:#E5484D;box-shadow:0 0 0 .2rem rgba(229,72,77,.25)}
