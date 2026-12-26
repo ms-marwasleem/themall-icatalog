@@ -22,9 +22,9 @@ import { badgeCount, onClients, startPolling, stopPolling } from '../../clients.
 const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, audit: auditPage, links: linksPage, clients: clientsPage, stats: statsPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'audit', 'profile'];
-  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'audit', 'profile'];
-  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'profile'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'audit'];
+  if (user.role === 'manager') return ['overview', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'audit'];
+  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients'];
 };
 let lastTab = null;
 /** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */
@@ -45,5 +45,7 @@ export function dashboard(user) {
   startPolling(); const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } drawBar(); });
   const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),
     h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open iCATALOG' : 'افتح iCATALOG')) : null;
-  return h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title)), demo, bar, body);
+  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title)), demo, bar, body);
+  root.openProfile = () => { tab = lastTab = 'profile'; draw(); };
+  return root;
 }

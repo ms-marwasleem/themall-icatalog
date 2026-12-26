@@ -161,3 +161,6 @@ a.pill{text-decoration:none;display:inline-flex;align-items:center}
 .pcell{min-width:max(24rem,250px)}.pcell input{min-width:max(12rem,130px)}
 .uchips{display:flex;flex-wrap:wrap;gap:.4rem}.uchip{display:inline-block;padding:.2rem .8rem;border-radius:1rem;border:1px solid var(--sc);color:var(--sc);font-size:max(1.2rem,11px);white-space:nowrap}
 .cpick{display:flex;flex-direction:column;gap:.8rem;min-width:min(34rem,100%)}.clist{display:flex;flex-direction:column;max-height:30vh;overflow:auto;border:1px solid var(--panel-border);border-radius:1rem}.clist .cs{display:flex;justify-content:space-between;gap:1rem;padding:.8rem 1.2rem;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;cursor:pointer;text-align:start}.clist .cs small{opacity:.65;direction:ltr}.clist .cs:hover{background:rgba(255,255,255,.06)}
+table.dt tr.fltrow th{background:#161e38;padding:.5rem .6rem;font-weight:400}.fin,.fsel{width:100%;min-width:6rem;font-size:max(1.2rem,11px);padding:.5rem .7rem}
+.ctabs{display:flex;gap:.8rem;margin:1.2rem 0 .8rem;flex-wrap:wrap}.ctabs .pill{padding:.9rem 1.8rem}.ctabs .pill.on{border-color:var(--gold);color:var(--gold)}
+.trange{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:1rem 0}.trange input[type=date]{width:auto}.trange label{color:var(--text-3);font-size:max(1.3rem,12px)}
