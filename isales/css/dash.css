@@ -165,3 +165,20 @@ table.dt tr.fltrow th{background:#161e38;padding:.5rem .6rem;font-weight:400}.fi
 .ctabs{display:flex;gap:.8rem;margin:1.2rem 0 .8rem;flex-wrap:wrap}.ctabs .pill{padding:.9rem 1.8rem}.ctabs .pill.on{border-color:var(--gold);color:var(--gold)}
 .trange{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:1rem 0}.trange input[type=date]{width:auto}.trange label{color:var(--text-3);font-size:max(1.3rem,12px)}
 .fquick{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}.card2.alert.on{border-color:var(--gold)}
+
+.ftabs-wrap{display:flex;flex-direction:column}
+.ftabs{display:flex;gap:4px;padding:0 10px;position:relative;z-index:1;overflow-x:auto}
+.ftab{padding:.9rem 1.8rem;border-radius:1.2rem 1.2rem 0 0;border:1px solid var(--panel-border);border-bottom:0;background:rgba(255,255,255,.04);color:var(--text);opacity:.55;font-size:1.3rem;cursor:pointer;white-space:nowrap;transform:translateY(2px)}
+.ftab.on{opacity:1;background:var(--card);font-weight:600;transform:none;position:relative;z-index:2;margin-bottom:-1px}
+.ftab-card{border-top-left-radius:0;position:relative}
+.fsum{margin-bottom:12px}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:8px}
+.uchip{display:flex;flex-direction:column;gap:2px;padding:.8rem 1.2rem;border-radius:10px;border:1.5px solid var(--c);font-size:1.2rem}
+.uchip b{font-weight:600}.uchip span{opacity:.75}
+/* "My account" sits right above logout, same size/font */
+.acc-side .myacc{margin-top:auto;height:4.4rem;font-size:1.6rem}
+.acc-side .myacc+.logout{margin-top:0}
+@media (orientation:portrait){
+  .acc-side .myacc{margin:0;margin-inline-start:auto;height:3.8rem;font-size:1.4rem;padding:0 1.4rem}
+  .acc-side .myacc+.logout{margin:0}
+}
