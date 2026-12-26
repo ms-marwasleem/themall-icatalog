@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { askLinkClient } from './clientLink.js';
 import { db, updateUnit, can, isAdmin, listPriceOf } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { dtable } from './table.js';
@@ -26,7 +27,7 @@ export function unitsPage({ user }) {
     { key: 'acts', label: U.acts, type: 'node', sort: u => u.acts.join(), render: u => { const txt = u.acts.map(a => T.actNames[a]).join('، ') || '—'; return admin ? h('button.pill', { onclick: () => formDlg(`${u.code} · ${U.pickActs}`, [{ key: 'a', label: '', type: 'checks', value: u.acts, options: ACTS.map(a => ({ value: a, label: T.actNames[a] })) }], v => { if (!v.a.length) return D.errors.numBad; const r = updateUnit(user, u.code, { acts: v.a }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save }) }, txt) : h('span.ro', {}, txt); }, w: '16rem' }
   ];
   const onEdit = (u, c, v) => {
-    if (c.key === 'status') { if (v === u.status) return; const base = u.rev; return ask(U.confirmTitle, U.confirmStatus(u.code, D.stOne[u.status], D.stOne[v])).then(yes => { if (!yes) return; const r = commit(u, { status: v }, base); return r.err ? r : undefined; }); }
+    if (c.key === 'status') { if (v === u.status) return; const base = u.rev; return ask(U.confirmTitle, U.confirmStatus(u.code, D.stOne[u.status], D.stOne[v])).then(yes => { if (!yes) return; const r = commit(u, { status: v }, base); if (!r.err && !r.conflict && ['reserved', 'sold'].includes(v)) askLinkClient(user, u.code, v); return r.err ? r : undefined; }); }
     if (c.key === 'area') { if (!(v > 0)) return { err: 'numBad' }; if (v === u.area) return; const base = u.rev; return ask(U.confirmTitle, U.confirmArea(u.code, u.area, v)).then(yes => { if (!yes) return; const r = commit(u, { area: v }, base); return r.err ? r : undefined; }); }
     if (c.key === 'w') return commit(u, { dims: [v, u.dims[1]] }); if (c.key === 'l') return commit(u, { dims: [u.dims[0], v] });
     if (c.key === 'loc') return commit(u, { loc: v });

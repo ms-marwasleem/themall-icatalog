@@ -8,7 +8,7 @@ import { X } from './strings.js';
 const STAT = ['available', 'reserved', 'sold'];
 const genPw = () => 'Tm' + Math.floor(1000 + Math.random() * 9000) + 'x';
 /** Employees: a searchable table whose cells are edited in place. Admin only. */
-export function employees({ user }) {
+function employeesTable({ user }) {
   const D = dt(), E = D.emp;
   const act = (id, patch) => { const r = updateUser(user, id, patch); return r; };
   const permsDlg = u => formDlg(E.permsOf(u.name), [
@@ -39,4 +39,19 @@ export function employees({ user }) {
     { key: 'password', label: E.tempPw, hint: E.tempPwHint, value: genPw(), dir: 'ltr' }
   ], v => { const r = addUser(user, v); if (r.err) return errMsg(r.err); toast(E.created); }, { okLabel: D.add }) }, '+ ' + E.add);
   return dtable({ cols, rows: () => db.users.filter(u => !u.superAdmin), searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
+}
+
+import { conflictsBlock } from './approvals.js';
+import { auditPanes } from './audit.js';
+let sub = 'list';
+/** Employees tab: the employees table (admin), each employee's activity, and the movement log. Managers see the two logs of their reps. */
+export function employees({ user, redraw }) {
+  const D = dt(), admin = isAdmin(user), subs = [...(admin ? ['list'] : []), 'per', 'moves'];
+  if (!subs.includes(sub)) sub = subs[0];
+  const lab = { list: D.tabs.employees, per: D.au.byEmp, moves: D.au.log };
+  const bar = h('div.ctabs', {}, ...subs.map(k => h('button.pill' + (sub === k ? '.on' : ''), { onclick: () => { sub = k; redraw(); } }, lab[k])));
+  let body;
+  if (sub === 'list') body = employeesTable({ user });
+  else { const p = auditPanes({ user, redraw }); body = h('div', {}, p.chips, sub === 'per' ? p.perEmp : p.moves); }
+  return h('div.cpage', {}, conflictsBlock(user), bar, body);
 }

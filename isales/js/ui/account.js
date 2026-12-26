@@ -12,6 +12,7 @@ export function account(content, { onLogout } = {}) {
   const profile = h('div.panel.acc-side', {}, h('div.avatar', {}, user.name.slice(0, 1)), h('h2', {}, user.name), h('div.sub', {}, T.roleName[user.role] || user.role), h('div.sub.em', {}, user.email || D.emp.noEmail),
     admin ? null : h('div.rows', {},
       row(T.statusPerm, p.statuses.length ? p.statuses.map(s => T.fst[s]).join(' · ') : T.no), row(T.areaPerm, p.editArea ? T.yes : T.no), row(T.customPerm, p.customPlan ? T.yes : T.no), row(T.maxDisc, p.maxDiscountPct + '%')),
+    h('button.btn', { onclick: () => main.firstChild.openProfile() }, T.account),
     h('button.btn.logout', { onclick: onLogout }, T.logout), installEntry());
   const main = h('div.panel.acc-main', {}, dashboard(user));
   content.append(h('div.screen.account', {}, profile, main)); return { update() {} };

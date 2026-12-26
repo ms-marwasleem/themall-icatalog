@@ -36,29 +36,35 @@ export function openComparison() {
     location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`;
   }
   const cf = { meeting: '', source: '' }, en = getLang() === 'en';
-  const nameIn = h('input.cin', { type: 'text', placeholder: T.cName, autocomplete: 'off', maxlength: 120 }), phoneIn = h('input.cin', { type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: T.cPhone, autocomplete: 'off', maxlength: 30 });
+  const nameIn = h('input.cin', { type: 'text', placeholder: T.cName, autocomplete: 'off', maxlength: 120 }), phoneIn = h('input.cin', { type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: T.cPhone, autocomplete: 'off', maxlength: 30, list: 'cl-phones' }), emailIn = h('input.cin', { type: 'email', inputmode: 'email', dir: 'ltr', placeholder: T.cEmail, autocomplete: 'off', maxlength: 120, list: 'cl-emails' });
+  const phoneDl = h('datalist', { id: 'cl-phones' }), emailDl = h('datalist', { id: 'cl-emails' });
+  const pickBtn = navigator.contacts?.select ? h('button.cck', { type: 'button', onclick: async () => { try { const [p] = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: false }); if (!p) return; if (p.name?.[0]) nameIn.value = p.name[0]; if (p.tel?.[0]) phoneIn.value = p.tel[0]; if (p.email?.[0]) emailIn.value = p.email[0]; phoneIn.dispatchEvent(new Event('input')); } catch (e) {} } }, T.cPick) : null;
   const found = h('div.cfound'), pick = (arr, key, val, btns) => { arr[key] = arr[key] === val ? '' : val; btns.forEach(b => b.classList.toggle('on', b.dataset.v === arr[key])); };
   const srcBtns = (db.project.clientSources || []).map(x => h('button.cck', { type: 'button', 'data-v': x.id, role: 'checkbox', onclick: () => pick(cf, 'source', x.id, srcBtns) }, h('i'), x[en ? 'en' : 'ar'] || x.ar));
   const meetKeys = ['office', 'phone'], meetBtns = [[meetKeys[0], T.cOffice], [meetKeys[1], T.cOnPhone]].map(([k, l]) => h('button.cck', { type: 'button', 'data-v': k, role: 'checkbox', onclick: () => pick(cf, 'meeting', k, meetBtns) }, h('i'), l));
   // A phone number that is already registered shows its client name at once (no duplicate record).
   const sug = h('div.csug'); let names = null, namesAt = 0;
-  const loadNames = async () => { if (!mode.server || (names && Date.now() - namesAt < 60000)) return; const r = await api('/client/names', undefined, 'GET'); if (r.names) { names = r.names; namesAt = Date.now(); } };
+  const loadNames = async () => { if (!mode.server || (names && Date.now() - namesAt < 60000)) return; const r = await api('/client/names', undefined, 'GET'); if (r.names) { names = r.names; namesAt = Date.now(); fillDl(); } };
+  const fillDl = () => { phoneDl.replaceChildren(...[...new Set(names.flatMap(n => n.phones?.length ? n.phones : [n.phone]).filter(Boolean))].slice(0, 400).map(v => h('option', { value: v }))); emailDl.replaceChildren(...[...new Set(names.flatMap(n => n.emails || []))].slice(0, 400).map(v => h('option', { value: v }))); };
   const showSug = () => { const q = norm(nameIn.value); sug.replaceChildren(); sug.classList.remove('on'); if (!q || !names) return;
     const seen = new Set(), hits = names.filter(n => norm(n.name).includes(q) && !seen.has(n.name + '|' + n.phone) && seen.add(n.name + '|' + n.phone)).slice(0, 8); if (!hits.length) return;
-    sug.append(...hits.map(n => h('button.cs' + (n.mine ? '' : '.other'), { type: 'button', onclick: () => { if (!n.mine) return; nameIn.value = n.name; phoneIn.value = n.phone || ''; sug.classList.remove('on'); phoneIn.dispatchEvent(new Event('input')); } }, h('b', {}, n.name), h('small', {}, n.mine ? (n.phone || '') : T.cFoundOther(n.owner))))); sug.classList.add('on'); };
+    sug.append(...hits.map(n => h('button.cs' + (n.mine ? '' : '.other'), { type: 'button', onclick: () => { nameIn.value = n.name; phoneIn.value = n.phones?.[0] || n.phone || ''; emailIn.value = n.emails?.[0] || ''; sug.classList.remove('on'); phoneIn.dispatchEvent(new Event('input')); } }, h('b', {}, n.name), h('small', {}, [n.phones?.[0] || n.phone, n.emails?.[0]].filter(Boolean).join(' · '))))); sug.classList.add('on'); };
   nameIn.addEventListener('focus', () => loadNames().then(showSug)); nameIn.addEventListener('input', () => loadNames().then(showSug));
   nameIn.addEventListener('blur', () => setTimeout(() => sug.classList.remove('on'), 200));
   let lookT = 0, lookSeq = 0;
-  phoneIn.addEventListener('input', () => { clearTimeout(lookT); found.textContent = ''; found.className = 'cfound'; const v = phoneIn.value.trim(), seq = ++lookSeq;
-    if (!mode.server || v.replace(/\D/g, '').length < 7) return;
-    lookT = setTimeout(async () => { const r = await api('/client/lookup?phone=' + encodeURIComponent(v), undefined, 'GET'); if (seq !== lookSeq || !r.found) return;
-      if (r.name) nameIn.value = r.name;
+  const look = () => { clearTimeout(lookT); found.textContent = ''; found.className = 'cfound'; const v = phoneIn.value.trim(), em = emailIn.value.trim(), seq = ++lookSeq;
+    if (!mode.server || (v.replace(/\D/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))) return;
+    lookT = setTimeout(async () => { const r = await api('/client/lookup?phone=' + encodeURIComponent(v) + '&email=' + encodeURIComponent(em), undefined, 'GET'); if (seq !== lookSeq || !r.found) return;
+      if (r.name && !nameIn.value.trim()) nameIn.value = r.name; if (!phoneIn.value.trim() && r.phones?.[0]) phoneIn.value = r.phones[0]; if (!emailIn.value.trim() && r.emails?.[0]) emailIn.value = r.emails[0];
       if (r.source && !cf.source) pick(cf, 'source', r.source, srcBtns); if (r.meeting && !cf.meeting) pick(cf, 'meeting', r.meeting, meetBtns);
-      found.textContent = (r.mine ? T.cFoundMine : T.cFoundOther(r.owner)) + (r.name ? ' · ' + r.name : ''); found.className = 'cfound on' + (r.mine ? '' : ' warn'); }, 350); });
+      found.textContent = (r.mine ? T.cFoundMine : T.cFoundOther(r.owner)) + (r.name ? ' · ' + r.name : ''); found.className = 'cfound on'; }, 350); };
+  phoneIn.addEventListener('input', look); emailIn.addEventListener('input', look);
   async function send() {
     if (busy.v) return;
-    const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), meeting: cf.meeting, source: cf.source };
-    const R = db.project.clientRequired || {}, miss = [['name', T.cName, client.name], ['phone', T.cPhone, client.phone], ['source', T.cSource, client.source], ['meeting', T.cMeeting, client.meeting]].find(([k, , v]) => R[k] && !v);
+    const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), email: emailIn.value.trim(), meeting: cf.meeting, source: cf.source };
+    if (!client.name) { toast(T.cReqName); nameIn.focus(); return; } if (!client.phone && !client.email) { toast(T.cNeedContact); return; }
+    if (client.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(client.email)) { toast(T.cBadEmail); return; }
+    const R = db.project.clientRequired || {}, miss = [['source', T.cSource, client.source], ['meeting', T.cMeeting, client.meeting]].find(([k, , v]) => R[k] && !v);
     if (miss) { toast(T.cReq(miss[1])); return; }
     if (client.phone && !phoneValid(client.phone)) { toast(T.cBadPhone); return; } busy.v = true; const wait = h('div.toast', {}, T.creatingLink); document.body.append(wait);
     try {
@@ -76,7 +82,7 @@ export function openComparison() {
           ...(navigator.share ? [{ label: T.viaOther, value: 'other' }] : []), { label: T.copyLink, value: 'copy' }], v => {
           done(v);
           if (v === 'wa') window.open(client.phone ? whatsappUrl(client.phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-          else if (v === 'mail') location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(text)}`;
+          else if (v === 'mail') location.href = `mailto:${encodeURIComponent(client.email || '')}?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(text)}`;
           else if (v === 'other') navigator.share({ title: msg, text }).catch(() => {});
           else navigator.clipboard?.writeText(r.url).then(() => toast(T.linkCopied), () => prompt('', r.url));
         });
@@ -87,6 +93,6 @@ export function openComparison() {
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
     h('div.sheet', {}, h('header', {}, h('button.sheet-x', { onclick: close, 'aria-label': 'close', html: '✕' }), h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u), false, c)))),
-      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, phoneIn, h('div.cnamew', {}, nameIn, sug), found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
+      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, h('div.cnamew', {}, nameIn, sug), phoneIn, emailIn, phoneDl, emailDl, pickBtn, found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
   document.body.append(bg);
 }
