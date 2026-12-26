@@ -59,7 +59,9 @@ export function clientsPage({ user }) {
   const unitCell = c => h('select.dsel.dc', { disabled: !canEdit(c), onchange: e => edit(c, { unit: e.target.value }).then(r => !r.err && e.target.value && toast(C.unitHint)) },
     h('option', { value: '' }, C.noUnit), ...(c.sent_codes.length ? [h('optgroup', { label: C.interest }, c.sent_codes.filter(k => db.units[k]).map(k => h('option', { value: k, selected: k === c.unit }, k)))] : []),
     h('optgroup', { label: C.linkUnit }, Object.keys(db.units).filter(k => !c.sent_codes.includes(k)).map(k => h('option', { value: k, selected: k === c.unit }, k))));
-  const followCell = c => h('div.fcell' + (isOverdue(c) ? '.late' : ''), {}, h('input.dc', { type: 'date', disabled: !canEdit(c), value: toInputDate(c.follow), onchange: e => edit(c, { follow: fromInputDate(e.target.value) }) }), isOverdue(c) ? h('b.tag', {}, C.overdueTag) : null);
+  const inDays = n => { const d = new Date(Date.now() + n * DAY); d.setHours(23, 59, 0, 0); return d.getTime(); };
+  const followCell = c => h('div.fcell' + (isOverdue(c) ? '.late' : ''), {}, h('input.dc', { type: 'date', disabled: !canEdit(c), value: toInputDate(c.follow), onchange: e => edit(c, { follow: fromInputDate(e.target.value) }) }), isOverdue(c) ? h('b.tag', {}, C.overdueTag) : null,
+    isOverdue(c) ? h('div.fquick', {}, h('button.pill.sm', { onclick: () => edit(c, { follow: inDays(1) }) }, C.snoozeDay), h('button.pill.sm', { onclick: () => edit(c, { follow: inDays(7) }) }, C.snoozeWeek), h('button.pill.sm', { onclick: () => edit(c, { follow: null }) }, C.noFollow)) : null);
   const unitList = c => [...new Set([...(c.sent_codes || []), c.unit].filter(Boolean))];
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
@@ -96,7 +98,7 @@ export function clientsPage({ user }) {
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const bar = h('div.dt-bar.cbar', {}, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add), h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export), isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
-      late.length ? h('button.card2.alert', { onclick: () => { fOverdue = !fOverdue; draw(); } }, h('b', {}, C.overdue(late.length)), h('i', {}, fOverdue ? S.clearFilter : '›')) : null].filter(Boolean));
+      late.length ? h('button.card2.alert' + (fOverdue ? '.on' : ''), { onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; fRange = 'all'; } draw(); } }, h('b', {}, C.overdue(late.length)), h('i', {}, fOverdue ? C.overdueOn : '›')) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
     if (!table) table = dtable({ cols, rows: visible, onEdit, count: C.count }); else table.refresh();
     const charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;

@@ -164,3 +164,4 @@ a.pill{text-decoration:none;display:inline-flex;align-items:center}
 table.dt tr.fltrow th{background:#161e38;padding:.5rem .6rem;font-weight:400}.fin,.fsel{width:100%;min-width:6rem;font-size:max(1.2rem,11px);padding:.5rem .7rem}
 .ctabs{display:flex;gap:.8rem;margin:1.2rem 0 .8rem;flex-wrap:wrap}.ctabs .pill{padding:.9rem 1.8rem}.ctabs .pill.on{border-color:var(--gold);color:var(--gold)}
 .trange{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:1rem 0}.trange input[type=date]{width:auto}.trange label{color:var(--text-3);font-size:max(1.3rem,12px)}
+.fquick{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}.card2.alert.on{border-color:var(--gold)}
