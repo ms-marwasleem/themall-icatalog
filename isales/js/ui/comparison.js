@@ -25,7 +25,8 @@ function sharePayload(client) {
 }
 export function openComparison() {
   const T = t(), rows = rowsData(), name = data.project.name, msg = T.sendMsg(name), c = ctx();
-  const close = () => bg.remove();
+  const vv = window.visualViewport, fit = () => { if (!vv || !bg.isConnected) return; bg.style.inset = 'auto'; bg.style.top = vv.offsetTop + 'px'; bg.style.left = vv.offsetLeft + 'px'; bg.style.width = vv.width + 'px'; bg.style.height = vv.height + 'px'; const a = document.activeElement; if (a && bg.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const close = () => { vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); bg.remove(); };
   const toast = txt => { const e = h('div.toast', {}, txt); document.body.append(e); setTimeout(() => e.remove(), 2800); };
   const busy = { v: false };
   // Old way (no server / offline): a PDF file shared through the device
@@ -51,12 +52,16 @@ export function openComparison() {
     sug.append(...hits.map(n => h('button.cs' + (n.mine ? '' : '.other'), { type: 'button', onclick: () => { nameIn.value = n.name; phoneIn.value = n.phones?.[0] || n.phone || ''; emailIn.value = n.emails?.[0] || ''; sug.classList.remove('on'); phoneIn.dispatchEvent(new Event('input')); } }, h('b', {}, n.name), h('small', {}, [n.phones?.[0] || n.phone, n.emails?.[0]].filter(Boolean).join(' · '))))); sug.classList.add('on'); };
   nameIn.addEventListener('focus', () => loadNames().then(showSug)); nameIn.addEventListener('input', () => loadNames().then(showSug));
   nameIn.addEventListener('blur', () => setTimeout(() => sug.classList.remove('on'), 200));
-  let lookT = 0, lookSeq = 0;
+  let lookT = 0, lookSeq = 0, filledKey = '';
   const look = () => { clearTimeout(lookT); found.textContent = ''; found.className = 'cfound'; const v = phoneIn.value.trim(), em = emailIn.value.trim(), seq = ++lookSeq;
     if (!mode.server || (v.replace(/\D/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))) return;
-    lookT = setTimeout(async () => { const r = await api('/client/lookup?phone=' + encodeURIComponent(v) + '&email=' + encodeURIComponent(em), undefined, 'GET'); if (seq !== lookSeq || !r.found) return;
-      if (r.name && !nameIn.value.trim()) nameIn.value = r.name; if (!phoneIn.value.trim() && r.phones?.[0]) phoneIn.value = r.phones[0]; if (!emailIn.value.trim() && r.emails?.[0]) emailIn.value = r.emails[0];
-      if (r.source && !cf.source) pick(cf, 'source', r.source, srcBtns); if (r.meeting && !cf.meeting) pick(cf, 'meeting', r.meeting, meetBtns);
+    lookT = setTimeout(async () => { const r = await api('/client/lookup?phone=' + encodeURIComponent(v) + '&email=' + encodeURIComponent(em), undefined, 'GET'); if (seq !== lookSeq) return; if (!r.found) { filledKey = ''; return; }
+      // Registered client: fill name / email / source / meeting with the saved values (once per client, so later edits are kept).
+      const key = (r.name || '') + '|' + (r.phones?.[0] || '') + '|' + (r.emails?.[0] || '');
+      if (key !== filledKey) { filledKey = key;
+        if (r.name) nameIn.value = r.name; if (!phoneIn.value.trim() && r.phones?.[0]) phoneIn.value = r.phones[0];
+        if (r.emails?.length && !r.emails.some(x => x.toLowerCase() === emailIn.value.trim().toLowerCase())) emailIn.value = r.emails[0];
+        if (r.source && cf.source !== r.source) pick(cf, 'source', r.source, srcBtns); if (r.meeting && cf.meeting !== r.meeting) pick(cf, 'meeting', r.meeting, meetBtns); }
       found.textContent = (r.mine ? T.cFoundMine : T.cFoundOther(r.owner)) + (r.name ? ' · ' + r.name : ''); found.className = 'cfound on'; }, 350); };
   phoneIn.addEventListener('input', look); emailIn.addEventListener('input', look);
   async function send() {
@@ -95,4 +100,6 @@ export function openComparison() {
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u), false, c)))),
       h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, h('div.cnamew', {}, nameIn, sug), phoneIn, emailIn, phoneDl, emailDl, pickBtn, found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
   document.body.append(bg);
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  bg.addEventListener('focusin', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) setTimeout(() => { fit(); e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350); });
 }
