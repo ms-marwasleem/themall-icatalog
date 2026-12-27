@@ -14,27 +14,32 @@ import { pendingFor } from './approvals.js';
 import { profile } from './profile.js';
 import { linksPage } from './links.js';
 import { clientsPage } from './clients.js';
+import { reportsPage } from './reports.js';
 import { statsPage } from './stats.js';
 import { getLang } from '../../i18n.js';
+import { icon } from '../icons.js';
 import { badgeCount, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, links: linksPage, clients: clientsPage, stats: statsPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, links: linksPage, clients: clientsPage, reports: reportsPage, stats: statsPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients'];
-  if (user.role === 'manager') return ['overview', 'employees', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients'];
-  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'reports'];
+  if (user.role === 'manager') return ['overview', 'employees', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
+  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
 };
 let lastTab = null;
 /** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */
 const badge = (k, user) => k === 'ppm' ? ppmMissing() : k === 'units' && isAdmin(user) ? unitsIncomplete() : k === 'employees' ? pendingFor(user) : k === 'clients' ? badgeCount(user) : 0;
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
-export function dashboard(user) {
+export function dashboard(user, { nav } = {}) {
   const tabs = tabsFor(user); let tab = tabs.includes(lastTab) ? lastTab : tabs[0];
   const bar = h('div.chips.adm-tabs'), body = h('div.adm-body');
-  const drawBar = () => { const D = dt();
+  // The tabs are drawn twice from the same list: a vertical menu under the user card (desktop / tablet) and the original strip on top (portrait phone). CSS shows one of them.
+  const drawBar = () => { const D = dt(), go = k => () => { tab = lastTab = k; draw(); };
     bar.replaceChildren(...tabs.map(k => { const n = badge(k, user);
-      return h('button.pill' + (tab === k ? '.on' : ''), { onclick: () => { tab = lastTab = k; draw(); } }, D.tabs[k], n ? h('b.dot', {}, String(n)) : null); })); };
+      return h('button.pill' + (tab === k ? '.on' : ''), { onclick: go(k) }, D.tabs[k], n ? h('b.dot', {}, String(n)) : null); }));
+    nav?.replaceChildren(...tabs.map(k => { const n = badge(k, user);
+      return h('button.snav' + (tab === k ? '.on' : ''), { onclick: go(k), 'aria-current': tab === k ? 'page' : null }, h('i', { html: icon(k) }), h('span', {}, D.tabs[k]), n ? h('b.dot', {}, String(n)) : null); })); };
   const draw = () => { drawBar();
     const page = PAGES[tab]({ user, go: k => { tab = lastTab = k; draw(); }, redraw: draw });
     body.replaceChildren(page);

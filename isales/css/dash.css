@@ -75,7 +75,7 @@ label.f{display:flex;flex-direction:column;gap:.5rem;font-size:max(1.3rem,12px);
   .account{grid-template-rows:auto minmax(0,1fr);gap:1rem}
   .acc-side.panel{flex-direction:row;flex-wrap:wrap;align-items:center;padding:1.1rem 1.4rem;gap:.2rem 1.2rem;overflow:hidden}
   .acc-side .avatar{width:5rem;height:5rem;font-size:2.2rem;margin:0}
-  .acc-side h2{font-size:2rem;flex:1 1 40%}.acc-side>.sub{font-size:1.3rem}.acc-side .sub.em{flex:1 1 100%;order:5}
+  .acc-side h2{font-size:2rem;flex:1 1 40%}.acc-side .acc-id .sub{font-size:1.3rem}.acc-side .sub.em{flex:1 1 100%;order:5}
   .acc-side .rows{display:none}
   .acc-side .logout{margin:0;margin-inline-start:auto;height:3.8rem;font-size:1.4rem;padding:0 1.4rem}
   .dt-wrap{max-height:none}.adm-body{padding-bottom:2rem}
@@ -203,3 +203,50 @@ table.dt th{padding:.6rem .7rem}
   .acc-side .myacc{margin:0;margin-inline-start:auto;height:3.8rem;font-size:1.4rem;padding:0 1.4rem}
   .acc-side .myacc+.logout{margin:0}
 }
+/* ---------- side menu: the dashboard tabs sit under the user card (desktop + tablet); portrait phones keep the strip on top ---------- */
+.side-nav{display:flex;flex-direction:column;gap:.35rem;margin:.6rem 0 .4rem}
+.snav{display:flex;align-items:center;gap:1.1rem;width:100%;min-height:4.2rem;padding:.4rem 1.2rem;border-radius:1.2rem;border:1px solid transparent;background:transparent;color:var(--text);font:inherit;font-size:max(1.65rem,14px);text-align:start;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.snav i{display:grid;place-items:center;width:2.6rem;height:2.6rem;flex:none;color:var(--silver)}.snav i svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.snav span{flex:1;min-width:0;overflow-wrap:anywhere}
+.snav:hover{background:rgba(255,255,255,.06)}
+.snav.on{background:var(--nav-active);border-color:var(--gold);color:var(--gold)}.snav.on i{color:var(--gold)}
+.snav .dot{margin-inline-start:auto}
+.dash .adm-tabs{display:none}
+.acc-id{display:contents}
+.acc-side .side-nav{flex:1 1 auto;min-height:16rem;overflow:auto;scrollbar-width:thin;margin-block:.4rem}.snav{flex:none}
+/* compact id header on desktop / tablet: avatar beside name, role and email */
+@media not all and (orientation:portrait) and (max-width:599px){
+  .acc-id{display:grid;grid-template-columns:5.6rem minmax(0,1fr);grid-template-areas:'a n' 'a r' 'e e';column-gap:1.2rem;align-items:center}
+  .acc-id .avatar{grid-area:a;width:5.6rem;height:5.6rem;font-size:2.6rem;margin:0}.acc-id h2{grid-area:n;font-size:2.1rem;margin:0}.acc-id>.sub:not(.em){grid-area:r;font-size:1.3rem}.acc-id .sub.em{grid-area:e;margin-top:.5rem}
+  .acc-side.panel{padding:1.8rem 1.6rem;gap:.8rem}.snav{min-height:3.7rem;font-size:max(1.55rem,13px)}.side-nav{gap:.25rem}
+}
+@media (orientation:portrait) and (max-width:599px){.side-nav{display:none}.dash .adm-tabs{display:flex}}
+/* tablet in portrait keeps the side menu (the phone strip layout above is only for narrow screens) */
+@media (orientation:portrait) and (min-width:600px){
+  .account{grid-template-columns:30rem minmax(0,1fr);grid-template-rows:none;gap:1.6rem}
+  .acc-side.panel{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:2rem 1.8rem;gap:1rem;overflow:auto}
+  .acc-side h2{font-size:2.2rem;flex:none}.acc-side .sub.em{flex:none;order:0}
+  .acc-side .rows{display:flex}
+  .acc-side .myacc,.acc-side .logout{margin:0;margin-inline-start:0;height:4.2rem;font-size:1.6rem;padding:0 1.4rem}
+  .acc-side .myacc{margin-top:auto}
+  .acc-main,.account{zoom:1}
+}
+/* ---------- reports page ---------- */
+.reports .rp-sec .chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(30rem,1fr));gap:.8rem 2rem}
+.rp-sh{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap}.rp-sh h4{margin:0}
+.reports .chk span small{opacity:.6}
+.rp-go{gap:1rem}.rp-go .btn{min-width:16rem}
+.rp-prev{display:flex;flex-direction:column;gap:1.4rem}
+.rp-blk{display:flex;flex-direction:column;gap:.7rem}.rp-blk h5{font-size:max(1.6rem,14px);font-weight:400;color:var(--text)}.rp-blk h5 small{opacity:.6;font-size:.85em}
+.rp-wrap{overflow:auto;max-height:50vh;border:1px solid var(--line);border-radius:1rem;scrollbar-width:thin}
+.rp-t{width:100%;border-collapse:collapse;font-size:max(1.4rem,12px)}.rp-t th,.rp-t td{padding:.6rem 1rem;text-align:start;border-bottom:1px solid var(--line);white-space:nowrap}
+.rp-t th{color:var(--gold);font-weight:400;position:sticky;top:0;background:#1a2238}
+.rp-t td{font-variant-numeric:tabular-nums}
+/* report PDF page */
+.rp-page .pdf-h.small{padding:12px 48px;margin-bottom:18px;font-size:14px}
+.rp-page .rp-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;font-size:14px;color:#4a5068;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #d9d3c2}.rp-page .rp-meta b{color:#1b2236;font-weight:500}
+.rp-page .rp-s{font-size:22px;font-weight:500;color:#8a6a24;margin:16px 0 8px;border-bottom:2px solid #E2BC70;padding-bottom:4px}
+.rp-page .rp-b{font-size:16px;font-weight:500;margin:12px 0 6px}.rp-page .rp-b small{font-weight:300;color:#6b6f80;font-size:12px}
+.rp-page table.rp-t{font-size:13px;margin-bottom:6px}.rp-page .rp-t th{background:#f3eee0;color:#4a3a14;font-weight:500;position:static;border-bottom:1px solid #d9d3c2;padding:6px 8px;white-space:normal}
+.rp-page .rp-t td{padding:5px 8px;border-bottom:1px solid #ece8dc;font-weight:300;text-align:start;white-space:normal}.rp-page .rp-t td:last-child{font-weight:300}
+.rp-page .rp-n{font-size:11px;color:#6b6f80;margin-bottom:6px}
