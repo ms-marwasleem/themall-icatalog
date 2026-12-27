@@ -99,7 +99,7 @@ export function installButton(cls = 'tbtn.sm', wide = false) {
 export function installEntry() {
   const T = L[getLang() === 'en' ? 'en' : 'ar'];
   const b = h('button.btn.inst-entry', { onclick: install }, T.big.replace(/<[^>]+>/g, ''));
-  const u = h('button.linkbtn', { onclick: uninstallDialog }, T.unBtn);
+  const e = env(), desktop = !e.ios && !e.android && !matchMedia('(pointer:coarse)').matches, u = desktop ? h('button.linkbtn', { onclick: uninstallDialog }, T.unBtn) : null; // phones/tablets: removing the icon is enough
   const upd = () => { b.hidden = !canOffer(); }; upd(); subs.add(upd);
   return h('div.inst-entry-wrap', {}, b, u);
 }

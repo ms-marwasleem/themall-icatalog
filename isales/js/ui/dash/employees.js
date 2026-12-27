@@ -50,12 +50,12 @@ import { auditPanes } from './audit.js';
 let sub = 'list';
 /** Employees tab: the employees table (admin), each employee's activity, and the movement log. Managers see the two logs of their reps. */
 export function employees({ user, redraw }) {
-  const D = dt(), admin = isAdmin(user), subs = [...(admin ? ['list'] : []), 'per', 'moves'];
+  const D = dt(), admin = isAdmin(user), subs = [...(admin ? ['list'] : []), 'moves'];
   if (!subs.includes(sub)) sub = subs[0];
-  const lab = { list: D.tabs.employees, per: D.au.byEmp, moves: D.au.log };
+  const lab = { list: D.tabs.employees, moves: D.au.log };
   const bar = h('div.ctabs', {}, ...subs.map(k => h('button.pill' + (sub === k ? '.on' : ''), { onclick: () => { sub = k; redraw(); } }, lab[k])));
   let body;
   if (sub === 'list') body = employeesTable({ user });
-  else { const p = auditPanes({ user, redraw }); body = h('div', {}, p.chips, sub === 'per' ? p.perEmp : p.moves); }
+  else { const p = auditPanes({ user, redraw }); body = h('div', {}, p.chips, p.moves); }
   return h('div.cpage', {}, conflictsBlock(user), bar, body);
 }
