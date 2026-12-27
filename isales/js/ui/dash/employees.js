@@ -1,15 +1,19 @@
 import { h } from '../dom.js';
-import { db, addUser, updateUser, deleteUser, adminResetPassword, isAdmin } from '../../data/db.js';
+import { db, addUser, updateUser, deleteUser, adminResetPassword, isAdmin, isSuper } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { dtable } from './table.js';
 import { formDlg, confirmDlg, notice, toast } from '../dialog.js';
 import { X } from './strings.js';
+import { api } from '../../sync.js';
 
 const STAT = ['available', 'reserved', 'sold'];
 const genPw = () => 'Tm' + Math.floor(1000 + Math.random() * 9000) + 'x';
 /** Employees: a searchable table whose cells are edited in place. Admin only. */
 function employeesTable({ user }) {
   const D = dt(), E = D.emp;
+  // the system admin also sees the demo accounts (kept in the separate demo copy, reset hourly); shown read-only
+  let demo = [], tbl;
+  if (isSuper(user)) api('/test', undefined, 'GET').then(r => { if (r.users) { demo = r.users.map(u => ({ ...u, demo: true, active: true, email: '', perms: { statuses: [], maxDiscountPct: 0 } })); tbl?.refresh(); } });
   const act = (id, patch) => { const r = updateUser(user, id, patch); return r; };
   const permsDlg = u => formDlg(E.permsOf(u.name), [
     { key: 'statuses', label: E.statuses, type: 'checks', value: u.perms.statuses, options: STAT.map(s => ({ value: s, label: D.stOne[s] })) },
@@ -18,14 +22,14 @@ function employeesTable({ user }) {
     { key: 'disc', label: E.pDisc, type: 'number', value: u.perms.maxDiscountPct }
   ], v => { const r = act(u.id, { perms: { statuses: v.statuses, editArea: v.flags.includes('area'), editPrice: v.flags.includes('price'), managePlans: v.flags.includes('plans'), customPlan: v.flags.includes('custom'), viewClients: v.flags.includes('clients'), maxDiscountPct: v.disc || 0 } }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save });
   const cols = [
-    { key: 'name', label: E.name, type: 'text', editable: () => true, w: '14rem' },
-    { key: 'username', label: E.username, type: 'text', editable: () => true, w: '13rem' },
-    { key: 'email', label: E.email, type: 'text', editable: () => true, ph: E.noEmail, w: '17rem' },
-    { key: 'role', label: E.role, type: 'select', editable: () => true, options: () => ['admin', 'manager', 'rep'].map(r => ({ value: r, label: D.role[r] })), w: '13rem' },
-    { key: 'active', label: E.active, type: 'select', get: u => u.active ? '1' : '0', sort: u => +u.active, editable: () => true, options: () => [{ value: '1', label: E.on }, { value: '0', label: E.off }], w: '10rem' },
-    { key: 'disc', label: E.maxDisc, type: 'num', get: u => u.perms.maxDiscountPct, editable: u => !isAdmin(u), w: '10rem' },
-    { key: 'perms', label: E.perms, type: 'node', render: u => isAdmin(u) ? h('span.sub', {}, E.allPerms) : h('button.pill', { onclick: () => permsDlg(u) }, `${u.perms.statuses.length ? u.perms.statuses.map(s => D.stOne[s]).join('/') : D.none}${u.perms.editArea ? ' · ' + E.pArea.split(' ')[1] : ''} …`), w: '16rem' },
-    { key: 'actions', label: E.actions, type: 'node', render: u => h('div.acts', {},
+    { key: 'name', label: E.name, type: 'text', editable: u => !u.demo, w: '14rem' },
+    { key: 'username', label: E.username, type: 'text', editable: u => !u.demo, w: '13rem' },
+    { key: 'email', label: E.email, type: 'text', editable: u => !u.demo, ph: E.noEmail, w: '17rem' },
+    { key: 'role', label: E.role, type: 'select', editable: u => !u.demo, options: () => ['admin', 'manager', 'rep'].map(r => ({ value: r, label: D.role[r] })), w: '13rem' },
+    { key: 'active', label: E.active, type: 'select', get: u => u.active ? '1' : '0', sort: u => +u.active, editable: u => !u.demo, options: () => [{ value: '1', label: E.on }, { value: '0', label: E.off }], w: '10rem' },
+    { key: 'disc', label: E.maxDisc, type: 'num', get: u => u.perms.maxDiscountPct, editable: u => !u.demo && !isAdmin(u), w: '10rem' },
+    { key: 'perms', label: E.perms, type: 'node', render: u => u.demo ? h('span.sub', {}, '—') : isAdmin(u) ? h('span.sub', {}, E.allPerms) : h('button.pill', { onclick: () => permsDlg(u) }, `${u.perms.statuses.length ? u.perms.statuses.map(s => D.stOne[s]).join('/') : D.none}${u.perms.editArea ? ' · ' + E.pArea.split(' ')[1] : ''} …`), w: '16rem' },
+    { key: 'actions', label: E.actions, type: 'node', render: u => u.demo ? h('span.sub', {}, E.demoRow) : h('div.acts', {},
       h('button.pill', { onclick: () => confirmDlg(E.resetTitle, E.resetMsg(u.name), () => { const r = adminResetPassword(user, u.id); r.err ? toast(errMsg(r.err), true) : notice(E.tempTitle, E.tempMsg(u.name, r.temp)); }) }, E.reset),
       u.id === user.id ? null : h('button.pill.danger', { onclick: () => confirmDlg(E.delTitle, E.delMsg(u.name), () => { const r = deleteUser(user, u.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); }) }, E.del)), w: '16rem' }
   ];
@@ -38,7 +42,7 @@ function employeesTable({ user }) {
     { key: 'role', label: E.role, type: 'select', value: 'rep', options: ['rep', 'manager', 'admin'].map(r => ({ value: r, label: D.role[r] })) },
     { key: 'password', label: E.tempPw, hint: E.tempPwHint, value: genPw(), dir: 'ltr' }
   ], v => { const r = addUser(user, v); if (r.err) return errMsg(r.err); toast(E.created); }, { okLabel: D.add }) }, '+ ' + E.add);
-  return dtable({ cols, rows: () => db.users.filter(u => !u.superAdmin), searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
+  return tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
 }
 
 import { conflictsBlock } from './approvals.js';
