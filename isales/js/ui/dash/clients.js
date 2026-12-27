@@ -109,7 +109,7 @@ export function clientsPage({ user }) {
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...[h('div.sub', {}, C.intro), bar, trange, charts, alerts, tabs, ...(fTab === 'stats' ? [statsBlock(mine)] : listPane)].filter(Boolean));
+    root.replaceChildren(...[h('div.sub', {}, C.intro), bar, trange, charts, alerts, tabs, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */
