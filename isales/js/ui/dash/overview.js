@@ -21,7 +21,7 @@ export function overview({ user, go, redraw }) {
     tabs.replaceChildren(...fl.map(f => h('button.ftab' + (f.code === selFloor ? '.on' : ''), { role: 'tab', 'aria-selected': String(f.code === selFloor), onclick: () => { selFloor = f.code; drawFloors(); } }, T.floorNames[f.code])));
     const us = units.filter(u => u.floor === selFloor);
     body.replaceChildren(h('div.fchips.fsum', {}, ['available', 'reserved', 'sold'].map(s => h('span.fchip.st-' + s, {}, D.st[s] + ' ', h('b.num', {}, String(us.filter(u => u.status === s).length))))),
-      h('div.ugrid', {}, us.map(u => h('div.uchip.st-' + u.status, { title: D.st[u.status] }, h('b.num', {}, u.code), h('span.num', {}, `${u.area} ${T.m2}`)))));
+      h('div.sub.num', {}, `${D.ov.units}: ${us.length}`));
   };
   drawFloors();
   const floors = h('div.ftabs-wrap', {}, tabs, h('div.card2.ftab-card', {}, body));

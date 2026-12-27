@@ -5,7 +5,12 @@ import { mode, db, logClient } from './data/db.js';
 
 export const STATUSES = ['new', 'interested', 'negotiating', 'reserved', 'sold', 'notint'];
 export const STATUS_COLOR = { new: '#5B9BE6', interested: '#E2BC70', negotiating: '#E8894A', reserved: '#9CA2B2', sold: '#48C484', notint: '#DE5454' };
-export const store = { list: [], loaded: false, error: null };
+const LS = 'isales.clients.v1', OB = 'isales.clients.outbox.v1';
+const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
+const cached = rd(LS, null);
+export const store = { list: cached || [], loaded: !!cached, error: null, pending: rd(OB, []).length };
+const save = () => wr(LS, store.list);
 const subs = new Set(); let inflight = null;
 export const onClients = fn => (subs.add(fn), () => subs.delete(fn));
 const emit = () => subs.forEach(f => f(store));
@@ -13,20 +18,54 @@ export const serverMode = () => mode.server;
 
 /** Reload the list from the server (de-duplicated). */
 export async function refresh() {
-  if (!mode.server) { store.error = 'needServer'; emit(); return store; }
+  if (!mode.server) { if (!store.loaded) store.error = 'needServer'; emit(); return store; }
   if (inflight) return inflight;
-  inflight = (async () => { const r = await api('/clients', undefined, 'GET'); inflight = null;
-    if (r.clients) { store.list = r.clients; store.loaded = true; store.error = null; } else if (r.status === 0 && store.loaded) { /* offline: keep what we have */ } else store.error = r.err || 'fail';
+  inflight = (async () => { await flush(); const r = await api('/clients', undefined, 'GET'); inflight = null;
+    if (r.clients) { if (!store.pending) { store.list = r.clients; save(); } store.loaded = true; store.error = null; } else if (r.status === 0 && store.loaded) { /* offline: keep what we have */ } else store.error = r.err || 'fail';
     emit(); return store; })();
   return inflight;
 }
+/* ---- offline: writes are applied locally at once, queued, and sent when the connection returns ---- */
+const outbox = () => rd(OB, []);
+const setOut = o => { wr(OB, o); store.pending = o.length; };
+function local(path, body) {
+  let m;
+  if (path === '/client') { store.list.unshift({ calls: 0, status: 'new', created: Date.now(), seen: 1, phones: [], emails: [], senders: [], ...body, id: 'tmp-' + Date.now().toString(36) }); }
+  else if ((m = path.match(/^\/client\/([^/]+)(?:\/(call|seen|delete|transfer))?$/))) {
+    const c = store.list.find(x => x.id === m[1]); if (!c) return;
+    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else Object.assign(c, body);
+  }
+  save();
+}
+/** Send a write; if the server cannot be reached keep it and apply it locally. */
+async function write(path, body) {
+  const q = outbox();
+  if (!q.length) { const r = await api(path, body); if (r.status !== 0) return r; }
+  const tmp = path.match(/^\/client\/(tmp-[^/]+)\/?([a-z]*)$/);
+  if (tmp) { // a client created offline and not yet sent: fold the change into its queued creation
+    const add = q.find(x => x.tmp === tmp[1]); if (add && !tmp[2]) Object.assign(add.body, body); else if (add && tmp[2] === 'delete') q.splice(q.indexOf(add), 1);
+    setOut(q); local(path, body); emit(); return { status: 200, ok: true, queued: true };
+  }
+  const item = { path, body }; if (path === '/client') item.tmp = null;
+  q.push(item); setOut(q); local(path, body); if (path === '/client') item.tmp = store.list[0].id, setOut(q); emit();
+  return { status: 200, ok: true, queued: true };
+}
+let flushing = null;
+async function flush() {
+  if (flushing) return flushing;
+  return flushing = (async () => { let q = outbox(), done = false;
+    while (q.length) { const it = q[0], r = await api(it.path, it.body); if (r.status === 0) break; q.shift(); done = true;
+      if (it.tmp && r.id) q.forEach(x => { if (x.path.includes(it.tmp)) x.path = x.path.replace(it.tmp, r.id); }); setOut(q); }
+    flushing = null; return done; })();
+}
+addEventListener('online', () => { if (mode.server) refresh(); });
 const after = async (r, log) => { if (r.status === 200 && r.ok) { if (log) logClient(log.user, log.action, log.target, log.detail); await refresh(); } return r; };
-export const addClient = (user, body) => api('/client', body).then(r => after(r, r.ok && { user, action: 'client.add', target: body.name || body.phone }));
-export const editClient = (user, c, patch, action = 'client.update') => api(`/client/${c.id}`, patch).then(r => after(r, { user, action, target: c.name || c.phone, detail: { patch } }));
-export const callClient = (user, c) => api(`/client/${c.id}/call`, {}).then(r => after(r, { user, action: 'client.call', target: c.name || c.phone, detail: { n: r.calls } }));
-export const transferClient = (user, c, to) => api(`/client/${c.id}/transfer`, { to }).then(r => after(r, { user, action: 'client.transfer', target: c.name || c.phone, detail: { to: db.users.find(u => u.id === to)?.name } }));
-export const deleteClient = (user, c) => api(`/client/${c.id}/delete`, {}).then(r => after(r, { user, action: 'client.delete', target: c.name || c.phone }));
-export const markSeen = c => api(`/client/${c.id}/seen`, {}).then(refresh);
+export const addClient = (user, body) => write('/client', body).then(r => after(r, r.ok && { user, action: 'client.add', target: body.name || body.phone }));
+export const editClient = (user, c, patch, action = 'client.update') => write(`/client/${c.id}`, patch).then(r => after(r, { user, action, target: c.name || c.phone, detail: { patch } }));
+export const callClient = (user, c) => write(`/client/${c.id}/call`, {}).then(r => after(r, { user, action: 'client.call', target: c.name || c.phone, detail: { n: r.calls } }));
+export const transferClient = (user, c, to) => write(`/client/${c.id}/transfer`, { to }).then(r => after(r, { user, action: 'client.transfer', target: c.name || c.phone, detail: { to: db.users.find(u => u.id === to)?.name } }));
+export const deleteClient = (user, c) => write(`/client/${c.id}/delete`, {}).then(r => after(r, { user, action: 'client.delete', target: c.name || c.phone }));
+export const markSeen = c => write(`/client/${c.id}/seen`, {}).then(refresh);
 export const clientEvents = id => api(`/client/${id}/events`, undefined, 'GET');
 
 /* ---- tab badges: clients transferred to me (not yet seen) and overdue follow-ups ---- */

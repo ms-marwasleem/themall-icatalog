@@ -128,7 +128,8 @@ export function clientsPage({ user }) {
     return h('div.cstats', {}, h('h4.sech', {}, C.stats), dtable({ cols: [{ key: 'name', label: C.sEmp, type: 'ro', w: '14rem' }, { key: 'n', label: C.sClients, type: 'ro', w: '8rem' }, { key: 'res', label: C.sReserved, type: 'ro', w: '8rem' }, { key: 'sold', label: C.sSold, type: 'ro', w: '8rem' },
       { key: 'rate', label: C.sRate, type: 'ro', get: r => Math.round(r.rate * 100) + '%', sort: r => r.rate, w: '9rem' }, { key: 'avg', label: C.sAvg, type: 'ro', get: r => r.avg == null ? '—' : (Math.round(r.avg * 10) / 10) + ' ' + C.days, sort: r => r.avg ?? 1e9, w: '12rem' }], rows: () => rows, onEdit: () => {} }));
   }
-  listShares().then(r => { if (r.shares) { sharesCache = r.shares; if (fUnit && store.loaded) draw(); } });
+  try { sharesCache = JSON.parse(localStorage.getItem('isales.shares.v1')) || sharesCache; } catch { /* none */ }
+  listShares().then(r => { if (r.shares) { sharesCache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(r.shares)); } catch { /* full */ } if (fUnit && store.loaded) draw(); } });
   const off = onClients(() => { if (!document.contains(root)) return off(); const a = document.activeElement; if (root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; draw(); });
   if (store.loaded) draw();
   refresh().then(() => { if (!store.loaded) draw(); });
