@@ -14,6 +14,8 @@ export function account(content, { onLogout } = {}) {
       row(T.statusPerm, p.statuses.length ? p.statuses.map(s => T.fst[s]).join(' · ') : T.no), row(T.areaPerm, p.editArea ? T.yes : T.no), row(T.customPerm, p.customPlan ? T.yes : T.no), row(T.maxDisc, p.maxDiscountPct + '%')),
     h('button.btn.myacc', { onclick: () => main.firstChild.openProfile() }, T.account),
     h('button.btn.logout', { onclick: onLogout }, T.logout), installEntry());
+  const onProfile = () => { if (!profile.isConnected) return window.removeEventListener('isales:profile', onProfile); profile.querySelector('.avatar').textContent = user.name.slice(0, 1); profile.querySelector('h2').textContent = user.name; };
+  window.addEventListener('isales:profile', onProfile);
   const main = h('div.panel.acc-main', {}, dashboard(user));
   content.append(h('div.screen.account', {}, profile, main)); return { update() {} };
 }
