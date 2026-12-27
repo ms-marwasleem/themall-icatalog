@@ -2,12 +2,14 @@
 // - sign-in is checked by the server (passwords never reach the device); after the first online sign-in everything works offline
 // - every local change is sent to the server (queued while offline); other devices' changes arrive every few seconds
 // - if two people changed the same thing, the first change wins and the second goes to the conflicts list (manager / admin decides)
-import { db, mode, commitHooks, exportDoc, applyRemote } from './data/db.js';
+import { db, mode, commitHooks, exportDoc, applyRemote, normDoc } from './data/db.js';
 
 const API = '/api/isales';
 const K = { token: 'isales.token', rev: 'isales.srvRev', base: 'isales.srvBase', server: 'isales.server' };
 const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* key order must not matter: the server re-serialises documents with their keys in another order */
+const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const clone = o => JSON.parse(JSON.stringify(o));
 const listeners = new Set();
 export const onSyncStatus = fn => (listeners.add(fn), () => listeners.delete(fn));
@@ -37,7 +39,7 @@ async function call0(path, opt = {}) {
     const j = await r.json().catch(() => ({})); syncState.online = true; return { status: r.status, ...j };
   } catch (e) { syncState.online = false; return { status: 0, err: 'offline' }; } finally { clearTimeout(t); }
 }
-const remember = doc => { base = clone(doc); srvRev = doc.rev; ls.set(K.rev, srvRev); ls.set(K.base, base); };
+const remember = doc => { base = normDoc(doc); srvRev = doc.rev; ls.set(K.rev, srvRev); ls.set(K.base, base); };
 
 /** Is there a server behind this app? (remembered, so offline starts keep working) */
 export async function detectServer() {
@@ -58,17 +60,23 @@ export const hasToken = () => !!token;
 
 function startSync() {
   if (!commitHooks.has(onCommit)) commitHooks.add(onCommit);
-  clearInterval(pollT); pollT = setInterval(poll, 5000);
+  clearInterval(pollT); pollT = setInterval(() => { if (!document.hidden) poll(); }, 30000);
   if (!wired) { wired = true; addEventListener('online', kick); addEventListener('focus', poll); document.addEventListener('visibilitychange', () => !document.hidden && poll());
-    addEventListener('online', () => warmAll(true)); setInterval(() => warmAll(), 300000); document.addEventListener('visibilitychange', () => !document.hidden && warmAll()); }
+    addEventListener('online', () => warmAll(true)); document.addEventListener('visibilitychange', () => !document.hidden && warmAll()); }
   kick().then(() => warmAll(true));
 }
-let wired = false;
+let wired = false, lastCs = null;
+/** Something changed on the server for clients / quotes: refresh just those lists (and the timelines that changed). */
+async function light() {
+  await Promise.all([call('/clients'), call('/shares'), call('/client/names')]);
+  const cl = (await call('/clients')).clients || [];
+  for (const c of cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 100)) { const r = await call0(`/client/${c.id}/events`); if (r.status === 200) { const { status, ...body } = r; ls.set(GC + `/client/${c.id}/events`, { at: Date.now(), body: { ...body, u: c.updated } }); } }
+}
 /** Download everything the dashboard and the tool need into the device cache (once signed in and online, then on every reconnect / every few minutes). */
 let warmBusy = false, warmAt = 0;
 export const warmState = { at: ls.get('isales.warmAt') || 0, busy: false };
 export async function warmAll(force) {
-  if (!token || warmBusy || !syncState.server || (!force && Date.now() - warmAt < 60000)) return;
+  if (!token || warmBusy || !syncState.server || (!force && Date.now() - warmAt < 30 * 60000)) return;
   warmBusy = true; warmState.busy = true; warmAt = Date.now();
   try {
     await Promise.all([call('/clients'), call('/shares'), call('/client/names'), call('/stats?days=30'), call('/test')]);
@@ -81,7 +89,7 @@ export async function warmAll(force) {
   } finally { warmBusy = false; warmState.busy = false; }
 }
 function stopSync() { clearInterval(pollT); commitHooks.delete(onCommit); }
-function onCommit() { version++; syncState.pending = true; emit(); clearTimeout(timer); timer = setTimeout(kick, 350); }
+function onCommit() { version++; syncState.pending = dirty() || pendingPw(); emit(); clearTimeout(timer); timer = setTimeout(kick, 350); }
 const dirty = () => !!base && !same(strip(exportDoc()), strip(base));
 const strip = d => { const c = { ...d, rev: 0 }; return c; };
 
@@ -99,13 +107,15 @@ async function push() {
     if (r.status === 409) { const merged = merge3(base, exportDoc(), r.doc); remember(r.doc); applyRemote(merged); if (merged._newConflicts?.length) { const codes = merged._newConflicts; delete merged._newConflicts; window.dispatchEvent(new CustomEvent('isales:conflict', { detail: { codes } })); } continue; }
     syncState.error = r.err || 'denied'; console.warn('[sync] save rejected', r.status, r.err); window.dispatchEvent(new CustomEvent('isales:syncerror', { detail: { status: r.status, err: r.err } })); remember(base || r.doc); if (r.doc) applyRemote(r.doc); else await pullNow(); syncState.pending = false; emit(); return;
   }
+  syncState.pending = false; emit(); // saved on the server; never leave the «sending» bar stuck
 }
 const pendingPw = () => db.users.some(u => typeof u.password === 'string');
 async function pullNow() { const r = await call('/doc?rev=0'); if (r.doc) { remember(r.doc); applyRemote(r.doc); } }
 async function poll() {
   if (!token || busy || dirty() || pendingPw()) return;
-  const r = await call('/doc?rev=' + srvRev); emit();
+  const r = await call('/doc?rev=' + srvRev + '&c=' + encodeURIComponent(lastCs || '')); emit();
   if (r.status === 401) return onAuthLost();
+  if (r.cs && r.cs !== lastCs) { const first = lastCs == null; lastCs = r.cs; if (!first) { light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); } }
   if (r.doc && !dirty()) { remember(r.doc); applyRemote(r.doc); }
 }
 function onAuthLost() { endSession(); syncState.error = 'auth'; emit(); window.dispatchEvent(new CustomEvent('isales:authlost')); }
