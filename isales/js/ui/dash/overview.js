@@ -5,6 +5,8 @@ import { pendingFor } from './approvals.js';
 import { t } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
 import { quoteStats } from './audit.js';
+import { periodBar, periodBad, collect, canSeeTeam, PL } from './period.js';
+import { ST, kpiData, chartCards } from './salescharts.js';
 
 const nf = n => Math.round(n).toLocaleString('en-US');
 const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : nf(n);
@@ -27,7 +29,17 @@ export function overview({ user, go, redraw }) {
   const floors = h('div.ftabs-wrap', {}, tabs, h('div.card2.ftab-card', {}, body));
   const pend = pendingFor(user);
   const recent = db.audit.slice(0, 8).map(a => h('div.rec', {}, h('b', {}, D.au.acts[a.action] || a.action), h('span', {}, `${a.target} · ${a.byName}`), h('em.num', {}, fmtDate(a.at, true))));
-  return h('div.ovw', {}, kpis, floors, quoteStats({ user, redraw }),
+  // Sales performance (same period filter as the Reports tab); numbers come from the cached activity log / quotes, so it works offline.
+  const perf = h('div.perf', {}), bar = h('div.perf-bar', {});
+  const drawPerf = async () => {
+    bar.replaceChildren(periodBar(user, drawPerf));
+    if (periodBad()) return perf.replaceChildren(h('div.sub.dim', {}, PL().bad));
+    const c = await collect(user, { fresh: false });
+    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv.num', {}, k[1], k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))),
+      h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))));
+  };
+  drawPerf();
+  return h('div.ovw', {}, h('div.card2.perfc', {}, h('h4', {}, document.documentElement.lang === 'en' ? 'Sales performance' : 'أداء المبيعات'), bar, perf), kpis, floors, quoteStats({ user, redraw }),
     pend ? h('button.card2.alert', { onclick: () => go('employees') }, h('b', {}, D.ov.pending), h('span.num', {}, String(pend)), h('i', {}, D.ov.open + ' ›')) : null,
     h('div.card2', {}, h('h4', {}, D.ov.recent), recent.length ? recent : h('div.sub', {}, D.none)),
     h('div.sub', {}, `${D.ov.staff}: ${db.users.filter(u => u.active && !u.superAdmin).length}`));

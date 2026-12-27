@@ -8,10 +8,11 @@ import { xlsxBook, download } from '../xlsx.js';
 import { toast } from '../dialog.js';
 import { dt } from './dt.js';
 import { X } from './strings.js';
+import { P, DAY, collect, periodBar, periodBad, PL } from './period.js';
+import { ST, kpiData, teamRows, weekPoints, barChart, lineChart, money } from './salescharts.js';
 
 // "التقارير": one page where the user ticks what the report should contain, picks a period, and downloads it as PDF or Excel.
 // Every number comes from data already on the device (unit table, activity log, quotes cache, clients cache), so it also works offline.
-const DAY = 864e5;
 const TX = {
   ar: {
     title: 'التقارير', intro: 'حدّد العناصر التي تريد تضمينها في التقرير، ثم اختر الفترة الزمنية، ثم اعرض التقرير أو نزّله.',
@@ -19,8 +20,9 @@ const TX = {
     period: 'الفترة الزمنية', r: { w: 'آخر أسبوع', m: 'آخر شهر', custom: 'فترة مخصصة', all: 'الكل' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين',
     selAll: 'تحديد الكل', selNone: 'إلغاء التحديد', show: 'عرض التقرير', pdf: 'تنزيل PDF', xls: 'تصدير Excel', none: 'اختر عنصرًا واحدًا على الأقل لتضمينه في التقرير.', busy: 'جارٍ إعداد الملف…', fail: 'تعذر إعداد الملف', empty: 'لا توجد بيانات في هذه الفترة', snapshot: 'الحالة الحالية', cont: 'تابع',
     rTitle: 'تقرير iSALES', created: 'تاريخ الإعداد', by: 'أعدّه', summarySheet: 'ملخص التقرير', unitsFor: 'الوحدات المشمولة', sections: 'الأقسام المضمّنة',
-    sec: { sales: 'المبيعات والحجوزات', quotes: 'عروض الأسعار', clients: 'العملاء', units: 'الوحدات', team: 'نشاط الفريق' },
+    sec: { dash: 'مؤشرات الأداء والرسوم البيانية', sales: 'المبيعات والحجوزات', quotes: 'عروض الأسعار', clients: 'العملاء', units: 'الوحدات', team: 'نشاط الفريق' },
     it: {
+      dKpi: 'مؤشرات الأداء الرئيسية', dTeam: 'مبيعات الفريق (رسم بياني)', dWeek: 'المبيعات أسبوعًا بأسبوع (رسم بياني)',
       salesSum: 'ملخص المبيعات والحجوزات', salesEmp: 'المبيعات حسب الموظف', salesWeek: 'المبيعات الأسبوعية', salesList: 'تفاصيل عمليات الحجز والبيع',
       qSum: 'ملخص عروض الأسعار', qTop: 'الوحدات الأكثر إرسالًا', qCh: 'عروض الأسعار حسب قناة الإرسال', qEmp: 'عروض الأسعار حسب الموظف',
       cSum: 'ملخص العملاء والتحويل', cSrc: 'مصادر العملاء', cLate: 'متابعات متأخرة', cEmp: 'العملاء حسب الموظف',
@@ -43,8 +45,9 @@ const TX = {
     period: 'Period', r: { w: 'Last week', m: 'Last month', custom: 'Custom', all: 'All' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees',
     selAll: 'Select all', selNone: 'Clear', show: 'View report', pdf: 'Download PDF', xls: 'Export Excel', none: 'Tick at least one item to include in the report.', busy: 'Preparing the file…', fail: 'Could not prepare the file', empty: 'No data in this period', snapshot: 'Current state', cont: 'cont.',
     rTitle: 'iSALES report', created: 'Created', by: 'Prepared by', summarySheet: 'Report summary', unitsFor: 'Units included', sections: 'Included sections',
-    sec: { sales: 'Sales and reservations', quotes: 'Price quotes', clients: 'Clients', units: 'Units', team: 'Team activity' },
+    sec: { dash: 'Key figures and charts', sales: 'Sales and reservations', quotes: 'Price quotes', clients: 'Clients', units: 'Units', team: 'Team activity' },
     it: {
+      dKpi: 'Key performance figures', dTeam: 'Team sales (chart)', dWeek: 'Weekly sales (chart)',
       salesSum: 'Sales and reservations summary', salesEmp: 'Sales by employee', salesWeek: 'Weekly sales', salesList: 'Reservation and sale details',
       qSum: 'Quotes summary', qTop: 'Most-sent units', qCh: 'Quotes by channel', qEmp: 'Quotes by employee',
       cSum: 'Clients and conversion summary', cSrc: 'Client sources', cLate: 'Overdue follow-ups', cEmp: 'Clients by employee',
@@ -72,10 +75,14 @@ const lg = () => getLang() === 'en' ? 'en' : 'ar';
 const floorName = c => t().floorNames?.[c] || c;
 const actName = a => t().actNames?.[a] || a;
 const nm = (id, fallback) => userById(id)?.name || fallback || '—';
-const readShares = () => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')) || []; } catch { return []; } };
 
 /** The checkable items. build(c) returns one block or a list of blocks: { title?, head, rows, note? }. */
-const SECTIONS = () => { const T = R(); return [
+const SECTIONS = () => { const T = R(), S = ST(); return [
+  { id: 'dash', items: [
+    { id: 'dKpi', build: c => ({ head: [T.h.item, T.h.value], rows: kpiData(c).map(k => [k[0], k[3] != null ? Math.round(k[3]) : +k[1]]), note: `${S.egp}` }) },
+    { id: 'dTeam', all: true, build: c => { const r = teamRows(c); return { head: [T.h.emp, T.h.sold, T.h.soldV + ` (${T.egp})`], rows: r.map(x => [x.name, x.n, Math.round(x.v)]), chart: () => barChart(r) }; } },
+    { id: 'dWeek', build: c => { const p = weekPoints(c); return { head: [T.h.week, T.h.sold, T.h.soldV + ` (${T.egp})`], rows: p.map(x => [fmtDate(x.at), x.n, Math.round(x.v)]), chart: () => lineChart(p) }; } }
+  ] },
   { id: 'sales', items: [
     { id: 'salesSum', build: c => ({ head: [T.h.item, T.h.count, T.h.value + ` (${T.egp})`], rows: ['sold', 'reserved'].map(k => [T.row[k], c.ev[k].length, c.ev[k].reduce((n, e) => n + e.price, 0)]), note: T.note.value }) },
     { id: 'salesEmp', all: true, build: c => { const ids = [...new Set(c.ev.sold.concat(c.ev.reserved).map(e => e.by))];
@@ -130,26 +137,8 @@ function groupStatus(c, key, label, head, order, multi) {
   return { head: [head, T.h.avail, T.h.reserved, T.h.soldU, T.h.total, T.h.availV + ` (${T.egp})`], rows: [...m].filter(([, o]) => o.available[0] + o.reserved[0] + o.sold[0]).map(([k, o]) => [label(k), o.available[0], o.reserved[0], o.sold[0], o.available[0] + o.reserved[0] + o.sold[0], o.available[1]]) };
 }
 
-/* ---- state kept while the dashboard stays open ---- */
-let sel = new Set(['salesSum', 'qSum', 'cSum', 'uFloor', 'tPerf']), range = 'm', fFrom = '', fTo = '', fEmp = '';
-
-/** Collects the data the checked items need (period + employee filter + role scope). */
-async function collect(user) {
-  const all = isAdmin(user) || user.role === 'manager', now = Date.now();
-  const lo = range === 'w' ? now - 7 * DAY : range === 'm' ? now - 30 * DAY : range === 'custom' && fFrom ? new Date(fFrom + 'T00:00').getTime() : 0, hi = range === 'custom' && fTo ? new Date(fTo + 'T23:59:59').getTime() : Infinity;
-  const who = all ? fEmp : user.id, inR = at => at >= lo && at <= hi, mine = id => !who || id === who;
-  let shares = readShares(); const r = await listShares(); if (r.shares) { shares = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(shares)); } catch { /* full */ } }
-  shares = shares.filter(s => inR(s.created) && mine(s.uid));
-  const cs = (await refresh().catch(() => store)).list || store.list, lateAll = cs.filter(isOverdue).filter(x => !who || (x.senders || []).includes(who));
-  const clients = cs.filter(x => inR(x.created || 0) && (!who || (x.senders || []).includes(who)));
-  const aud = db.audit.filter(a => inR(a.at) && mine(a.by));
-  const ev = { sold: [], reserved: [], all: [] };
-  for (const a of aud) { const st = a.action === 'unit.update' && a.detail?.to?.status; if (!st || !['sold', 'reserved', 'available'].includes(st)) continue; const u = db.units[a.target]; if (!u) continue;
-    const e = { at: a.at, by: a.by, byName: a.byName, code: a.target, floor: u.floor, loc: locName(u, lg()), op: st, price: listPriceOf(u) }; if (st !== 'available') ev[st].push(e); ev.all.push(e); }
-  ev.all = ev.all.filter(e => e.op !== 'available');
-  return { shares, clients, late: lateAll, aud, ev, units: Object.values(db.units).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en', { numeric: true })), all, who };
-}
-const periodText = () => { const T = R(); return range === 'custom' ? `${T.from} ${fFrom ? fmtDate(new Date(fFrom + 'T12:00')) : '—'} ${T.to} ${fTo ? fmtDate(new Date(fTo + 'T12:00')) : '—'}` : T.r[range]; };
+let sel = new Set(['dKpi', 'dTeam', 'dWeek', 'salesSum', 'qSum', 'cSum', 'uFloor', 'tPerf']);
+const periodText = () => { const T = R(); return P.range === 'custom' ? `${T.from} ${P.from ? fmtDate(new Date(P.from + 'T12:00')) : '—'} ${T.to} ${P.to ? fmtDate(new Date(P.to + 'T12:00')) : '—'}` : T.r[P.range]; };
 async function buildReport(user) {
   const T = R(), c = await collect(user), out = [];
   for (const s of SECTIONS()) { const items = s.items.filter(i => sel.has(i.id) && (!i.all || c.all)); if (!items.length) continue;
@@ -185,6 +174,7 @@ async function toPdf(rep) {
     for (const b of s.blocks) {
       const rows = b.rows.length ? b.rows : [[T.empty, ...b.head.slice(1).map(() => '')]];
       const title = h('h3.rp-b', {}, b.title, b.snap ? h('small', {}, ' · ' + T.snapshot) : null); place(title);
+      if (b.chart) { const ce = h('div.rp-chart', {}, b.chart()); body.append(ce); if (bottom(pg, ce) > LIM) { ce.remove(); title.remove(); fresh(); body.append(title, ce); } }
       let tb = tbl(b, []), tbody = tb.querySelector('tbody'); body.append(tb);
       if (bottom(pg, tb) > LIM) { tb.remove(); title.remove(); fresh(); body.append(title); tb = tbl(b, []); tbody = tb.querySelector('tbody'); body.append(tb); }
       for (const r of rows) { const tr = h('tr', {}, r.map(v => h('td', {}, num(v)))); tbody.append(tr);
@@ -205,13 +195,11 @@ export function reportsPage({ user }) {
   const box = i => h('label.chk', {}, h('input', { type: 'checkbox', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); } }), h('span', {}, T.it[i.id], i.snap || i.id === 'cLate' ? h('small.dim', {}, ' · ' + T.snapshot) : null));
   const setAll = (s, on) => { s.items.forEach(i => on ? sel.add(i.id) : sel.delete(i.id)); draw(); };
   const draw = () => {
-    const periods = h('div.chips', {}, ...['w', 'm', 'custom', 'all'].map(k => h('button.pill.sm' + (range === k ? '.on' : ''), { onclick: () => { range = k; draw(); } }, T.r[k])),
-      range === 'custom' ? [h('label', {}, T.from), h('input.numin.sm', { type: 'date', value: fFrom, onchange: e => { fFrom = e.target.value; } }), h('label', {}, T.to), h('input.numin.sm', { type: 'date', value: fTo, onchange: e => { fTo = e.target.value; } })] : null);
-    const emps = all ? h('label.f', {}, T.emp, h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; } }, h('option', { value: '' }, T.allEmp), db.users.filter(u => !u.superAdmin).map(u => h('option', { value: u.id, selected: u.id === fEmp }, u.name)))) : null;
+    const periods = periodBar(user, draw), emps = null;
     const cards = secs.map(s => h('div.card2.rp-sec', {}, h('div.rp-sh', {}, h('h4', {}, T.sec[s.id]), h('span.grow'), h('button.linkbtn', { onclick: () => setAll(s, true) }, T.selAll), h('button.linkbtn', { onclick: () => setAll(s, false) }, T.selNone)), h('div.chks', {}, s.items.map(box))));
     const go = async (kind) => {
       if (!sel.size || !secs.some(s => s.items.some(i => sel.has(i.id)))) return toast(T.none, true);
-      if (range === 'custom' && fFrom && fTo && fFrom > fTo) return toast(lg() === 'en' ? 'The start date is after the end date' : 'تاريخ البداية بعد تاريخ النهاية', true);
+      if (periodBad()) return toast(PL().bad, true);
       toast(T.busy);
       try { const rep = await buildReport(user), stamp = toInputDate(Date.now());
         if (kind === 'show') { renderPrev(rep); preview.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }
@@ -224,6 +212,6 @@ export function reportsPage({ user }) {
   };
   const renderPrev = rep => preview.replaceChildren(h('div.card2', {}, h('h4', {}, `${T.rTitle} · ${rep.meta.period}`), h('div.sub.dim', {}, `${T.emp}: ${rep.meta.who} · ${T.created}: ${fmtDate(rep.meta.at, true)}`)),
     ...rep.sections.map(s => h('div.card2', {}, h('h4', {}, s.title), ...s.blocks.map(b => h('div.rp-blk', {}, h('h5', {}, b.title, b.snap ? h('small.dim', {}, ' · ' + T.snapshot) : null),
-      b.rows.length ? h('div.rp-wrap', {}, tbl(b, b.rows)) : h('div.sub.dim', {}, T.empty), b.note ? h('div.sub.dim', {}, b.note) : null)))));
+      b.chart ? h('div.ch-card.rp-chart', {}, b.chart()) : null, b.rows.length ? h('div.rp-wrap', {}, tbl(b, b.rows)) : h('div.sub.dim', {}, T.empty), b.note ? h('div.sub.dim', {}, b.note) : null)))));
   const root = h('div.cpage.reports', {}); draw(); return root;
 }
