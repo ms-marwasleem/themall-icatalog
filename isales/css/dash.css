@@ -250,3 +250,17 @@ table.dt th{padding:.6rem .7rem}
 .rp-page table.rp-t{font-size:13px;margin-bottom:6px}.rp-page .rp-t th{background:#f3eee0;color:#4a3a14;font-weight:500;position:static;border-bottom:1px solid #d9d3c2;padding:6px 8px;white-space:normal}
 .rp-page .rp-t td{padding:5px 8px;border-bottom:1px solid #ece8dc;font-weight:300;text-align:start;white-space:normal}.rp-page .rp-t td:last-child{font-weight:300}
 .rp-page .rp-n{font-size:11px;color:#6b6f80;margin-bottom:6px}
+/* sales performance (overview + reports) */
+.perfc{display:flex;flex-direction:column;gap:1.2rem}.perf{display:flex;flex-direction:column;gap:1.2rem}.pbar{align-items:center}
+.perf-k .kv small.ku{font-size:max(1.4rem,12px);color:var(--text-3)}
+.perf-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(32rem,1fr));gap:1.2rem}
+.ch-card{display:flex;flex-direction:column;gap:.8rem;min-width:0}.ch-card h4{margin:0}
+.bars{display:flex;flex-direction:column;gap:.9rem}.bar-r{display:grid;grid-template-columns:9rem 1fr;gap:1rem;align-items:center}
+.bar-n{font-size:max(1.4rem,12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-t{position:relative;height:2.2rem;background:rgba(255,255,255,.05);border-radius:1.1rem;display:flex;align-items:center}
+.bar-t i{display:block;height:100%;background:var(--gold,#E2BC70);border-radius:1.1rem;min-width:.4rem}.bar-t b{position:absolute;inset-inline-start:1rem;font-weight:400;font-size:max(1.2rem,11px);color:#161d31;mix-blend-mode:normal;text-shadow:none}
+.bars-u{font-size:max(1.2rem,11px)}
+.line-svg{width:100%;height:17rem;display:block}.line-x{display:flex;justify-content:space-between}
+.rp-chart{margin:4px 0 8px}
+.rp-page .bar-t{background:#eee9d9}.rp-page .bar-t i{background:#E2BC70}.rp-page .bar-t b{color:#1b2236}.rp-page .bar-n,.rp-page .bars-u,.rp-page .line-x{color:#4a5068;font-size:13px}
+.rp-page .line-svg{height:150px}.rp-page .bar-r{grid-template-columns:110px 1fr}.rp-page .bar-t{height:22px}.rp-page .line-svg line{stroke:#e4dfd0}.rp-page .line-svg circle{fill:#fff}
