@@ -474,8 +474,10 @@ async function isalesApi(req, env, path) {
   }
 
   if (path === 'doc' && req.method === 'GET') {
-    const since = +new URL(req.url).searchParams.get('rev') || 0;
-    return since === cur.rev ? json({ unchanged: true, rev: cur.rev }) : json({ rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws) });
+    const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
+    // `cs` = tiny fingerprint of clients + quotes, so devices re-download those lists only when something really changed
+    let cs; if (q.has('c')) { const r = await env.DB.prepare('SELECT (SELECT COUNT(*) || \':\' || COALESCE(MAX(updated), 0) FROM clients WHERE ws = ?1) AS a, (SELECT COUNT(*) || \':\' || COALESCE(MAX(created), 0) || \':\' || COALESCE(MAX(last_open), 0) || \':\' || COALESCE(SUM(opens), 0) FROM shares WHERE ws = ?1) AS b').bind(ws).first().catch(() => null); if (r) cs = r.a + '|' + r.b; }
+    return since === cur.rev ? json({ unchanged: true, rev: cur.rev, cs }) : json({ rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws), cs });
   }
   if (path === 'doc' && req.method === 'PUT') {
     const { baseRev, doc } = await req.json();

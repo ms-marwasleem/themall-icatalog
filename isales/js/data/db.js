@@ -97,6 +97,8 @@ export const mode = { server: false };
 /** Whole document (what is sent to the server). */
 export const exportDoc = () => clone(db);
 /** A document that came from the server replaces local data (objects keep their identity so the UI keeps working). */
+/** A server document the way this device stores it (same upgrades as applyRemote), so «changed locally?» compares like with like. */
+export const normDoc = doc => migrate(clone(doc));
 export function applyRemote(doc) { apply(migrate(clone(doc))); save(); notify(); }
 /** First-time setup of a real server: demo data + ONE admin account. */
 export function seedDoc({ username, name, email, password }) {

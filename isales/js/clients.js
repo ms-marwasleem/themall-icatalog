@@ -75,6 +75,8 @@ export const overdueFor = (user, list = store.list) => list.filter(c => (true) &
 export const badgeCount = user => movedToMe(user).length + overdueFor(user).length;
 
 /** Keep the cache fresh while the dashboard is open. */
+/* No timer: the sync poll (every 30 s while visible) carries a tiny fingerprint; the lists are re-downloaded only when it changes. */
 let timer = null;
-export function startPolling() { if (timer || !mode.server) return; refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 25000); }
-export function stopPolling() { clearInterval(timer); timer = null; }
+export function startPolling() { if (timer || !mode.server) return; timer = true; refresh(); addEventListener('isales:cs', onCs); }
+export function stopPolling() { timer = null; removeEventListener('isales:cs', onCs); }
+const onCs = () => { if (mode.server) refresh(); };
