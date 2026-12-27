@@ -156,8 +156,8 @@ input[type=range]::-moz-range-thumb{width:2.4rem;height:2.4rem;border:0;border-r
 .empty{margin:auto;color:var(--text-3);font-size:1.9rem;text-align:center;line-height:2}
 /* ---------- comparison sheet ---------- */
 .sheet-bg{position:fixed;inset:0;background:rgba(6,9,18,.78);display:grid;place-items:center;z-index:50;animation:fadeIn .25s both;backdrop-filter:blur(.6rem)}
-.sheet{width:min(142rem,94vw);max-height:90vh;overflow:auto;background:#F6F5F1;color:#1b2236;border-radius:2rem;animation:fadeUp .4s var(--ease) both;box-shadow:0 3rem 8rem rgba(0,0,0,.6)}
-.sheet header{background:#141B2E;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:2.2rem 3rem;border-radius:2rem 2rem 0 0;position:sticky;top:0}
+.sheet{width:min(142rem,94vw);max-height:90vh;overflow:auto;isolation:isolate;background:#F6F5F1;color:#1b2236;border-radius:2rem;animation:fadeUp .4s var(--ease) both;box-shadow:0 3rem 8rem rgba(0,0,0,.6)}
+.sheet header{background:#141B2E;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:2.2rem 3rem;border-radius:2rem 2rem 0 0;position:sticky;top:0;z-index:10}
 .sheet header h3{font-weight:300;font-size:2.6rem}.sheet header .lg{font-family:var(--font-display);letter-spacing:.3rem;color:var(--gold);font-size:2rem;direction:ltr}
 .sheet .cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(26rem,1fr);gap:2rem;padding:3rem}
 .sheet .col{background:#fff;border-radius:1.6rem;padding:2rem;border:1px solid #e4e0d4}
