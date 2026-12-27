@@ -327,7 +327,7 @@ async function clientApi(req, env, actor, path, ws) {
 /* ---------- workspaces: the super admin's REAL data ('r') and the TEST data ('t') that demo accounts play with ----------
    Test data is rebuilt from the real document at the top of every hour (cron) and whenever the super admin asks.
    The real document is the reference: whatever the super admin changes becomes what the test side is reset to. */
-const TEST_PW = { tadmin: 'admin', temployee: 'employee' }; // public demo logins given to people who try the tools
+const TEST_PW = { tadmin: 'admin', temployee: 'employee', tsales: 'sales' }; // public demo logins given to people who try the tools
 const FULL_PERMS = { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, maxDiscountPct: 100 };
 let ensured = false;
 /** One-time (idempotent) set-up: mark the super admin, move the old "employee" account to the test side, create the test document. */
@@ -343,6 +343,14 @@ async function ensureWorkspaces(env) {
         { id: 'tadmin', username: 'admin', name: 'Admin', email: '', role: 'admin', active: true, mustChange: false, perms: { ...FULL_PERMS } },
         { id: 'temployee', username: 'employee', name: emp?.name || 'Employee', email: '', role: 'rep', active: true, mustChange: false, perms: emp?.perms || { statuses: ['reserved'], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, maxDiscountPct: 2 } }] };
     await putKV(env, 'test_tpl', tpl, 0);
+  }
+  { // add the extra demo sales rep (mixed permissions) to an existing demo template
+    const tr = await getKV(env, 'test_tpl');
+    if (tr && !tr.doc.users.some(u => u.id === 'tsales')) {
+      tr.doc.users.push({ id: 'tsales', username: 'sales', name: 'Sales Rep', email: '', role: 'rep', active: true, mustChange: false, perms: { statuses: ['available', 'reserved'], editArea: true, editPrice: false, managePlans: false, customPlan: true, viewClients: true, maxDiscountPct: 5 } });
+      tr.doc.pw.tsales = await hashPw(TEST_PW.tsales);
+      if (await putKV(env, 'test_tpl', tr.doc, tr.rev) != null) await resetTest(env);
+    }
   }
   if (!doc.users.some(u => u.superAdmin)) {
     await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, rev) VALUES (?, ?, 0)').bind('backup_before_superadmin', JSON.stringify(doc)).run(); // safety copy of the real document
