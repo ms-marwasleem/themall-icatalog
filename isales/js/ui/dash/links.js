@@ -15,7 +15,7 @@ import { errMsg } from './dt.js';
 import { whatsappUrl } from '../phone.js';
 
 const DAY = 864e5;
-let fTab = 'quotes', fFrom = '', fTo = '', fRange = 'd30', fEmp = '', fCard = '', cache = null;
+let fTab = 'quotes', fFrom = '', fTo = '', fRange = 'd30', fEmp = '', fCard = '', cache = (() => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')); } catch { return null; } })();
 const dur = (ms, S) => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
 const top = (m, n = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 
@@ -70,8 +70,8 @@ export function linksPage({ user }) {
         h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), pieOpt))),
       h('div.kpis', {}, cards.map(kpi)),
       all ? h('div.ctabs', {}, h('button.pill' + (fTab === 'quotes' ? '.on' : ''), { onclick: () => { fTab = 'quotes'; draw(cache); } }, S.quotes), h('button.pill' + (fTab === 'emps' ? '.on' : ''), { onclick: () => { fTab = 'emps'; draw(cache); } }, S.byEmp)) : h('h4.sech', {}, S.quotes),
-      ...(all && fTab === 'emps' ? [empTable] : [fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null, table]), h('div.sub.dim', {}, S.expiry)].filter(Boolean));
+      ...(all && fTab === 'emps' ? [empTable] : [table, fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null]), h('div.sub.dim', {}, S.expiry)].filter(Boolean));
   };
-  (async () => { if (cache) draw(cache); const r = await listShares(); if (r.shares) { cache = r.shares; draw(cache); } else if (!cache) root.replaceChildren(h('div.sub.dim', {}, S.fail)); })();
+  (async () => { if (cache) draw(cache); const r = await listShares(); if (r.shares) { cache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(cache)); } catch { /* full */ } draw(cache); } else if (!cache) root.replaceChildren(h('div.sub.dim', {}, S.fail)); })();
   return root;
 }

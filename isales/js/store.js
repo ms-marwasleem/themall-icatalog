@@ -24,7 +24,7 @@ const finishLogin = r => { if (r.err) return r; data.user = r.user; ls.set('isal
 /** Sign in. With a server it is checked there (async); without one the local demo accounts are used. */
 export function login(id, password) { return mode.server ? serverLogin(id, password).then(finishLogin) : finishLogin(dbLogin(id, password)); }
 /** keepAuth: stay connected to the server (used while a forced password change is pending). */
-export function logout(keepAuth) { data.user = null; ls.set('isales.session', null); if (!keepAuth) endSession(); resetSession(); }
+export function logout(keepAuth) { data.user = null; ls.set('isales.session', null); if (!keepAuth) { endSession(); try { localStorage.removeItem('isales.clients.v1'); localStorage.removeItem('isales.shares.v1'); } catch { /* ignore */ } } resetSession(); }
 export const subscribe = fn => (subs.add(fn), () => subs.delete(fn));
 export function set(patch, silent) { Object.assign(state, patch); if (!silent) subs.forEach(f => f(state)); }
 /** Payment plans picked for a unit (registered ids + optional custom). Single source for the unit panel AND the shortlist. */

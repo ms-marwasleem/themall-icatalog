@@ -109,7 +109,7 @@ export function clientsPage({ user }) {
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...[h('div.sub', {}, C.intro), bar, trange, charts, alerts, tabs, ...(fTab === 'stats' ? [statsBlock(mine)] : listPane)].filter(Boolean));
+    root.replaceChildren(...[h('div.sub', {}, C.intro), bar, trange, charts, alerts, tabs, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */
@@ -128,7 +128,8 @@ export function clientsPage({ user }) {
     return h('div.cstats', {}, h('h4.sech', {}, C.stats), dtable({ cols: [{ key: 'name', label: C.sEmp, type: 'ro', w: '14rem' }, { key: 'n', label: C.sClients, type: 'ro', w: '8rem' }, { key: 'res', label: C.sReserved, type: 'ro', w: '8rem' }, { key: 'sold', label: C.sSold, type: 'ro', w: '8rem' },
       { key: 'rate', label: C.sRate, type: 'ro', get: r => Math.round(r.rate * 100) + '%', sort: r => r.rate, w: '9rem' }, { key: 'avg', label: C.sAvg, type: 'ro', get: r => r.avg == null ? '—' : (Math.round(r.avg * 10) / 10) + ' ' + C.days, sort: r => r.avg ?? 1e9, w: '12rem' }], rows: () => rows, onEdit: () => {} }));
   }
-  listShares().then(r => { if (r.shares) { sharesCache = r.shares; if (fUnit && store.loaded) draw(); } });
+  try { sharesCache = JSON.parse(localStorage.getItem('isales.shares.v1')) || sharesCache; } catch { /* none */ }
+  listShares().then(r => { if (r.shares) { sharesCache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(r.shares)); } catch { /* full */ } if (fUnit && store.loaded) draw(); } });
   const off = onClients(() => { if (!document.contains(root)) return off(); const a = document.activeElement; if (root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; draw(); });
   if (store.loaded) draw();
   refresh().then(() => { if (!store.loaded) draw(); });
