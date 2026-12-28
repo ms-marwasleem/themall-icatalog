@@ -27,7 +27,7 @@ table.dt td.ro{color:var(--text-2)}table.dt td:first-child{color:var(--text)}
 td.empty-row{text-align:center;color:var(--text-3);padding:3rem}
 input.dc{width:100%;min-width:7rem;height:max(3.4rem,30px);background:transparent;border:1px solid transparent;border-radius:.9rem;color:var(--text);font:inherit;padding:0 .7rem;transition:border-color .15s,background .15s}
 input.dc:hover{border-color:rgba(255,255,255,.18)}input.dc:focus{outline:0;border-color:var(--gold);background:rgba(255,255,255,.06)}input.dc.n{text-align:start}
-td .dsel.dc{background:transparent;border-color:transparent}td .dsel.dc:hover{border-color:rgba(255,255,255,.18)}
+td .dsel.dc{background-color:transparent;border-color:transparent}td .dsel.dc:hover{border-color:rgba(255,255,255,.18)}
 .acts{display:flex;gap:.8rem;flex-wrap:wrap}
 /* cards / pages */
 .card2{border:1px solid var(--panel-border);border-radius:1.6rem;background:var(--card);padding:1.6rem;display:flex;flex-direction:column;gap:1.1rem}
@@ -330,3 +330,27 @@ input.dc{height:max(3.8rem,34px)}
 .dsel,.numin.sm{height:max(3.8rem,34px)}
 .sheet .cform .cin{line-height:2}
 .feathead{font-size:12px;opacity:.7;margin-bottom:4px}.feathead span{display:inline-block}
+
+/* Arabic descenders (ي ر و ى ج): iOS ignores line-height on native selects and clips the glyphs.
+   Selects are drawn by us (appearance:none) with real vertical padding, so the text box is never tighter than the glyphs. */
+.dsel,.fsel,.fh-sel{
+  -webkit-appearance:none;appearance:none;
+  line-height:1.7;padding-block:.55rem;box-sizing:border-box;
+  height:auto;min-height:max(4rem,36px);
+  padding-inline-start:.9rem;padding-inline-end:2.6rem;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23aab3c5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-size:1.1rem auto;
+  background-position:left .9rem center;
+  text-overflow:ellipsis;
+}
+[dir=ltr] .dsel,[dir=ltr] .fsel,[dir=ltr] .fh-sel{background-position:right .9rem center}
+.fh-sel{height:100%;min-height:0}
+.dsel.sm,.fld .dsel,td .dsel.dc{min-height:max(3.8rem,34px);height:auto}
+.fld .dsel{min-height:max(4.4rem,40px)}
+/* inputs: a little real padding so the glyph box is never cut by a fixed height */
+input.dc,.numin,.fin,.cform .cin{line-height:1.7;box-sizing:border-box}
+input.dc,.fin{height:auto;min-height:max(3.8rem,34px);padding-block:.5rem}
+.fh-in{line-height:1.6;padding-block:0;box-sizing:border-box}
+table.dt td{padding-block:.6rem;line-height:1.9}
+table.dt th{line-height:1.9}
+.rp-t td,.rp-t th,.fh-t{line-height:1.9}
