@@ -365,10 +365,17 @@ async function ensureWorkspaces(env) {
     for (const u of gone) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
   }
   if (!await getKV(env, 'isales_t')) await resetTest(env);
+  // A new deploy (new build id) refreshes the demo copy right away, so it never waits for the next hourly reset to show the newest data shape.
+  // Only the TEST side is rebuilt (real data is only read). Each app (iCATALOG / iSALES) has its own build id; every id seen is remembered.
+  try {
+    const vr = await env.ASSETS.fetch(new Request('https://assets.local/version.json')), build = vr.ok ? (await vr.json()).v : '';
+    const t = build && await getKV(env, 'test_tpl');
+    if (t && !(t.doc.builds || []).includes(build)) await resetTest(env, build);
+  } catch (e) { console.error('deploy reset', e); }
   ensured = true;
 }
 /** Rebuild the test document from the real one (reference) and restore the test accounts, passwords, quotes and clients. */
-async function resetTest(env) {
+async function resetTest(env, build) {
   const real = await getKV(env, 'isales'), tplR = await getKV(env, 'test_tpl'); if (!real || !tplR) return false;
   const tpl = tplR.doc, d = JSON.parse(JSON.stringify(real.doc)), old = await getKV(env, 'isales_t');
   // The test side is a full copy of the real data (units, plans, activity log, quotes, clients). The super admin's own work is shown as the demo admin's;
@@ -389,6 +396,7 @@ async function resetTest(env) {
     env.DB.prepare("INSERT INTO shares (id, created, expires, uid, n, codes, ch, opens, first_open, last_open, data, client_id, cname, cphone, ws) SELECT 'x' || id, created, expires, CASE uid WHEN ?1 THEN 'tadmin' ELSE uid END, n, codes, ch, opens, first_open, last_open, data, CASE WHEN client_id IS NULL OR client_id = '' THEN client_id ELSE 'cT' || client_id END, cname, cphone, 't' FROM shares WHERE ws = 'r'").bind(SUP || '')]);
   docCache.t = { rev: -1, doc: null };
   { const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM shares WHERE ws = 't') + (SELECT COUNT(*) FROM clients WHERE ws = 't') n").first(); tpl.copied = c?.n || 0; }
+  if (build) tpl.builds = [...(tpl.builds || []).filter(b => b !== build), build].slice(-8);
   tpl.lastReset = Date.now(); tpl.lastRev = rev; await putKV(env, 'test_tpl', tpl, tplR.rev);
   return true;
 }
