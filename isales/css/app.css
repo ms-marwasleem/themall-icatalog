@@ -589,3 +589,5 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 .sheet .cform .csug .cs{display:flex;justify-content:space-between;gap:1rem;width:100%;padding:.8rem 1.2rem;border:0;border-bottom:1px solid #eee;background:none;font:inherit;font-size:1.4rem;color:#1b2033;cursor:pointer;text-align:start}
 .sheet .cform .csug .cs small{opacity:.65;direction:ltr}.sheet .cform .csug .cs.other{opacity:.55;cursor:default;color:#b8651b}
 @media (orientation:portrait) and (max-width:700px){.sheet .cform .cnamew{flex:1 1 100%}}
+.pwwrap{position:relative;width:100%}.pwwrap .numin{padding-right:4.4rem}
+.pweye{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);width:3.6rem;height:3.6rem;display:grid;place-items:center;background:none;border:0;color:var(--text-2);cursor:pointer;border-radius:50%;padding:0}.pweye:hover{color:var(--gold)}

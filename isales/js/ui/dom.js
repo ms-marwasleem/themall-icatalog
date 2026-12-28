@@ -27,3 +27,12 @@ export function countTo(el, to, ms = 600, fmt = v => Math.round(v)) {
   const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
+
+const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.1M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>';
+/** Wrap a password <input> with an eye button that shows / hides what was typed. Returns the wrapper element. */
+export function pwWrap(input) {
+  const b = h('button.pweye', { type: 'button', tabindex: '-1', 'aria-label': 'إظهار كلمة المرور', title: 'إظهار / إخفاء كلمة المرور', html: EYE });
+  b.addEventListener('click', () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; b.innerHTML = show ? EYE_OFF : EYE; input.focus(); });
+  return h('div.pwwrap', {}, input, b);
+}
