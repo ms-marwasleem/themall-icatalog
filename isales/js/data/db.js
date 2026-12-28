@@ -36,6 +36,7 @@ function migrate(doc) {
   /* demo logins changed: upgrade saved copies that still carry the old defaults (never touches credentials someone changed) */
   for (const u of doc.users || []) { if (u.id === 'u0' && u.username === 'admin' && u.password === 'admin123') u.password = 'admin'; if (u.id === 'u1' && u.username === 'ahmed' && u.password === '1234') { u.username = 'test'; u.password = 'test'; } }
   P.frequencies = { monthly: 12, quarterly: 4, semi: 2, yearly: 1, ...(P.frequencies || {}) };
+  for (const x of P.highlights || []) { if (x.icon === 'drop') x.icon = 'fountain'; if (x.icon === 'gamepad') x.icon = 'play'; }
   for (const x of P.highlights || []) if (!x.name) x.name = HL_NAMES[x.id] || { ar: x.id, en: x.id };
   for (const l of P.landmarks || []) { if (!l.name) l.name = LM_NAMES[l.id] || { ar: l.id, en: l.id }; if (!l.x && l.x !== 0) { l.x = 50; l.y = 50; } }
   if (P.photos?.length && typeof P.photos[0] === 'string') { const home = new Set(P.cover || []); P.photos = P.photos.map(n => ({ id: 'ph_' + n, src: `assets/photos/${n}.webp`, home: home.has(n) })); }

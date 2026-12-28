@@ -1,5 +1,5 @@
 import { h, s } from '../dom.js';
-import { db, saveProject, isAdmin, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
+import { db, autoCount, saveProject, isAdmin, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
 import { geometry } from '../../data/units-geometry.js';
 import { compass } from '../compass.js';
 import { icon } from '../icons.js';
@@ -13,7 +13,7 @@ const CURS = [
   { en: 'SAR', ar: 'ر.س', name: { ar: 'ريال سعودي', en: 'Saudi riyal' } }, { en: 'AED', ar: 'د.إ', name: { ar: 'درهم إماراتي', en: 'UAE dirham' } }, { en: 'KWD', ar: 'د.ك', name: { ar: 'دينار كويتي', en: 'Kuwaiti dinar' } },
   { en: 'QAR', ar: 'ر.ق', name: { ar: 'ريال قطري', en: 'Qatari riyal' } }, { en: 'BHD', ar: 'د.ب', name: { ar: 'دينار بحريني', en: 'Bahraini dinar' } }, { en: 'OMR', ar: 'ر.ع', name: { ar: 'ريال عماني', en: 'Omani rial' } }];
 const uid = p => p + Math.random().toString(36).slice(2, 8);
-const FEAT_ICONS = ['store', 'layers', 'wc', 'escalator', 'gamepad', 'mosque', 'car', 'drop', 'star', 'home', 'pin'], PLACE_KINDS = ['mosque', 'school', 'metro', 'hospital', 'club', 'pin'];
+const FEAT_ICONS = ['store', 'layers', 'wc', 'escalator', 'play', 'mosque', 'car', 'fountain', 'food', 'plaza', 'cinema', 'elevator', 'star', 'home', 'pin'], PLACE_KINDS = ['mosque', 'school', 'metro', 'hospital', 'club', 'pin'];
 let selPlace = null;
 
 /** The admin points the red needle at the real north on the ground-floor plan. The compass is then drawn on every floor plan and in client files. */
@@ -59,7 +59,7 @@ export function projectPage({ user, redraw }) {
   /* ---- mall features ---- */
   const featRow = x => h('div.payrow', {}, iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
     txtIn(x.name?.ar || '', v => v.trim() ? setHl(x.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameAr }), txtIn(x.name?.en || '', v => v.trim() ? setHl(x.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameEn, dir: 'ltr' }),
-    x.id === 'units' ? h('span.sub', {}, P.auto) : numIn(x.n, v => v >= 0 ? setHl(x.id, { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
+    numIn(x.id === 'units' && !x.manual ? autoCount(x.id) : x.n, v => v >= 0 ? setHl(x.id, x.id === 'units' ? { n: Math.round(v), manual: true } : { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
     h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.featDel, P.featDelMsg(nm(x)), D.delete)) return; done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } }, D.delete));
   const addFeat = () => formDlg(P.featAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'n', label: P.featN, type: 'number', value: 1 }, ],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.n >= 0)) return D.errors.numBad; const r = save({ highlights: [...pr.highlights, { id: uid('f'), icon: 'star', n: Math.round(v.n), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add });
@@ -94,8 +94,8 @@ export function projectPage({ user, redraw }) {
       h('h4', {}, P.streetsT), h('div.sub.dim', {}, P.streetsHint),
       h('div.plbody', {}, [['front', P.streetFront], ['right', P.streetRight], ['left', P.streetLeft], ['back', P.streetBack]].map(([k, lb]) => h('div', {}, fld(lb + ' · ' + P.curAr, txtIn(pr.plan.streets[k].ar, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], ar: v } } } }), { w: '16rem' })), fld(lb + ' · ' + P.curEn, txtIn(pr.plan.streets[k].en, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], en: v } } } }), { w: '16rem', dir: 'ltr' }))))),
       h('h4', {}, P.northT), h('div.sub.dim', {}, P.northHint), northSetter(pr, save, P)),
-    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.feats), h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd)), h('div.sub.dim', {}, P.featHint), pr.highlights.map(featRow)),
-    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.places), h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd)), pr.landmarks.map(placeRow), h('div.sub.dim', {}, P.mapUpHint), h('div', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
+    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.feats), h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd)), h('div.sub.dim', {}, P.featHint), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }, P.icon), h('span', { style: { width: '15rem' } }, P.featNameAr), h('span', { style: { width: '15rem' } }, P.featNameEn), h('span', { style: { width: '9rem' } }, P.featCount)), pr.highlights.map(featRow)),
+    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.places), h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd)), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }), ...[['14rem'], ['14rem'], ['12rem'], ['8rem'], ['8rem']].map(([w], i) => h('span', { style: { width: w } }, P.placeCols[i]))), pr.landmarks.map(placeRow), h('div.sub.dim', {}, P.mapUpHint), h('div', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.photos), h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn), h('div.sub.dim', {}, P.photosHint), h('div.phgrid', {}, pr.photos.map(photo))),
   );
 }
