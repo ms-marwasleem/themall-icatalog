@@ -19,7 +19,7 @@ export const project = {
   // Highlights shown as cards on the home screen: n = count, label comes from i18n (hl.<id>)
   highlights: [
     { id: 'floors', icon: 'layers', n: 2 }, { id: 'units', icon: 'store', n: 26 }, { id: 'wc', icon: 'wc', n: 8 }, { id: 'escalators', icon: 'escalator', n: 4 },
-    { id: 'games', icon: 'gamepad', n: 1 }, { id: 'prayer', icon: 'mosque', n: 1 }, { id: 'garage', icon: 'car', n: 300 }, { id: 'fountain', icon: 'drop', n: 1 }
+    { id: 'games', icon: 'play', n: 1 }, { id: 'prayer', icon: 'mosque', n: 1 }, { id: 'garage', icon: 'car', n: 300 }, { id: 'fountain', icon: 'fountain', n: 1 }
   ],
   // Registered payment plans (defined in the dashboard). Down payment and installment frequency are FIXED per plan. No interest.
   plans: [

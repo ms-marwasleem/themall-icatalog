@@ -23,7 +23,7 @@ export function home(content) {
   const slides = homePhotos().map((p, k) => h('div.slide' + (k ? '' : '.on'), { style: { backgroundImage: `url("${p.src}")` } }));
   const dots = homePhotos().map((_, k) => h('i' + (k ? '' : '.on')));
   const total = Object.keys(data.units).length;
-  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(autoCount(x.id) ?? x.n))), h('span', {}, x.name?.[getLang()] || x.name?.ar || T.hl[x.id] || '')));
+  const tiles = P.highlights.map((x, k) => h('div.sc', { style: { animationDelay: .1 + k * .07 + 's' } }, h('div.top', {}, h('div.ic', { html: icon(x.icon) }), h('b.num', {}, String(x.id === 'units' && !x.manual ? autoCount(x.id) : x.n))), h('span', {}, x.name?.[getLang()] || x.name?.ar || T.hl[x.id] || '')));
   const el = h('div.home.screen', {}, h('div.slides', {}, slides), h('div.tilecol', {}, h('div.tilegrid', {}, tiles)),
     h('div.hero', {}, h('h1', {}, P.name), h('div.gl'), h('p', {}, `${T.tagline} · ${T.unitsN(total)}`)), h('div.dots', {}, dots));
   const timer = setInterval(() => { slides[i].classList.remove('on'); dots[i].classList.remove('on'); i = (i + 1) % slides.length; slides[i].classList.add('on'); dots[i].classList.add('on'); }, 5000);

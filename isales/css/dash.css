@@ -329,3 +329,4 @@ input.dc,.numin,.dsel,.fh-in,.fh-sel,.fh-t,.fld .numin,.fld .dsel,.pill{line-hei
 input.dc{height:max(3.8rem,34px)}
 .dsel,.numin.sm{height:max(3.8rem,34px)}
 .sheet .cform .cin{line-height:2}
+.feathead{font-size:12px;opacity:.7;margin-bottom:4px}.feathead span{display:inline-block}
