@@ -8,6 +8,7 @@ import { miniPlan } from './planView.js';
 import { openComparison } from './comparison.js';
 import { planOf, entryInfo, FREQ, defaultPickId, orderedPicks, locLabel } from './planinfo.js';
 import { ppmFor, discountPct, empDisc, setEmpDisc } from '../data/db.js';
+import { effStatus } from '../data/db.js';
 
 export { planOf };
 const plans = u => u ? data.project.plans.filter(p => ppmFor(u, p.id) > 0) : data.project.plans; // plans with no price for this unit are hidden
@@ -21,8 +22,8 @@ const hasPick = (code, id) => picks(code).some(p => p.id === id);
 const pop = () => document.querySelector('.tbtn.star .badge')?.classList.add('pop');
 /** Reserved / sold units can never be shortlisted or sent: show a warning instead. */
 export function blockIfUnavailable(code) {
-  const u = data.units[code]; if (u.status === 'available') return false;
-  const T = t(); notice(T.unavailTitle, `${code}: ` + T.unavailMsg(T[u.status])); return true;
+  const u = data.units[code]; if (effStatus(u) === 'available') return false;
+  const T = t(); notice(T.unavailTitle, `${code}: ` + T.unavailMsg(T[effStatus(u)])); return true;
 }
 export function toggleShort(code) {
   const i = state.shortlist.findIndex(x => x.code === code);
@@ -53,7 +54,7 @@ export function floorPanel() {
 }
 
 const unitHead = (u, code) => { const T = t();
-  return h('div.uh', {}, h('b.code.num', {}, code), h('span.fname', {}, T.floorNames[u.floor]), h('span.status-badge.st-' + u.status, {}, T[u.status])); };
+  return h('div.uh', {}, h('b.code.num', {}, code), h('span.fname', {}, T.floorNames[u.floor]), h('span.status-badge.st-' + effStatus(u), {}, T[effStatus(u)])); };
 /** key / value line: value (white) then an optional gold note at the end */
 const kv = (label, value, note) => h('div.kv', {}, h('span', {}, label), h('div.vv', {}, h('b.num', {}, iso(String(value))), note ? h('em', {}, note) : null));
 
@@ -119,7 +120,7 @@ function customBuilder(u, code) {
 
 /** Employee discount: a small "%" button (only for employees with a max-discount allowance). Opens a field for the percentage up to their max; prices recalculate everywhere. */
 function discBtn(code) {
-  const T = t(), max = data.user?.perms.maxDiscountPct || 0; if (!(max > 0) || data.units[code].status !== 'available') return null;
+  const T = t(), max = data.user?.perms.maxDiscountPct || 0; if (!(max > 0) || effStatus(data.units[code]) !== 'available') return null;
   return h('button.pill.sm.discbtn' + (empDisc[code] ? '.on' : ''), { title: T.discTitle, 'aria-label': T.discTitle, onclick: () => formDlg(T.discTitle, [
     { key: 'pct', label: `${T.discLbl} — ${T.discMax(max)}`, type: 'number', value: empDisc[code] || '' }],
     v => { const p = +v.pct || 0; if (p < 0 || p > max) return T.discBad(max); setEmpDisc(code, p); set({}); }, { okLabel: T.discOk }) }, '%');
@@ -140,7 +141,7 @@ export function unitPanel(code, mode) {
   }
   // price mode: ready plans on top (read-only details, multi-select); custom plan = its own button that slides a collapsed panel down
   const okPlans = plans(u), dp = defaultPickId();
-  if (!picks(code).length && u.status === 'available') picks(code).push({ id: okPlans.some(p => p.id === dp) ? dp : (okPlans[0] || { id: dp }).id });
+  if (!picks(code).length && effStatus(u) === 'available') picks(code).push({ id: okPlans.some(p => p.id === dp) ? dp : (okPlans[0] || { id: dp }).id });
   const chosen = okPlans.filter(p => hasPick(code, p.id));
   const custom = data.user.perms.customPlan ? (() => {
     const box = h('div.cpbox' + (state.cpOpen ? '.open' : ''), {}, h('div.cpin', {}, customBuilder(u, code)));

@@ -3,6 +3,7 @@ const P = {
   employees: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3.3-5.4 6-5.4s5.4 1.8 6 5.4"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.3c2.6-.2 4.5 1.3 5 4.2"/>',
   units: '<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6M7.5 11h.01M12 11h.01M16.5 11h.01"/>',
   ppm: '<path d="M4 20V9M10 20V4M16 20v-8M22 20H2"/><path d="M13 9l3-3 3 3" opacity=".7"/>',
+  phases: '<path d="M4 20V4M4 6h12l-2 3.5L16 13H4"/><path d="M20 20v-6" opacity=".6"/>',
   locations: '<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   plans: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   custom: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>',

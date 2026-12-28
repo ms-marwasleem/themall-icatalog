@@ -312,3 +312,20 @@ bdi{unicode-bidi:isolate}
   .account .acc-side .inst-entry-wrap:not(:has(>:not([hidden]))){display:none}
 }
 .acc-id .sub.em{justify-self:start;direction:ltr;width:fit-content}
+
+/* launch phases */
+.phgrid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 36rem), 1fr)); margin-top: .6rem; }
+.launchcard { display: grid; gap: .6rem; }
+.launchcard:not(.on) { opacity: .92; }
+.phhead { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.launchcard .acts { display: flex; gap: .4rem; flex-wrap: wrap; }
+.dnote { display: block; font-size: .78em; color: #9aa3b2; margin-top: .2rem; }
+.ptabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.ptabs .pill.off { opacity: .6; }
+
+/* Arabic letters with tails (ي ر و ج) must not be cut at the bottom of fields */
+input.dc,.numin,.dsel,.fh-in,.fh-sel,.fh-t,.fld .numin,.fld .dsel,.pill{line-height:2.1}
+.fh-box{height:max(3.8rem,34px)}
+input.dc{height:max(3.8rem,34px)}
+.dsel,.numin.sm{height:max(3.8rem,34px)}
+.sheet .cform .cin{line-height:2}

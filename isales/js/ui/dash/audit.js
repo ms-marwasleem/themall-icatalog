@@ -48,11 +48,11 @@ export function quoteStats({ user, redraw }) {
 const FS = mkPeriod('m');
 export function auditPanes({ user, redraw }) {
   const D = dt(), A = D.au, en = getLang() === 'en', [since, until] = bounds(FS), vis = visibleTo(user);
-  const list = () => db.audit.filter(a => vis(a) && a.at >= since && a.at <= until && (!FS.emp || a.by === FS.emp));
-  const chips = periodFilter(FS, redraw, { emps: peopleFor(user) });
+  const list = () => db.audit.filter(a => vis(a) && a.at >= since && a.at <= until);
+  const chips = periodFilter(FS, redraw);
   const cols = [
     { key: 'at', label: A.time, type: 'ro', get: a => full(a.at), sort: a => a.at, w: '15rem' },
-    { key: 'byName', label: A.who, type: 'ro', w: '12rem' },
+    { key: 'byName', label: A.who, type: 'ro', fopts: () => peopleFor(user).map(u => ({ value: u.id, label: u.name })), fval: a => a.by, w: '12rem' },
     { key: 'what', label: A.action, type: 'ro', get: sentence, sort: sentence, w: '48rem' }
   ];
   const moves = dtable({ cols, rows: list, onEdit: () => {}, count: n => String(n) });

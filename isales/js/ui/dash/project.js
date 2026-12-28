@@ -8,6 +8,10 @@ import { fld, numIn, txtIn, selIn, done } from './fields.js';
 import { ask, formDlg, toast } from '../dialog.js';
 import { getLang } from '../../i18n.js';
 
+const CURS = [
+  { en: 'EGP', ar: 'ج.م', name: { ar: 'جنيه مصري', en: 'Egyptian pound' } }, { en: 'USD', ar: 'دولار', name: { ar: 'دولار أمريكي', en: 'US dollar' } }, { en: 'EUR', ar: 'يورو', name: { ar: 'يورو', en: 'Euro' } },
+  { en: 'SAR', ar: 'ر.س', name: { ar: 'ريال سعودي', en: 'Saudi riyal' } }, { en: 'AED', ar: 'د.إ', name: { ar: 'درهم إماراتي', en: 'UAE dirham' } }, { en: 'KWD', ar: 'د.ك', name: { ar: 'دينار كويتي', en: 'Kuwaiti dinar' } },
+  { en: 'QAR', ar: 'ر.ق', name: { ar: 'ريال قطري', en: 'Qatari riyal' } }, { en: 'BHD', ar: 'د.ب', name: { ar: 'دينار بحريني', en: 'Bahraini dinar' } }, { en: 'OMR', ar: 'ر.ع', name: { ar: 'ريال عماني', en: 'Omani rial' } }];
 const uid = p => p + Math.random().toString(36).slice(2, 8);
 const FEAT_ICONS = ['store', 'layers', 'wc', 'escalator', 'gamepad', 'mosque', 'car', 'drop', 'star', 'home', 'pin'], PLACE_KINDS = ['mosque', 'school', 'metro', 'hospital', 'club', 'pin'];
 let selPlace = null;
@@ -63,11 +67,11 @@ export function projectPage({ user, redraw }) {
   /* ---- nearby places ---- */
   const placeRow = l => h('div.payrow' + (selPlace === l.id ? '.selrow' : ''), {}, h('button.pill.sm' + (selPlace === l.id ? '.on' : ''), { onclick: () => { selPlace = l.id; redraw(); } }, '◎'),
     txtIn(l.name?.ar || '', v => v.trim() ? setLm(l.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '14rem', ph: P.featNameAr }), txtIn(l.name?.en || '', v => v.trim() ? setLm(l.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '14rem', ph: P.featNameEn, dir: 'ltr' }),
-    selIn(l.kind || 'pin', PLACE_KINDS.map(k => [k, P.kinds[k]]), v => { const r = setLm(l.id, { kind: v }); redraw(); return r; }),
+    txtIn(l.type ?? P.kinds[l.kind || 'pin'] ?? '', v => setLm(l.id, { type: v.trim() }), { w: '12rem', ph: P.placeKind }),
     numIn(l.km, v => v >= 0 ? setLm(l.id, { km: v }) : { err: 'numBad' }, { w: '8rem', suffix: P.km }), numIn(l.min, v => v >= 0 ? setLm(l.id, { min: Math.round(v) }) : { err: 'numBad' }, { w: '8rem', suffix: P.min }),
     h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.placeDel, P.placeDelMsg(nm(l)), D.delete)) return; done(save({ landmarks: pr.landmarks.filter(y => y.id !== l.id) })); redraw(); } }, D.delete));
-  const addPlace = () => formDlg(P.placeAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'kind', label: P.placeKind, type: 'select', value: 'pin', options: PLACE_KINDS.map(k => ({ value: k, label: P.kinds[k] })) }, { key: 'km', label: P.km, type: 'number', value: 1 }, { key: 'min', label: P.min, type: 'number', value: 5 }],
-    v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.km >= 0 && v.min >= 0)) return D.errors.numBad; const id = uid('lm'); const r = save({ landmarks: [...pr.landmarks, { id, kind: v.kind, x: 50, y: 50, km: v.km, min: Math.round(v.min), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); selPlace = id; toast(D.saved); }, { okLabel: D.add });
+  const addPlace = () => formDlg(P.placeAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'type', label: P.placeKind, type: 'text', value: '' }, { key: 'km', label: P.km, type: 'number', value: 1 }, { key: 'min', label: P.min, type: 'number', value: 5 }],
+    v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.km >= 0 && v.min >= 0)) return D.errors.numBad; const id = uid('lm'); const r = save({ landmarks: [...pr.landmarks, { id, kind: 'pin', type: String(v.type || '').trim(), x: 50, y: 50, km: v.km, min: Math.round(v.min), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); selPlace = id; toast(D.saved); }, { okLabel: D.add });
   if (selPlace && !pr.landmarks.some(l => l.id === selPlace)) selPlace = null;
   const mapPick = h('div.mapbox', { onclick: e => { if (!selPlace) return; const r = e.currentTarget.getBoundingClientRect(); done(setLm(selPlace, { x: Math.round((e.clientX - r.left) / r.width * 1000) / 10, y: Math.round((e.clientY - r.top) / r.height * 1000) / 10 })); redraw(); } },
     h('div.mapimg2', { style: { backgroundImage: `url(${pr.mapImage || 'assets/photos/map.webp'})` } }),
@@ -85,7 +89,7 @@ export function projectPage({ user, redraw }) {
 
   return h('div.cpage', {},
     h('div.card2', {}, fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),
-      h('h4', {}, P.cur), h('div.plbody', {}, fld(P.curAr, txtIn(pr.currency.ar, v => save({ currency: { ...pr.currency, ar: v } }), { w: '10rem' })), fld(P.curEn, txtIn(pr.currency.en, v => save({ currency: { ...pr.currency, en: v } }), { w: '10rem' })))),
+      h('h4', {}, P.cur), h('div.plbody', {}, fld(P.cur, selIn(CURS.some(c => c.en === pr.currency.en) ? pr.currency.en : '_', [...(CURS.some(c => c.en === pr.currency.en) ? [] : [['_', `${pr.currency.ar} (${pr.currency.en})`]]), ...CURS.map(c => [c.en, getLang() === 'en' ? `${c.name.en} (${c.en})` : `${c.name.ar} (${c.ar})`])], v => { const c = CURS.find(x => x.en === v); return c ? save({ currency: { ar: c.ar, en: c.en } }) : undefined; })))),
     h('div.card2', {}, h('h4', {}, P.plan), h('div.plbody', {}, fld(P.frontSide, selIn(pr.plan.frontSide, ['top', 'bottom', 'left', 'right'].map(k => [k, P.sides[k]]), v => save({ plan: { ...pr.plan, frontSide: v } })))),
       h('h4', {}, P.streetsT), h('div.sub.dim', {}, P.streetsHint),
       h('div.plbody', {}, [['front', P.streetFront], ['right', P.streetRight], ['left', P.streetLeft], ['back', P.streetBack]].map(([k, lb]) => h('div', {}, fld(lb + ' · ' + P.curAr, txtIn(pr.plan.streets[k].ar, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], ar: v } } } }), { w: '16rem' })), fld(lb + ' · ' + P.curEn, txtIn(pr.plan.streets[k].en, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], en: v } } } }), { w: '16rem', dir: 'ltr' }))))),
