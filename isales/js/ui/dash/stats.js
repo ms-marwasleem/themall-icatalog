@@ -64,7 +64,7 @@ export function statsPage({ user }) {
   const draw = r => {
     const sum = (rows, f) => rows.filter(f).reduce((a, x) => a + x.n, 0), cnt = (kind, tool) => sum(r.tot, x => x.kind === kind && (!tool || x.tool === tool));
     const uniq = r.tot.filter(x => x.kind === 'visit').reduce((a, x) => a + x.u, 0), lg = w => r.logins.find(x => x.ws === w) || { n: 0, u: 0 };
-    const kpi = (l, v, sub) => h('div.kpi', {}, h('div.kl', {}, l), h('div.kv.num', {}, nf(v)), sub ? h('div.ks', {}, sub) : null);
+    const kpi = (l, v, sub) => h('div.kpi', {}, h('div.kl', {}, l), h('div.kv', {}, h('bdi', {}, nf(v))), sub ? h('div.ks', {}, sub) : null);
     const two = (kind) => `${S.c} ${nf(cnt(kind, 'c'))} · ${S.i} ${nf(cnt(kind, 's'))}`;
     const chips = h('div.chips', {}, [7, 30, 90, 365].map(d => h('button.pill.sm' + (range === d ? '.on' : ''), { onclick: () => { range = d; load(); } }, S.range[d])));
     const kpis = h('div.kpis', {}, kpi(S.k.visits, cnt('visit'), two('visit')), kpi(S.k.uniq, uniq), kpi(S.k.fresh, r.newVisitors), kpi(S.k.installs, cnt('install'), two('install')), kpi(S.k.apps, cnt('app'), two('app')),

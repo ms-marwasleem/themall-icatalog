@@ -7,11 +7,11 @@ import { t, getLang } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
 import { pie } from './pie.js';
 import { X } from './strings.js';
+import { mkPeriod, bounds, periodFilter } from './period.js';
 
 const pad = n => String(n).padStart(2, '0');
 const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const full = at => fmtDate(at, true);
-const RANGE_MS = { today: 0, d7: 7, d30: 30 };
 
 /** One readable sentence per log entry ("who did what to which unit, from → to"). */
 function sentence(a) {
@@ -28,18 +28,15 @@ function sentence(a) {
 
 const visibleTo = user => a => isAdmin(user) || a.by === user.id || userById(a.by)?.role === 'rep';
 const peopleFor = user => db.users.filter(u => !u.superAdmin || u.id === user.id).filter(u => isAdmin(user) || u.id === user.id || u.role === 'rep');
-const sinceOf = r => r === 'all' ? 0 : r === 'today' ? new Date().setHours(0, 0, 0, 0) : Date.now() - RANGE_MS[r] * 864e5;
-const rangeChips = (A, get, set, redraw) => ['today', 'd7', 'd30', 'all'].map(k => h('button.pill.sm' + (get() === k ? '.on' : ''), { onclick: () => { set(k); redraw(); } }, A.range[k]));
 
 /** Quote statistics (when quotes were sent, which unit types, locations, floors and units were requested most). Shown on the overview page. */
-let qRange = 'd30', qEmp = '';
+const QS = mkPeriod('m');
 export function quoteStats({ user, redraw }) {
-  const D = dt(), A = D.au, T = t(), en = getLang() === 'en', since = sinceOf(qRange);
-  const qs = db.audit.filter(a => visibleTo(user)(a) && a.at >= since && (!qEmp || a.by === qEmp) && a.action === 'quote.send' && a.detail?.units), units = qs.flatMap(q => q.detail.units);
+  const D = dt(), A = D.au, T = t(), en = getLang() === 'en', [since, until] = bounds(QS);
+  const qs = db.audit.filter(a => visibleTo(user)(a) && a.at >= since && a.at <= until && (!QS.emp || a.by === QS.emp) && a.action === 'quote.send' && a.detail?.units), units = qs.flatMap(q => q.detail.units);
   const tally = fn => { const m = new Map(); for (const u of units) for (const k of fn(u)) if (k) m.set(k, (m.get(k) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
   const byDay = (() => { const m = new Map(); for (const q of qs) m.set(dayKey(q.at), (m.get(dayKey(q.at)) || 0) + 1); return [...m].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14).reverse(); })();
-  const chips = h('div.chips', {}, ...rangeChips(A, () => qRange, k => { qRange = k; }, redraw),
-    h('select.dsel.sm', { onchange: e => { qEmp = e.target.value; redraw(); } }, h('option', { value: '' }, A.all), peopleFor(user).map(u => h('option', { value: u.id, selected: u.id === qEmp }, u.name))));
+  const chips = periodFilter(QS, redraw, { emps: peopleFor(user) });
   const PO = { other: X().qt.other, empty: A.noQuotes }, dl = k => { const [y, m, d] = k.split('-').map(Number); return fmtDate(new Date(y, m - 1, d)); };
   return h('div.cpage', {}, h('h4.sech', {}, A.stats), chips,
     h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, A.byDay), pie(byDay.map(([k, n]) => [dl(k), n]), PO)), h('div.card2', {}, h('h4', {}, A.byAct), pie(tally(u => u.acts).map(([k, n]) => [T.actNames[k] || k, n]), PO)),
@@ -47,20 +44,17 @@ export function quoteStats({ user, redraw }) {
       h('div.card2', {}, h('h4', {}, A.topUnits), pie(tally(u => [u.code]), PO))));
 }
 
-/** Employee logs: per-employee activity table and the full movement log. Quote statistics live on the overview page. */
-let fRange = 'd30', fEmp = '';
+/** Employee log: one movement table with period + employee filters. Quote statistics live on the overview page. */
+const FS = mkPeriod('m');
 export function auditPanes({ user, redraw }) {
-  const D = dt(), A = D.au, en = getLang() === 'en', since = sinceOf(fRange), vis = visibleTo(user);
-  const list = () => db.audit.filter(a => vis(a) && a.at >= since && (!fEmp || a.by === fEmp));
-  const chips = h('div.chips', {}, ...rangeChips(A, () => fRange, k => { fRange = k; }, redraw),
-    h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; redraw(); } }, h('option', { value: '' }, A.all), peopleFor(user).map(u => h('option', { value: u.id, selected: u.id === fEmp }, u.name))));
-  const empRows = () => peopleFor(user).map(u => { const mine = db.audit.filter(a => a.by === u.id && a.at >= since); return { id: u.id, name: u.name, n: mine.length, last: mine[0]?.at || 0 }; });
-  const perEmp = dtable({ cols: [{ key: 'name', label: A.emp, type: 'ro', w: '14rem' }, { key: 'n', label: en ? 'Actions' : 'عدد الإجراءات', type: 'ro', w: '10rem' }, { key: 'last', label: A.lastAct, type: 'ro', get: r => r.last ? full(r.last) : '—', sort: r => r.last, w: '14rem' }], rows: empRows, onEdit: () => {} });
+  const D = dt(), A = D.au, en = getLang() === 'en', [since, until] = bounds(FS), vis = visibleTo(user);
+  const list = () => db.audit.filter(a => vis(a) && a.at >= since && a.at <= until && (!FS.emp || a.by === FS.emp));
+  const chips = periodFilter(FS, redraw, { emps: peopleFor(user) });
   const cols = [
     { key: 'at', label: A.time, type: 'ro', get: a => full(a.at), sort: a => a.at, w: '15rem' },
     { key: 'byName', label: A.who, type: 'ro', w: '12rem' },
     { key: 'what', label: A.action, type: 'ro', get: sentence, sort: sentence, w: '48rem' }
   ];
   const moves = dtable({ cols, rows: list, onEdit: () => {}, count: n => String(n) });
-  return { chips, perEmp, moves };
+  return { chips, moves };
 }

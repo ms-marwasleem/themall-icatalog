@@ -16,7 +16,7 @@ function init(env) {
   return ready || (ready = env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS creds (uid TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL)'),
-    // client links: one small row per send, deleted after 60 days (data = what the employee chose; opens = how many times the client opened it)
+    // client links: one small row per send, kept forever for statistics (data = the page content, wiped after 60 days when the link expires; opens = how many times the client opened it)
     env.DB.prepare('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL, uid TEXT NOT NULL, n INTEGER NOT NULL, codes TEXT NOT NULL, ch TEXT, opens INTEGER NOT NULL DEFAULT 0, first_open INTEGER, last_open INTEGER, data TEXT NOT NULL)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS shares_exp ON shares (expires)'),
     // clients (follow-up): one row per client; the quotes sent to him are the rows of `shares` that point to it (client_id)
@@ -176,7 +176,8 @@ async function shareCreate(req, env, actor, cur, ws) {
   }
   const at = Date.now(), data = JSON.stringify({ v: 1, lang: b.lang === 'en' ? 'en' : 'ar', name: cur.doc.project.name, rep: actor.name, at, items, snap: b.snap || {}, snapPlans: b.snapPlans || {} });
   if (data.length > 64000) return json({ err: 'tooBig' }, 413);
-  await env.DB.prepare('DELETE FROM shares WHERE expires < ?').bind(at).run();
+  // only the shared page expires: its content is wiped, the row (who/when/units/opens) stays forever for reports
+  await env.DB.prepare("UPDATE shares SET data = '' WHERE expires < ? AND data != ''").bind(at).run();
   const id = newId(), exp = at + SHARE_DAYS * 864e5;
   const cl = await upsertClient(env, actor, b.client, at, ws);
   if (cl.dup?.err) return json({ err: cl.dup.err }, 400);

@@ -207,7 +207,7 @@ export function reportsPage({ user }) {
         else download(await toPdf(rep), `iSALES-report-${stamp}.pdf`);
       } catch (e) { console.error(e); toast(T.fail, true); }
     };
-    root.replaceChildren(h('div.sub', {}, T.intro), h('div.sub.dim', {}, all ? T.scopeAll : T.scopeOwn), h('div.card2', {}, h('h4', {}, T.period), periods, emps), ...cards,
+    root.replaceChildren(h('div.sub', {}, T.intro), h('div.sub.dim', {}, all ? T.scopeAll : T.scopeOwn), h('div.card2', {}, periods), ...cards,
       h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), h('button.btn', { onclick: () => go('pdf') }, T.pdf), h('button.btn', { onclick: () => go('xls') }, T.xls)), preview);
   };
   const renderPrev = rep => preview.replaceChildren(h('div.card2', {}, h('h4', {}, `${T.rTitle} · ${rep.meta.period}`), h('div.sub.dim', {}, `${T.emp}: ${rep.meta.who} · ${T.created}: ${fmtDate(rep.meta.at, true)}`)),

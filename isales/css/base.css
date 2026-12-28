@@ -1,5 +1,5 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{font-size:min(calc(100vw/150),calc(100vh/78));background:#0c1120;height:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:min(calc(100vw/150),calc(100vh/78));background:#0c1120;height:100%}
 @media (orientation:portrait){html{font-size:calc(100vw/40)}}
 /* tablets held upright: same text size as in landscape (phones keep the 40-column scale) */
 @media (orientation:portrait) and (min-width:600px){html{font-size:calc(100vw/82)}}

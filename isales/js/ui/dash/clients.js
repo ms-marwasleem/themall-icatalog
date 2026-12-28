@@ -8,6 +8,7 @@ import { X } from './strings.js';
 import { dtable } from './table.js';
 import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
+import { mkPeriod, bounds, periodFilter } from './period.js';
 import { phoneCell, confirmChange } from './phonecell.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
 import { whatsappUrl, phoneValid } from '../phone.js';
@@ -15,7 +16,7 @@ import { xlsx, download } from '../xlsx.js';
 import { store, onClients, refresh, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5;
-let fTab = 'list', fRange = 'all', fFrom = '', fTo = '', fStatus = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+let fTab = 'list', CS = mkPeriod('all'), fStatus = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const stColor = k => ({ reserved: '#E2BC70', sold: '#DE5454', available: '#48C484' }[k] || '#9CA2B2');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
@@ -87,7 +88,7 @@ export function clientsPage({ user }) {
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 
   let table = null, lastSig = '';
-  const inRange = c => { if (fRange === 'all') return true; const t0 = fRange === 'd7' ? Date.now() - 7 * DAY : fRange === 'd30' ? Date.now() - 30 * DAY : fFrom ? new Date(fFrom + 'T00:00').getTime() : 0, t1 = fRange === 'custom' && fTo ? new Date(fTo + 'T23:59:59').getTime() : Infinity; return c.created >= t0 && c.created <= t1; };
+  const inRange = c => { const [t0, t1] = bounds(CS); return c.created >= t0 && c.created <= t1; };
   const ranged = () => store.list.filter(inRange);
   const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
   function draw() {
@@ -98,14 +99,12 @@ export function clientsPage({ user }) {
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const bar = h('div.dt-bar.cbar', {}, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add), h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export), isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
-      late.length ? h('button.card2.alert' + (fOverdue ? '.on' : ''), { onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; fRange = 'all'; } draw(); } }, h('b', {}, C.overdue(late.length)), h('i', {}, fOverdue ? C.overdueOn : '›')) : null].filter(Boolean));
+      late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, C.overdue(late.length)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
     if (!table) table = dtable({ cols, rows: visible, onEdit, count: C.count }); else table.refresh();
     const charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;
     const wrap = table.querySelector('.dt-wrap'), sl = wrap?.scrollLeft || 0, stp = wrap?.scrollTop || 0, sc = root.closest('.adm-body'), ot = sc?.scrollTop || 0;
-    const R = X().cl.range, rbtn = k => h('button.pill.sm' + (fRange === k ? '.on' : ''), { onclick: () => { fRange = k; draw(); } }, R[k]);
-    const trange = h('div.trange', {}, h('b', {}, R.title), rbtn('all'), rbtn('d7'), rbtn('d30'), rbtn('custom'),
-      fRange === 'custom' ? [h('label', {}, R.from), h('input.numin.sm', { type: 'date', value: fFrom, onchange: e => { fFrom = e.target.value; draw(); } }), h('label', {}, R.to), h('input.numin.sm', { type: 'date', value: fTo, onchange: e => { fTo = e.target.value; draw(); } })] : null);
+    const trange = periodFilter(CS, draw);
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, rows.length || mine.length ? table : h('div.empty', {}, C.empty)];

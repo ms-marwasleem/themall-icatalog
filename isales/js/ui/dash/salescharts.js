@@ -35,7 +35,7 @@ export function weekPoints(c) {
 /** Horizontal bars (pure HTML, so it prints in the PDF). rows = [{name, v}] */
 export function barChart(rows, { empty } = {}) {
   const T = ST(); if (!rows.length) return h('div.sub.dim', {}, empty || T.none); const max = Math.max(...rows.map(r => r.v)) || 1;
-  return h('div.bars', {}, h('div.bars-u.sub.dim', {}, T.egp), rows.map(r => h('div.bar-r', {}, h('span.bar-n', {}, r.name), h('div.bar-t', {}, h('i', { style: { width: Math.max(2, r.v / max * 100) + '%' } }), h('b.num', {}, money(r.v))))));
+  return h('div.bars', {}, h('div.bars-u.sub.dim', {}, T.egp), rows.map(r => h('div.bar-r', {}, h('span.bar-n', {}, r.name), h('div.bar-t', {}, h('i', { style: { width: Math.max(2, r.v / max * 100) + '%' } }), h('b', {}, money(r.v))))));
 }
 /** Line chart of weekly sales (SVG shapes only; labels are HTML). */
 export function lineChart(pts, { empty } = {}) {
