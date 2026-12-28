@@ -42,9 +42,10 @@ function iconPick(cur, onPick) {
   return btn;
 }
 
-/** Resize an uploaded image (max 1600px) and compress it to WebP (JPEG only if the browser can't encode WebP) before it is stored. */
+/** Resize an uploaded image (max 3840px, never enlarged) and compress it to WebP (JPEG only if the browser can't encode WebP) before it is stored. */
+const MAX_SIDE = 3840; // 4K long edge: sharp on a wall display, still a small WebP file
 const shrink = file => new Promise((ok, no) => { const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const w = c.toDataURL('image/webp', .8); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', .8)); };
+  img.onload = () => { const k = Math.min(1, MAX_SIDE / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const w = c.toDataURL('image/webp', .86); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', .8)); };
   img.onerror = () => { URL.revokeObjectURL(url); no(); }; img.src = url; });
 
 /** Project info that feeds the tool: name, currency, north direction, mall features, nearby places, photos. Admin only. */
