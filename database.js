@@ -388,14 +388,7 @@ const ThaMallDB = (() => {
             })
             .catch(err => console.warn('[SW] Registration failed:', err));
 
-        // Reload the page when a new Service Worker takes control
-        let refreshing = false;
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (refreshing) return;
-            refreshing = true;
-            console.log('[SW] Controller changed. Reloading page...');
-            window.location.reload();
-        });
+        // A new Service Worker taking control no longer reloads at once: updater.js refreshes at a safe moment (screen change / return to the app / idle).
 
         // Listen for data updates from SW (another tab saved)
         navigator.serviceWorker.addEventListener('message', e => {

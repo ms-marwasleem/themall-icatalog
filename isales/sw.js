@@ -1,6 +1,6 @@
 // iSALES service worker: keeps the whole app on the device so it opens offline.
 // Strategy: files are saved on first visit; afterwards they open instantly from the device
-// and are refreshed quietly in the background when online (new version shows on next open).
+// A new deploy changes this file; updater.js (in the page) notices it and refreshes the app at a safe moment.
 // Bump VERSION when you want every device to drop old files at once.
 const VERSION = 'isales-v28';
 const FILES = [
@@ -126,7 +126,7 @@ const FILES = [
 // Shell (page + code + icons) is saved at install so the app opens instantly from the device, with no network wait.
 // Heavy files (photos, plans, fonts, libraries) live in one persistent cache that survives deploys, so an update never re-downloads them.
 // Every deploy changes this file (VERSION = hash), which makes devices fetch the new shell once; the app then opens from the device.
-const SHELL = /^(\.\/|index\.html|manifest\.json|sw\.js|css\/|js\/|icons\/|setup\.html)/;
+const SHELL = /^(\.\/|index\.html|updater\.js|manifest\.json|sw\.js|css\/|js\/|icons\/|setup\.html)/;
 const ASSETS = 'isales-assets-v1';
 const HEAVY = /(^|\/)(assets|vendor)\//;
 self.addEventListener('install', e => {
@@ -162,7 +162,7 @@ self.addEventListener('message', e => {
 // Everything is answered from the device first (instant, works offline); only files not saved yet go to the network.
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
-  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/s/')) return;
+  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname === '/version.json' || u.pathname.startsWith('/s/')) return;
   const heavy = HEAVY.test(u.pathname);
   e.respondWith((async () => {
     const cache = await caches.open(heavy ? ASSETS : VERSION);

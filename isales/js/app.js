@@ -69,6 +69,13 @@ function measureViewport() {
 measureViewport(); addEventListener('resize', measureViewport); addEventListener('orientationchange', () => setTimeout(measureViewport, 300));
 setLang(getLang()); setCurrency(data.project.currency); setFloors(data.project.floors);
 subscribe(render);
+/* Auto-update (see /updater.js): before the page reloads for a new version the working state is kept, then restored, so nothing the employee was doing is lost. */
+{ const KEY = 'isales.resume', UP = () => window.AppUpdater;
+  const keep = ['route', 'floor', 'selected', 'panel', 'planId', 'downPct', 'freq', 'cp', 'shortlist', 'picks', 'cpOpen', 'zoomFloor', 'fstatus', 'fact'];
+  if (UP()) UP().hooks.save = () => { const o = {}; keep.forEach(k => o[k] = state[k]); o.filters = { ...state.filters, acts: [...state.filters.acts] }; o.user = data.user?.id; sessionStorage.setItem(KEY, JSON.stringify(o)); };
+  try { const raw = sessionStorage.getItem(KEY); if (raw) { sessionStorage.removeItem(KEY); const o = JSON.parse(raw);
+    if (data.user && o.user === data.user.id) { const f = o.filters || {}; delete o.user; delete o.filters; Object.assign(state, o, { filters: { ...state.filters, ...f, acts: new Set(f.acts || []) } }); } } } catch (e) {}
+  let lastRoute = state.route; subscribe(() => { if (state.route !== lastRoute) { lastRoute = state.route; UP()?.transition(); } }); }
 import { detectServer, onSyncStatus, syncState } from './sync.js';
 window.addEventListener('isales:syncerror', ev => toast(`⚠️ لم يُحفظ التعديل على الخادم (${ev.detail.status || ''} ${ev.detail.err || ''})`, true));
 window.addEventListener('isales:conflict', ev => notice('تنبيه: تعارض في التعديل', `الوحدة ${ev.detail.codes.join('، ')} تغيّرت من موظف آخر أثناء عملك دون اتصال. لم يُطبَّق تعديلك، وأُرسل إلى المسؤول الأعلى للمراجعة في لوحة التحكم.`));

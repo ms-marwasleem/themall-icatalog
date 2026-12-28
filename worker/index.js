@@ -579,6 +579,10 @@ export default {
     if (url.pathname === '/') return env.ASSETS.fetch(new Request(new URL('/index.html', url), req)); // html_handling is off so .html pages keep their names (the catalog's page navigation relies on them)
     const sm = /^\/s\/([A-Za-z0-9_-]{6,32})$/.exec(url.pathname);
     if (sm && req.method === 'GET') { try { await init(env); } catch (e) {} return sharePage(req, env, sm[1]); }
+    if (url.pathname === '/api/version') { // newest build id of THIS app (written by scripts/build.mjs); apps poll it to auto-update. Not touched by service workers.
+      const r = await env.ASSETS.fetch(new Request(new URL('/version.json', url), { method: 'GET' }));
+      return new Response(r.ok ? await r.text() : '{}', { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       await init(env); await ensureWorkspaces(env);

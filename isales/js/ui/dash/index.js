@@ -28,7 +28,7 @@ export const tabsFor = user => {
   if (user.role === 'manager') return ['overview', 'employees', 'units', ...(user.perms.managePhases ? ['phases'] : []), ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
   return ['units', ...(user.perms.managePhases ? ['phases'] : []), ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
 };
-let lastTab = null;
+let lastTab = (() => { try { return sessionStorage.getItem('isales.dashtab'); } catch (e) { return null; } })();
 /** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */
 const badge = (k, user) => k === 'ppm' ? ppmMissing() : k === 'units' && isAdmin(user) ? unitsIncomplete() : k === 'employees' ? pendingFor(user) : k === 'clients' ? badgeCount(user) : 0;
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
@@ -36,7 +36,7 @@ export function dashboard(user, { nav } = {}) {
   const tabs = tabsFor(user); let tab = tabs.includes(lastTab) ? lastTab : tabs[0];
   const bar = h('div.chips.adm-tabs'), body = h('div.adm-body');
   // The tabs are drawn twice from the same list: a vertical menu under the user card (desktop / tablet) and the original strip on top (portrait phone). CSS shows one of them.
-  const drawBar = () => { const D = dt(), go = k => () => { tab = lastTab = k; draw(); };
+  const drawBar = () => { const D = dt(), go = k => () => { tab = lastTab = k; try { sessionStorage.setItem('isales.dashtab', k); } catch (e) {} draw(); window.AppUpdater?.transition(); };
     bar.replaceChildren(...tabs.map(k => { const n = badge(k, user);
       return h('button.pill' + (tab === k ? '.on' : ''), { onclick: go(k) }, D.tabs[k], n ? h('b.dot', {}, String(n)) : null); }));
     nav?.replaceChildren(...tabs.map(k => { const n = badge(k, user);

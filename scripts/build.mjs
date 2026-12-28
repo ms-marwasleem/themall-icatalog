@@ -12,6 +12,23 @@ mkdirSync('dist/icatalog', { recursive: true });
 for (const f of readdirSync('.')) if (!skipRoot.has(f)) cpSync(f, join('dist/icatalog', f), { recursive: true });
 cpSync('isales', 'dist/isales', { recursive: true, filter: s => !s.endsWith('README.md') });
 
+// Auto-update: one build id per deploy per app. updater.js (injected into the pages) compares it with the server (/api/version -> version.json).
+{
+  const upd = readFileSync('scripts/updater.js', 'utf8');
+  const hashDir = (root, skip) => { const h = createHash('sha1'), walk = d => { for (const f of readdirSync(d).sort()) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (!skip.includes(f)) { h.update(p.slice(root.length)); h.update(readFileSync(p)); } } }; walk(root); return h.digest('hex').slice(0, 10); };
+  const inject = (root, pages) => { for (const f of pages) { const p = join(root, f); if (!existsSync(p)) continue; let t = readFileSync(p, 'utf8'); if (!t.includes('updater.js') && t.includes('</head>')) writeFileSync(p, t.replace('</head>', '<script src="updater.js"></script>\n</head>')); } };
+  const htmlOf = root => readdirSync(root).filter(f => f.endsWith('.html'));
+  for (const [root, pages] of [['dist/icatalog', null], ['dist/isales', ['index.html']]]) {
+    inject(root, pages || htmlOf(root));
+    writeFileSync(join(root, 'updater.js'), upd);                       // placeholder id is still inside: the id is the hash of everything else
+    const id = hashDir(root, ['sw.js', 'version.json', '_headers']);
+    writeFileSync(join(root, 'updater.js'), upd.replace('__BUILD_ID__', id));
+    writeFileSync(join(root, 'version.json'), JSON.stringify({ v: id, t: new Date().toISOString() }));
+    if (root === 'dist/icatalog') { const p = join(root, 'sw.js'); writeFileSync(p, readFileSync(p, 'utf8').replace(/const CACHE_NAME\s*=\s*'[^']*';/, `const CACHE_NAME = 'thamall-${id}';`)); }
+    console.log(root, 'build id', id);
+  }
+}
+
 // iSALES offline: write the exact list of files into sw.js (so no file is ever forgotten or listed by mistake) and a version = hash of all contents (new deploy => devices refresh their saved copy).
 {
   const root = 'dist/isales', all = [], walk = d => { for (const f of readdirSync(d).sort()) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : all.push(p.slice(root.length + 1).split('\\').join('/')); } };
