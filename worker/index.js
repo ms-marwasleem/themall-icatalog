@@ -447,6 +447,20 @@ async function isalesApi(req, env, path) {
     return n ? json({ ok: true }) : json({ err: 'alreadySeeded' }, 409);
   }
 
+  // Emergency recovery of the super admin's login: needs the secret ADMIN_PASSWORD key (same as /setup.html). Only ever touches the super admin (no user name is taken from the request).
+  if (path === 'recover' && req.method === 'POST') {
+    const { key, password } = await req.json().catch(() => ({}));
+    const real = await getKV(env, 'isales'); if (!real) return json({ err: 'notSeeded' }, 503);
+    if (!env.ADMIN_PASSWORD || typeof key !== 'string' || key.length !== env.ADMIN_PASSWORD.length) return json({ err: 'unauthorized' }, 401);
+    let d = 0; for (let i = 0; i < key.length; i++) d |= key.charCodeAt(i) ^ env.ADMIN_PASSWORD.charCodeAt(i);
+    if (d !== 0) return json({ err: 'unauthorized' }, 401);
+    if (typeof password !== 'string' || password.length < 4) return json({ err: 'pwShort' }, 400);
+    const sup = real.doc.users.find(u => u.superAdmin); if (!sup) return json({ err: 'noSuper' }, 404);
+    await setPw(env, sup.id, password);
+    if (!sup.active || sup.mustChange) { sup.active = true; sup.mustChange = false; await putKV(env, 'isales', real.doc, real.rev); }
+    return json({ ok: true, username: sup.username });
+  }
+
   { const m = /^s\/([A-Za-z0-9_-]{6,32})$/.exec(path); if (m && req.method === 'GET') return shareGet(req, env, m[1]); }
 
   if (path === 'login' && req.method === 'POST') {

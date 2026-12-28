@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h, pwWrap } from './dom.js';
 import { t } from '../i18n.js';
 import { latinDigits } from '../core/text.js';
 /** Small modal dialogs: confirm (ok/cancel), notice (ok only) and choice (list of options). Tap outside = cancel. */
@@ -43,7 +43,7 @@ export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } 
     else if (f.type === 'area') el = h('textarea.numin.ta', { placeholder: f.placeholder || '' }, f.value || '');
     else el = h('input.numin', { type: f.type === 'password' ? 'password' : 'text', inputmode: f.type === 'number' ? 'decimal' : null, placeholder: f.placeholder || '', value: f.value ?? '', autocomplete: 'off', dir: f.dir || 'auto' });
     inputs[f.key] = el; el.f = f;
-    return h('div.fld', {}, h('label', {}, f.label), el, f.hint ? h('small', {}, f.hint) : null);
+    return h('div.fld', {}, h('label', {}, f.label), f.type === 'password' ? pwWrap(el) : el, f.hint ? h('small', {}, f.hint) : null);
   });
   const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(latinDigits(el.value).replace(',', '.')) : el.value]; }));
   const submit = () => { const r = onSubmit(read()); if (typeof r === 'string' && r) { errBox.textContent = r; errBox.hidden = false; } else close(); };
