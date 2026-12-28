@@ -9,7 +9,8 @@ import { planSig } from '../share/calc.js';
 import { createShare, setShareChannel, flush, api } from '../sync.js';
 import { choiceDlg, notice } from './dialog.js';
 import { norm } from '../core/text.js';
-import { whatsappUrl, phoneValid } from './phone.js';
+import { effStatus } from '../data/db.js';
+import { whatsappUrl, phoneValid, emailValid, digits, cleanPhoneInput, cleanEmailInput } from './phone.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
 const ctx = () => ({ name: data.project.name, northDeg: data.project.plan?.northDeg || 0, locLabel, discPct: discountPct, thumb: planThumb });
@@ -19,7 +20,7 @@ function sharePayload(client) {
   for (const it of state.shortlist) {
     const u = data.units[it.code], picks = orderedPicks(plansOf(it.code)), totals = {};
     for (const e of picks) { const i = entryInfo(u, e); totals[e.id] = i.q.total; if (e.id !== 'custom') { const p = data.project.plans.find(x => x.id === e.id); if (p) snapPlans[e.id] = planSig(p); } }
-    items.push({ code: it.code, disc: discountPct(it.code), picks }); snap[it.code] = { status: u.status, area: u.area, dims: u.dims, totals };
+    items.push({ code: it.code, disc: discountPct(it.code), picks }); snap[it.code] = { status: effStatus(u), area: u.area, dims: u.dims, totals };
   }
   return { lang: getLang(), items, snap, snapPlans, client };
 }
@@ -37,24 +38,29 @@ export function openComparison() {
     location.href = `mailto:?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(msg + '\n\n' + T.attachNote(fname))}`;
   }
   const cf = { meeting: '', source: '' }, en = getLang() === 'en';
-  const nameIn = h('input.cin', { type: 'text', placeholder: T.cName, autocomplete: 'off', maxlength: 120 }), phoneIn = h('input.cin', { type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: T.cPhone, autocomplete: 'off', maxlength: 30, list: 'cl-phones' }), emailIn = h('input.cin', { type: 'email', inputmode: 'email', dir: 'ltr', placeholder: T.cEmail, autocomplete: 'off', maxlength: 120, list: 'cl-emails' });
-  const phoneDl = h('datalist', { id: 'cl-phones' }), emailDl = h('datalist', { id: 'cl-emails' });
+  const nameIn = h('input.cin', { type: 'text', placeholder: T.cName, autocomplete: 'off', maxlength: 120 }), phoneIn = h('input.cin', { type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: T.cPhone, autocomplete: 'off', maxlength: 30 }), emailIn = h('input.cin', { type: 'email', inputmode: 'email', dir: 'ltr', placeholder: T.cEmail, autocomplete: 'off', maxlength: 120 });
   const pickBtn = navigator.contacts?.select ? h('button.cck', { type: 'button', onclick: async () => { try { const [p] = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: false }); if (!p) return; if (p.name?.[0]) nameIn.value = p.name[0]; if (p.tel?.[0]) phoneIn.value = p.tel[0]; if (p.email?.[0]) emailIn.value = p.email[0]; phoneIn.dispatchEvent(new Event('input')); } catch (e) {} } }, T.cPick) : null;
   const found = h('div.cfound'), pick = (arr, key, val, btns) => { arr[key] = arr[key] === val ? '' : val; btns.forEach(b => b.classList.toggle('on', b.dataset.v === arr[key])); };
   const srcBtns = (db.project.clientSources || []).map(x => h('button.cck', { type: 'button', 'data-v': x.id, role: 'checkbox', onclick: () => pick(cf, 'source', x.id, srcBtns) }, h('i'), x[en ? 'en' : 'ar'] || x.ar));
   const meetKeys = ['office', 'phone'], meetBtns = [[meetKeys[0], T.cOffice], [meetKeys[1], T.cOnPhone]].map(([k, l]) => h('button.cck', { type: 'button', 'data-v': k, role: 'checkbox', onclick: () => pick(cf, 'meeting', k, meetBtns) }, h('i'), l));
   // A phone number that is already registered shows its client name at once (no duplicate record).
-  const sug = h('div.csug'); let names = null, namesAt = 0;
-  const loadNames = async () => { if (!mode.server || (names && Date.now() - namesAt < 60000)) return; const r = await api('/client/names', undefined, 'GET'); if (r.names) { names = r.names; namesAt = Date.now(); fillDl(); } };
-  const fillDl = () => { phoneDl.replaceChildren(...[...new Set(names.flatMap(n => n.phones?.length ? n.phones : [n.phone]).filter(Boolean))].slice(0, 400).map(v => h('option', { value: v }))); emailDl.replaceChildren(...[...new Set(names.flatMap(n => n.emails || []))].slice(0, 400).map(v => h('option', { value: v }))); };
-  const showSug = () => { const q = norm(nameIn.value); sug.replaceChildren(); sug.classList.remove('on'); if (!q || !names) return;
-    const seen = new Set(), hits = names.filter(n => norm(n.name).includes(q) && !seen.has(n.name + '|' + n.phone) && seen.add(n.name + '|' + n.phone)).slice(0, 8); if (!hits.length) return;
-    sug.append(...hits.map(n => h('button.cs' + (n.mine ? '' : '.other'), { type: 'button', onclick: () => { nameIn.value = n.name; phoneIn.value = n.phones?.[0] || n.phone || ''; emailIn.value = n.emails?.[0] || ''; sug.classList.remove('on'); phoneIn.dispatchEvent(new Event('input')); } }, h('b', {}, n.name), h('small', {}, [n.phones?.[0] || n.phone, n.emails?.[0]].filter(Boolean).join(' · '))))); sug.classList.add('on'); };
-  nameIn.addEventListener('focus', () => loadNames().then(showSug)); nameIn.addEventListener('input', () => loadNames().then(showSug));
-  nameIn.addEventListener('blur', () => setTimeout(() => sug.classList.remove('on'), 200));
+  // Typing in ANY of the three boxes (name, phone, email) filters the saved clients; picking one fills all three.
+  const sugs = { name: h('div.csug'), phone: h('div.csug'), email: h('div.csug') }; let names = null, namesAt = 0;
+  const loadNames = async () => { if (!mode.server || (names && Date.now() - namesAt < 60000)) return; const r = await api('/client/names', undefined, 'GET'); if (r.names) { names = r.names; namesAt = Date.now(); } };
+  const phonesOf = n => n.phones?.length ? n.phones : [n.phone].filter(Boolean);
+  const showSug = f => { const box = sugs[f]; box.replaceChildren(); box.classList.remove('on'); if (!names) return;
+    const raw = f === 'name' ? nameIn.value : f === 'phone' ? phoneIn.value : emailIn.value, q = f === 'phone' ? digits(raw) : norm(raw); if (!q || (f === 'phone' && q.length < 2)) return;
+    const ok = n => f === 'name' ? norm(n.name).includes(q) : f === 'phone' ? phonesOf(n).some(p => digits(p).includes(q)) : (n.emails || []).some(e => norm(e).includes(q));
+    const seen = new Set(), hits = names.filter(n => ok(n) && !seen.has(n.name + '|' + (phonesOf(n)[0] || '')) && seen.add(n.name + '|' + (phonesOf(n)[0] || ''))).slice(0, 8); if (!hits.length) return;
+    box.append(...hits.map(n => h('button.cs', { type: 'button', onmousedown: e => e.preventDefault(), onclick: () => { nameIn.value = n.name; phoneIn.value = phonesOf(n)[0] || ''; emailIn.value = n.emails?.[0] || ''; Object.values(sugs).forEach(x => x.classList.remove('on')); filledKey = ''; look(); } }, h('b', {}, n.name), h('small', {}, [phonesOf(n)[0], n.emails?.[0]].filter(Boolean).join(' · '))))); box.classList.add('on'); };
+  for (const [f, el] of [['name', nameIn], ['phone', phoneIn], ['email', emailIn]]) {
+    const run = () => loadNames().then(() => showSug(f)); el.addEventListener('focus', run); el.addEventListener('input', run);
+    el.addEventListener('blur', () => setTimeout(() => sugs[f].classList.remove('on'), 200)); }
+  phoneIn.addEventListener('input', () => { const c = cleanPhoneInput(phoneIn.value); if (c !== phoneIn.value) phoneIn.value = c; });
+  emailIn.addEventListener('input', () => { const c = cleanEmailInput(emailIn.value); if (c !== emailIn.value) emailIn.value = c; });
   let lookT = 0, lookSeq = 0, filledKey = '';
   const look = () => { clearTimeout(lookT); found.textContent = ''; found.className = 'cfound'; const v = phoneIn.value.trim(), em = emailIn.value.trim(), seq = ++lookSeq;
-    if (!mode.server || (v.replace(/\D/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))) return;
+    if (!mode.server || (digits(v).length < 7 && !emailValid(em))) return;
     lookT = setTimeout(async () => { const r = await api('/client/lookup?phone=' + encodeURIComponent(v) + '&email=' + encodeURIComponent(em), undefined, 'GET'); if (seq !== lookSeq) return; if (!r.found) { filledKey = ''; return; }
       // Registered client: fill name / email / source / meeting with the saved values (once per client, so later edits are kept).
       const key = (r.name || '') + '|' + (r.phones?.[0] || '') + '|' + (r.emails?.[0] || '');
@@ -68,7 +74,7 @@ export function openComparison() {
     if (busy.v) return;
     const client = { name: nameIn.value.trim(), phone: phoneIn.value.trim(), email: emailIn.value.trim(), meeting: cf.meeting, source: cf.source };
     if (!client.name) { toast(T.cReqName); nameIn.focus(); return; } if (!client.phone && !client.email) { toast(T.cNeedContact); return; }
-    if (client.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(client.email)) { toast(T.cBadEmail); return; }
+    if (client.email && !emailValid(client.email)) { toast(T.cBadEmail); return; }
     const R = db.project.clientRequired || {}, miss = [['source', T.cSource, client.source], ['meeting', T.cMeeting, client.meeting]].find(([k, , v]) => R[k] && !v);
     if (miss) { toast(T.cReq(miss[1])); return; }
     if (client.phone && !phoneValid(client.phone)) { toast(T.cBadPhone); return; } busy.v = true; const wait = h('div.toast', {}, T.creatingLink); document.body.append(wait);
@@ -98,7 +104,7 @@ export function openComparison() {
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() },
     h('div.sheet', {}, h('header', {}, h('button.sheet-x', { onclick: close, 'aria-label': 'close', html: '✕' }), h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u), false, c)))),
-      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, h('div.cnamew', {}, nameIn, sug), phoneIn, emailIn, phoneDl, emailDl, pickBtn, found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
+      h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, h('div.cnamew', {}, nameIn, sugs.name), h('div.cnamew', {}, phoneIn, sugs.phone), h('div.cnamew', {}, emailIn, sugs.email), pickBtn, found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
   document.body.append(bg);
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   bg.addEventListener('focusin', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) setTimeout(() => { fit(); e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350); });

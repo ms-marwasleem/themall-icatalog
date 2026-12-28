@@ -24,6 +24,8 @@ function migrate(doc) {
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
   { const DEF = { G: { ar: 'الدور الأرضي', en: 'Ground floor' }, '1': { ar: 'الدور الأول', en: 'First floor' } };
     for (const f of P.floors || []) { if (!f.name) f.name = DEF[f.code] || { ar: 'الدور ' + f.code, en: 'Floor ' + f.code }; for (const k of ['restrooms', 'prayer', 'escalators']) if (!(f[k] >= 0)) f[k] = 0; } }
+  if (!Array.isArray(P.phases)) P.phases = [];
+  for (const u of us) if (typeof u.phase !== 'string') u.phase = '';
   if (!P.clientRequired || typeof P.clientRequired !== 'object') P.clientRequired = {};
   if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'سوشيال ميديا', en: 'Social media' }, { id: 'past', ar: 'عميل سابق', en: 'Previous client' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
   /* v2: add «سوشيال ميديا» / «عميل سابق» / «ترشيح» to saved lists once (admin edits afterwards are respected) */
@@ -122,11 +124,15 @@ export const can = (u, what) => {
   if (!u) return false; if (u.role === 'admin') return true;
   const p = u.perms || {};
   if (what.startsWith('status:')) return (p.statuses || []).includes(what.slice(7));
-  return { area: p.editArea, price: p.editPrice, plans: p.managePlans, custom: p.customPlan }[what] === true;
+  return { area: p.editArea, price: p.editPrice, plans: p.managePlans, custom: p.customPlan, phases: p.managePhases }[what] === true;
 };
 export const userById = id => db.users.find(u => u.id === id);
+/** Launch phases (مراحل الطرح): a unit in a CLOSED phase is shown to clients and in the sales tool as reserved (never changes a sold / reserved unit). */
+export const phaseOf = u => (u?.phase && db.project.phases?.find(p => p.id === u.phase)) || null;
+export const heldByPhase = u => { const p = phaseOf(u); return !!(p && !p.open && u.status === 'available'); };
+export const effStatus = u => heldByPhase(u) ? 'reserved' : u.status;
 const log = (actor, action, target, detail) => { db.audit.unshift({ id: uid('a'), at: now(), by: actor?.id || null, byName: actor?.name || '—', action, target: target || '', detail: detail || null }); { const cut = Date.now() - 365 * 864e5; while (db.audit.length > 1000 || (db.audit.length && Date.parse(db.audit[db.audit.length - 1].at) < cut)) db.audit.pop(); } };
-const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+const emailOk = e => /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(e);
 const normU = s => String(s || '').trim().toLowerCase();
 const normE = s => String(s || '').trim().toLowerCase();
 const pwOk = p => typeof p === 'string' && p.length >= 4;
@@ -204,8 +210,8 @@ export function addUser(actor, { name, username, email, role, password }) {
   if (!String(name || '').trim()) return err('nameEmpty'); if (!/^[a-z0-9._-]{3,}$/.test(un)) return err('userBad'); if (db.users.some(x => x.username === un)) return err('userTaken');
   if (em && !emailOk(em)) return err('emailBad'); if (em && emailTaken(em)) return err('emailTaken');
   if (role === 'admin' && !em) return err('adminEmail'); if (!pwOk(password)) return err('pwShort');
-  const perms = role === 'admin' ? { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, maxDiscountPct: 100 }
-    : { statuses: [], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, maxDiscountPct: 0 };
+  const perms = role === 'admin' ? { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, managePhases: true, maxDiscountPct: 100 }
+    : { statuses: [], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, managePhases: false, maxDiscountPct: 0 };
   const u = { id: uid('u'), username: un, password, name: String(name).trim(), email: em, role, active: true, mustChange: true, perms, createdAt: now() };
   db.users.push(u); log(actor, 'user.add', un, { role }); commit(); return ok({ user: u });
 }
@@ -229,7 +235,7 @@ export function deleteUser(actor, id) {
 }
 
 /* ---------------- units ---------------- */
-const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims: () => 'area' };
+const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims: () => 'area', phase: () => 'phases' };
 /** Edit one unit. `baseRev` = the revision the editor saw: if someone else changed the unit meanwhile, the first change wins and this one goes to the higher-up (conflicts). */
 export function updateUnit(actor, code, patch, baseRev) {
   const u = db.units[code]; if (!u) return err('nf');
@@ -238,6 +244,7 @@ export function updateUnit(actor, code, patch, baseRev) {
     if (!FIELD_PERM[k]) return err('badField'); if (!can(actor, FIELD_PERM[k](patch))) return err('denied');
   }
   if ('area' in patch && !(patch.area > 0)) return err('numBad');
+  if ('phase' in patch && patch.phase && !(db.project.phases || []).some(x => x.id === patch.phase)) return err('badField');
   if ('dims' in patch && !(patch.dims[0] > 0 && patch.dims[1] > 0)) return err('numBad');
   if ('status' in patch && !['available', 'reserved', 'sold'].includes(patch.status)) return err('badField');
   if (baseRev != null && baseRev !== u.rev) {
@@ -403,4 +410,34 @@ export function setPhotoHome(actor, id, on) {
 export function logQuote(actor, units, channel) {
   if (!actor) return; const snap = units.map(u => { const l = locById(u.loc); return { code: u.code, floor: u.floor, loc: u.loc, locAr: l?.ar || '', locEn: l?.en || '', acts: [...u.acts], area: u.area }; });
   log(actor, 'quote.send', snap.map(x => x.code).join(' · '), { channel, units: snap }); commit();
+}
+
+/* ---------------- launch phases (مراحل الطرح) ---------------- */
+const phErr = name => !String(name || '').trim() ? 'nameEmpty' : null;
+export function addPhase(actor, { name, codes = [] }) {
+  if (!can(actor, 'phases')) return err('denied'); const e = phErr(name); if (e) return err(e); const nm = String(name).trim();
+  if (db.project.phases.some(x => x.name === nm)) return err('phaseTaken');
+  const ph = { id: uid('ph'), name: nm, open: false }; db.project.phases.push(ph);
+  for (const c of codes) { const u = db.units[c]; if (u) { u.phase = ph.id; u.rev++; } }
+  log(actor, 'phase.add', nm, { codes }); commit(); return ok({ phase: ph });
+}
+export function renamePhase(actor, id, name) {
+  if (!can(actor, 'phases')) return err('denied'); const ph = db.project.phases.find(x => x.id === id); if (!ph) return err('nf'); const e = phErr(name); if (e) return err(e); const nm = String(name).trim();
+  if (db.project.phases.some(x => x.id !== id && x.name === nm)) return err('phaseTaken');
+  const from = ph.name; ph.name = nm; log(actor, 'phase.rename', nm, { from, to: nm }); commit(); return ok();
+}
+export function setPhaseOpen(actor, id, open) {
+  if (!can(actor, 'phases')) return err('denied'); const ph = db.project.phases.find(x => x.id === id); if (!ph) return err('nf');
+  ph.open = !!open; log(actor, open ? 'phase.open' : 'phase.close', ph.name); commit(); return ok();
+}
+/** The phase's units become exactly `codes` (units taken from another phase move; units dropped from this one have no phase). */
+export function setPhaseUnits(actor, id, codes) {
+  if (!can(actor, 'phases')) return err('denied'); const ph = db.project.phases.find(x => x.id === id); if (!ph) return err('nf'); const set = new Set(codes);
+  for (const u of Object.values(db.units)) { const want = set.has(u.code) ? id : (u.phase === id ? '' : u.phase); if (want !== u.phase) { u.phase = want; u.rev++; } }
+  log(actor, 'phase.units', ph.name, { codes: [...set] }); commit(); return ok();
+}
+export function deletePhase(actor, id) {
+  if (!can(actor, 'phases')) return err('denied'); const L = db.project.phases, i = L.findIndex(x => x.id === id); if (i < 0) return err('nf');
+  const [ph] = L.splice(i, 1); for (const u of Object.values(db.units)) if (u.phase === id) { u.phase = ''; u.rev++; }
+  log(actor, 'phase.delete', ph.name); commit(); return ok();
 }

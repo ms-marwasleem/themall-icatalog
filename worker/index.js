@@ -77,6 +77,8 @@ async function readToken(env, req) {
 }
 
 /* ---------- what clients may see ---------- */
+/** Status shown to clients: an available unit of a CLOSED launch phase is shown as reserved. */
+const effSt = (P, u) => { const ph = u.phase && (P.phases || []).find(x => x.id === u.phase); return ph && !ph.open && u.status === 'available' ? 'reserved' : u.status; };
 function publicDoc(doc, rev, ws = 'r') {
   const d = { ...doc, rev, resets: {}, pendingEmail: {}, ws };
   d.users = doc.users.map(({ password, oldPassword, ...u }) => u);
@@ -91,7 +93,7 @@ async function authorize(env, actor, cur, inc) {
     if (!inc.users.some(u => u.role === 'admin' && u.active)) return 'lastAdmin';
     return null;
   }
-  if (!same(inc.project, cur.project)) return 'denied';
+  { const { phases: pa, ...pi } = inc.project, { phases: pb, ...pc } = cur.project; if (!same(pi, pc)) return 'denied'; if (!same(pa || [], pb || []) && !(actor.perms || {}).managePhases) return 'denied'; }
   const byId = new Map(cur.users.map(u => [u.id, u]));
   if (inc.users.length !== cur.users.length) return 'denied';
   for (const u of inc.users) {
@@ -110,9 +112,10 @@ async function authorize(env, actor, cur, inc) {
     const o = cur.units[code]; if (!o) return 'denied';
     if (same(u, o)) continue;
     for (const k of new Set([...Object.keys(u), ...Object.keys(o)])) {
-      if (same(u[k], o[k])) continue;
+      if (same(u[k], o[k]) || (k === 'phase' && !u.phase && !o.phase)) continue;
       if (k === 'status') { if (!(P.statuses || []).includes(u.status)) return 'denied'; }
       else if (k === 'area' || k === 'dims') { if (!P.editArea) return 'denied'; }
+      else if (k === 'phase') { if (!P.managePhases) return 'denied'; }
       else if (!['rev', 'updatedBy', 'updatedAt'].includes(k)) return 'denied';
     }
   }
@@ -161,7 +164,7 @@ async function shareGet(req, env, id) {
   if (since === live.rev && q.get('o') !== '1') return json({ unchanged: true, rev: live.rev });
   const share = JSON.parse(row.data), P = live.doc.project, codes = share.items.map(i => i.code);
   const units = {}, pre = new Set();
-  for (const c of codes) { const u = live.doc.units[c]; if (u) { units[c] = { floor: u.floor, loc: u.loc, area: u.area, dims: u.dims, status: u.status, acts: u.acts }; pre.add(u.floor + '|' + u.loc + '|'); } }
+  for (const c of codes) { const u = live.doc.units[c]; if (u) { units[c] = { floor: u.floor, loc: u.loc, area: u.area, dims: u.dims, status: effSt(live.doc.project, u), acts: u.acts }; pre.add(u.floor + '|' + u.loc + '|'); } }
   const ppm = {}; for (const [k, v] of Object.entries(P.ppm || {})) if ([...pre].some(x => k.startsWith(x))) ppm[k] = v;
   const project = { name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
   return json({ share, now: { project, units }, rev: live.rev });
@@ -215,7 +218,7 @@ const canEditClient = (a, c) => true;
 const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
 const CL_COLS = 'id, uid, name, phone, email, phones, emails, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen';
 const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
-const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e), cleanEmail = v => clean(v, 120).toLowerCase();
+const emailOk = e => /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(e), cleanEmail = v => clean(v, 120).toLowerCase();
 const lj = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
 const splitList = v => (Array.isArray(v) ? v : String(v || '').split(/[,،;\n]+/)).map(x => String(x).trim()).filter(Boolean);
 /** Main number/e-mail first, then the others, no repeats. */
@@ -329,7 +332,7 @@ async function clientApi(req, env, actor, path, ws) {
    Test data is rebuilt from the real document at the top of every hour (cron) and whenever the super admin asks.
    The real document is the reference: whatever the super admin changes becomes what the test side is reset to. */
 const TEST_PW = { tadmin: 'admin', temployee: 'employee', tsales: 'sales' }; // public demo logins given to people who try the tools
-const FULL_PERMS = { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, maxDiscountPct: 100 };
+const FULL_PERMS = { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, managePhases: true, maxDiscountPct: 100 };
 let ensured = false;
 /** One-time (idempotent) set-up: mark the super admin, move the old "employee" account to the test side, create the test document. */
 async function ensureWorkspaces(env) {
@@ -347,7 +350,7 @@ async function ensureWorkspaces(env) {
   }
   { // add the extra demo sales rep (mixed permissions) to an existing demo template
     const tr = await getKV(env, 'test_tpl');
-    if (tr && !tr.doc.users.some(u => u.id === 'tsales')) {
+    if (tr && !tr.doc.users.some(u => u.id === 'tsales') && !(tr.doc.removed || []).includes('tsales')) {
       tr.doc.users.push({ id: 'tsales', username: 'sales', name: 'Sales Rep', email: '', role: 'rep', active: true, mustChange: false, perms: { statuses: ['available', 'reserved'], editArea: true, editPrice: false, managePlans: false, customPlan: true, viewClients: true, maxDiscountPct: 5 } });
       tr.doc.pw.tsales = await hashPw(TEST_PW.tsales);
       if (await putKV(env, 'test_tpl', tr.doc, tr.rev) != null) await resetTest(env);
@@ -368,14 +371,24 @@ async function ensureWorkspaces(env) {
 async function resetTest(env) {
   const real = await getKV(env, 'isales'), tplR = await getKV(env, 'test_tpl'); if (!real || !tplR) return false;
   const tpl = tplR.doc, d = JSON.parse(JSON.stringify(real.doc)), old = await getKV(env, 'isales_t');
-  d.users = tpl.users.map(u => ({ ...JSON.parse(JSON.stringify(u)), createdAt: Date.now() }));
-  d.audit = []; d.discounts = []; d.conflicts = []; d.resets = {}; d.pendingEmail = {}; delete d.ws;
+  // The test side is a full copy of the real data (units, plans, activity log, quotes, clients). The super admin's own work is shown as the demo admin's;
+  // the real employees stay as names only (no usable login: their user names are replaced).
+  const SUP = (real.doc.users.find(u => u.superAdmin) || {}).id, adminName = (tpl.users.find(u => u.id === 'tadmin') || {}).name || 'Admin', who = id => id === SUP ? 'tadmin' : id;
+  const staff = real.doc.users.filter(u => !u.superAdmin).map(u => { const c = JSON.parse(JSON.stringify(u)); delete c.password; delete c.oldPassword; return { ...c, username: 'x_' + u.id, email: '', mustChange: false }; });
+  d.users = [...tpl.users.map(u => ({ ...JSON.parse(JSON.stringify(u)), createdAt: Date.now() })), ...staff];
+  const fix = a => ({ ...a, by: who(a.by), byName: a.by === SUP ? adminName : a.byName });
+  d.audit = (real.doc.audit || []).map(fix); d.discounts = (real.doc.discounts || []).map(x => x.by ? { ...x, by: who(x.by) } : x);
+  d.conflicts = (real.doc.conflicts || []).map(c => ({ ...c, by: who(c.by), byName: c.by === SUP ? adminName : c.byName })); d.resets = {}; d.pendingEmail = {}; delete d.ws;
   const rev = (old?.rev || 0) + 1;
   await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, rev) VALUES (?, ?, ?)').bind('isales_t', JSON.stringify(d), rev).run();
-  for (const u of old?.doc.users || []) if (!tpl.users.some(x => x.id === u.id)) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
+  const realIds = new Set(real.doc.users.map(u => u.id));
+  for (const u of old?.doc.users || []) if (!tpl.users.some(x => x.id === u.id) && !realIds.has(u.id)) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
   for (const u of tpl.users) await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(u.id, tpl.pw[u.id].hash, tpl.pw[u.id].salt).run();
-  await env.DB.batch([env.DB.prepare("DELETE FROM shares WHERE ws = 't'"), env.DB.prepare("DELETE FROM clients WHERE ws = 't'")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM shares WHERE ws = 't'"), env.DB.prepare("DELETE FROM clients WHERE ws = 't'"),
+    env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, phones, emails, pkeys) SELECT 'cT' || id, CASE uid WHEN ?1 THEN 'tadmin' ELSE uid END, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, replace(events, '\"by\":\"' || ?1 || '\"', '\"by\":\"tadmin\"'), created, updated, sold_at, seen, 't', phones, emails, pkeys FROM clients WHERE ws = 'r'").bind(SUP || ''),
+    env.DB.prepare("INSERT INTO shares (id, created, expires, uid, n, codes, ch, opens, first_open, last_open, data, client_id, cname, cphone, ws) SELECT 'x' || id, created, expires, CASE uid WHEN ?1 THEN 'tadmin' ELSE uid END, n, codes, ch, opens, first_open, last_open, data, CASE WHEN client_id IS NULL OR client_id = '' THEN client_id ELSE 'cT' || client_id END, cname, cphone, 't' FROM shares WHERE ws = 'r'").bind(SUP || '')]);
   docCache.t = { rev: -1, doc: null };
+  { const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM shares WHERE ws = 't') + (SELECT COUNT(*) FROM clients WHERE ws = 't') n").first(); tpl.copied = c?.n || 0; }
   tpl.lastReset = Date.now(); tpl.lastRev = rev; await putKV(env, 'test_tpl', tpl, tplR.rev);
   return true;
 }
@@ -466,6 +479,12 @@ async function isalesApi(req, env, path) {
     if (!isSuper) return json({ err: 'denied' }, 403); const t = await getKV(env, 'test_tpl'); const now = Date.now();
     return json({ users: t?.doc.users.map(u => ({ id: u.id, username: u.username, name: u.name, role: u.role })) || [], lastReset: t?.doc.lastReset || 0, next: Math.ceil((now + 1) / 36e5) * 36e5 });
   }
+  if (path === 'test/del' && req.method === 'POST') {
+    if (!isSuper) return json({ err: 'denied' }, 403); const { uid } = await req.json().catch(() => ({})); const t = await getKV(env, 'test_tpl'); const u = t?.doc.users.find(x => x.id === uid);
+    if (!u) return json({ err: 'nf' }, 404); if (u.role === 'admin' && t.doc.users.filter(x => x.role === 'admin').length < 2) return json({ err: 'lastAdmin' }, 400);
+    t.doc.users = t.doc.users.filter(x => x.id !== uid); delete t.doc.pw[uid]; (t.doc.removed ||= []).push(uid);
+    if (await putKV(env, 'test_tpl', t.doc, t.rev) == null) return json({ err: 'stale' }, 409); await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(uid).run(); await resetTest(env); return json({ ok: true });
+  }
   if (path === 'test/reset' && req.method === 'POST') { if (!isSuper) return json({ err: 'denied' }, 403); await resetTest(env); return json({ ok: true }); }
   if (path === 'test/pw' && req.method === 'POST') {
     if (!isSuper) return json({ err: 'denied' }, 403); const { uid, password } = await req.json().catch(() => ({}));
@@ -496,7 +515,7 @@ async function isalesApi(req, env, path) {
     try { await syncClientsWithUnits(env, cur.doc, doc, ws); } catch (e) { console.error('client sync', e); }
     // the super admin changed the reference: if nobody touched the test copy since its last reset, update it right away (otherwise at the top of the next hour)
     if (isSuper) { try { const t = await getKV(env, 'test_tpl'), tv = await getKV(env, 'isales_t'), used = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM shares WHERE ws = 't') + (SELECT COUNT(*) FROM clients WHERE ws = 't') n").first();
-      if (t && tv && t.doc.lastRev === tv.rev && !used.n) await resetTest(env); } catch (e) { console.error('auto reset', e); } }
+      if (t && tv && t.doc.lastRev === tv.rev && used.n === (t.doc.copied || 0)) await resetTest(env); } catch (e) { console.error('auto reset', e); } }
     return json({ ok: true, rev: next, doc: publicDoc(now.doc, next, ws) });
   }
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
@@ -537,7 +556,7 @@ function fromDashboard(base, sales, ws = 'r') {
     const position = posOf(u), old = (base.units || {})[code] || {};
     if (!positions.includes(position)) positions.push(position);
     const categories = (u.acts || []).map(a => ACT_AR[a] || a); categories.forEach(c => cats.add(c));
-    units[code] = { ...old, code, area: u.area, dims: Array.isArray(u.dims) && u.dims[0] > 0 && u.dims[1] > 0 ? u.dims : undefined, position, status: STATUS_AR[u.status] || old.status, categories: categories.length ? categories : (old.categories || []) };
+    units[code] = { ...old, code, area: u.area, dims: Array.isArray(u.dims) && u.dims[0] > 0 && u.dims[1] > 0 ? u.dims : undefined, position, status: STATUS_AR[effSt(P, u)] || old.status, categories: categories.length ? categories : (old.categories || []) };
     prices[position] ||= {};
     for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
   }

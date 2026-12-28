@@ -1,5 +1,6 @@
 import { h, s, countTo } from './dom.js';
-import { homePhotos, autoCount } from '../data/db.js';
+import { homePhotos, autoCount, effStatus } from '../data/db.js';
+
 import { icon } from './icons.js';
 import { t, getLang } from '../i18n.js';
 import { locLabel } from './planinfo.js';
@@ -87,12 +88,12 @@ export function floors(content) {
   const plan = {}; let sig = '';
   const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, filters, planWrap), panel = h('div.panel'); let letters = h('div');
   content.append(h('div.screen-wrap', {}, panel, letters, stage));
-  const match = u => (!state.fstatus || u.status === state.fstatus) && (!state.fact || u.acts.includes(state.fact));
+  const match = u => (!state.fstatus || effStatus(u) === state.fstatus) && (!state.fact || u.acts.includes(state.fact));
   const toggle = (k, v) => set({ [k]: state[k] === v ? null : v, selected: null, panel: 'floor' });
   function drawFilters(us) {
     const T = t(), acts = [...new Set(us.flatMap(u => u.acts))];
     filters.replaceChildren(
-      h('div.fline', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => u.status === k).length))))),
+      h('div.fline', {}, ['available', 'reserved', 'sold'].map(k => h('button.fb.st-' + k + (state.fstatus === k ? '.on' : ''), { onclick: () => toggle('fstatus', k) }, h('i.dot'), h('span', {}, T.fst[k]), h('b.num', {}, String(us.filter(u => effStatus(u) === k).length))))),
       acts.length ? h('div.fline', {}, acts.map(a => h('button.fb' + (state.fact === a ? '.on' : ''), { onclick: () => toggle('fact', a) }, h('span', {}, T.actNames[a] || a)))) : null);
   }
   /** landscape: the filter rows start exactly where the ruler starts (its inline-start edge) */
@@ -179,7 +180,7 @@ export function calc(content) {
       const tile = [...tilesEl.children].find(x => x._f === data.units[picked].floor); if (!tile) return;
       const u = data.units[picked], T = t(), rc = await tile._pv.rect(picked, stage);
       const inS = inShortlist(picked);
-      bubble = h('div.bubble', { style: { visibility: 'hidden' } }, h('div.bh', {}, h('b.num', {}, picked), h('span.status-badge.st-' + u.status, {}, T[u.status])),
+      bubble = h('div.bubble', { style: { visibility: 'hidden' } }, h('div.bh', {}, h('b.num', {}, picked), h('span.status-badge.st-' + effStatus(u), {}, T[effStatus(u)])),
         h('div.bl', {}, `${u.area} ${T.m2} · ${locLabel(u)}`), h('div.bp', {}, money(listPrice(u))), h('div.bl', {}, u.acts.map(a => T.actNames[a]).join(' · ')),
         h('button.btn' + (inS ? '.danger' : '.primary'), { onclick: () => { toggleShort(picked); paint(); } }, inS ? T.removeShort : T.addShort));
       stage.append(bubble);
@@ -192,7 +193,7 @@ export function calc(content) {
       Object.assign(bubble.style, { left: bx + 'px', top: by + 'px', visibility: '' });
     }
   }
-  redraw(); return { update() { /* keep local state; refresh on live data change */ if (sig !== t().home + JSON.stringify(Object.values(data.units).map(u => u.status))) { sig = t().home + JSON.stringify(Object.values(data.units).map(u => u.status)); redraw(); } } };
+  redraw(); return { update() { /* keep local state; refresh on live data change */ if (sig !== t().home + JSON.stringify(Object.values(data.units).map(u => effStatus(u)))) { sig = t().home + JSON.stringify(Object.values(data.units).map(u => effStatus(u))); redraw(); } } };
 }
 export { shortlistPanel };
 export { account } from './account.js';

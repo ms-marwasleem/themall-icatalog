@@ -1,5 +1,6 @@
 import { s, h } from './dom.js';
 import { data } from '../store.js';
+import { effStatus } from '../data/db.js';
 import { getLang, t } from '../i18n.js';
 
 import { COLORS, drawPlanThumb, geoKey } from './planThumb.js';
@@ -26,26 +27,26 @@ function marks(vx, vy, vw, vh) {
   /* Streets are named relative to the mall (front / back / its right / its left, seen when facing the front from outside); map them onto the plan sides. */
   const MAP = { bottom: { bottom: 'front', top: 'back', right: 'right', left: 'left' }, top: { top: 'front', bottom: 'back', left: 'right', right: 'left' }, left: { left: 'front', right: 'back', bottom: 'right', top: 'left' }, right: { right: 'front', left: 'back', top: 'right', bottom: 'left' } }[side] || {};
   const st = {}; for (const sd of ['top', 'bottom', 'left', 'right']) st[sd] = st0[MAP[sd]] || {};
-  const pad = sd => (sd === side ? 155 : 112), P = { top: pad('top'), bottom: pad('bottom'), left: pad('left'), right: pad('right') };
+  const pad = sd => (sd === side ? 240 : 175), P = { top: pad('top'), bottom: pad('bottom'), left: pad('left'), right: pad('right') };
   const view = [vx - P.left, vy - P.top, vw + P.left + P.right, vh + P.top + P.bottom];
-  const node = s('g', { class: 'pmarks', fill: '#9CC8F2', stroke: 'none', opacity: .75 }), FS = 34, COL = '#9CC8F2';
-  const txt = (cls, x, y, str, rot) => s('text', { class: 'pm-t ' + cls, x, y, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 300, fill: COL, direction: cls === 'lg-ar' ? 'rtl' : 'ltr', ...(rot ? { transform: `rotate(${rot} ${x} ${y})` } : {}) }, document.createTextNode(str));
+  const node = s('g', { class: 'pmarks', fill: '#9CC8F2', stroke: 'none', opacity: .95 }), FS = 54, COL = '#9CC8F2';
+  const txt = (cls, x, y, str, rot) => s('text', { class: 'pm-t ' + cls, x, y, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 400, fill: COL, direction: cls === 'lg-ar' ? 'rtl' : 'ltr', ...(rot ? { transform: `rotate(${rot} ${x} ${y})` } : {}) }, document.createTextNode(str));
   const both = (x, y, ar, en, rot) => [txt('lg-ar', x, y, ar, rot), txt('lg-en', x, y, en, rot)];
   const cx = vx + vw / 2, cy = vy + vh / 2;
   for (const sd of ['top', 'bottom', 'left', 'right']) {
-    const front = sd === side, nm = st[sd] || {}, far = front ? 85 : 45, v = { top: -1, bottom: 1, left: -1, right: 1 }[sd], horiz = sd === 'top' || sd === 'bottom';
-    const o = v * far, o2 = v * (far + 34), o3 = v * 44;
+    const front = sd === side, nm = st[sd] || {}, far = front ? 130 : 70, v = { top: -1, bottom: 1, left: -1, right: 1 }[sd], horiz = sd === 'top' || sd === 'bottom';
+    const o = v * far, o2 = v * (far + 56), o3 = v * 70;
     const ln = horiz ? s('line', { x1: vx + vw * .05, x2: vx + vw * .95, y1: (v > 0 ? vy + vh : vy) + o, y2: (v > 0 ? vy + vh : vy) + o, stroke: COL, 'stroke-width': 2.4, 'stroke-dasharray': '14 9', 'stroke-linecap': 'round', opacity: .6 })
       : s('line', { y1: vy + vh * .05, y2: vy + vh * .95, x1: (v > 0 ? vx + vw : vx) + o, x2: (v > 0 ? vx + vw : vx) + o, stroke: COL, 'stroke-width': 2.4, 'stroke-dasharray': '14 9', 'stroke-linecap': 'round', opacity: .6 });
     node.append(ln);
     if (horiz) {
       const base = v > 0 ? vy + vh : vy;
-      if (front) node.append(...both(cx, base + o3 + (v > 0 ? 8 : -2), 'واجهة المول', 'Mall front'));
-      if (nm.ar || nm.en) node.append(...both(cx, base + o2 + (v > 0 ? 12 : -4), nm.ar || nm.en, nm.en || nm.ar));
+      if (front) node.append(...both(cx, base + o3 + (v > 0 ? 12 : -3), 'واجهة المول', 'Mall front'));
+      if (nm.ar || nm.en) node.append(...both(cx, base + o2 + (v > 0 ? 18 : -6), nm.ar || nm.en, nm.en || nm.ar));
     } else {
       const base = v > 0 ? vx + vw : vx, rot = v > 0 ? 90 : -90;
-      if (front) node.append(...both(base + o3 + (v > 0 ? 8 : -2), cy, 'واجهة المول', 'Mall front', rot));
-      if (nm.ar || nm.en) node.append(...both(base + o2 + (v > 0 ? 12 : -4), cy, nm.ar || nm.en, nm.en || nm.ar, rot));
+      if (front) node.append(...both(base + o3 + (v > 0 ? 12 : -3), cy, 'واجهة المول', 'Mall front', rot));
+      if (nm.ar || nm.en) node.append(...both(base + o2 + (v > 0 ? 18 : -6), cy, nm.ar || nm.en, nm.en || nm.ar, rot));
     }
   }
   return { view, node };
@@ -74,8 +75,8 @@ export function planView(floor, opts = {}) {
     for (const [code, n] of Object.entries(nodes)) {
       const u = data.units[code], st = styleFor(u);
       if (!st) { n.rect.style.opacity = 0; n.grp.classList.remove('sel'); continue; }
-      n.rect.setAttribute('fill', COLORS[u.status]); n.rect.style.opacity = st.opacity;
-      n.grp.classList.toggle('sel', !!st.selected); n.grp.style.setProperty('--glow', COLORS[u.status]);
+      n.rect.setAttribute('fill', COLORS[effStatus(u)]); n.rect.style.opacity = st.opacity;
+      n.grp.classList.toggle('sel', !!st.selected); n.grp.style.setProperty('--glow', COLORS[effStatus(u)]);
       if (st.selected) svg.append(n.grp); // bring to front
     }
   }
@@ -114,9 +115,9 @@ export function miniPlan(unit) {
   return s('svg', { class: 'thumb', viewBox: `${vx} ${vy} ${vw} ${vh}` },
     s('defs', {}, s('mask', { id, style: 'mask-type:alpha' }, s('image', { href: `assets/plans/${unit.code}.png`, x: m.x, y: m.y, width: m.w, height: m.h }))),
     s('image', { href: `assets/plan-bg/${gk}.webp`, x: g.bg.x, y: g.bg.y, width: g.bg.w, height: g.bg.h }),
-    s('rect', { x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#${id})`, fill: COLORS[unit.status] }),
+    s('rect', { x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#${id})`, fill: COLORS[effStatus(unit)] }),
     s('circle', { cx: m.x + m.w / 2, cy: m.y + m.h / 2, r: Math.max(m.w, m.h) * .62, fill: 'none', stroke: '#E2BC70', 'stroke-width': 16 }));
 }
 
 /** Flat PNG thumbnail (data URL) of a unit on its floor, drawn with canvas (used by the PDF, where SVG <image> can't load files). */
-export const planThumb = (unit, w = 700) => drawPlanThumb(unit, { geometry: data.geometry, plan: data.project.plan, lang: getLang(), w });
+export const planThumb = (unit, w = 700) => drawPlanThumb({ ...unit, status: effStatus(unit) }, { geometry: data.geometry, plan: data.project.plan, lang: getLang(), w });

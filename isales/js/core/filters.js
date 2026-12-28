@@ -1,8 +1,9 @@
 import { listPrice } from './pricing.js';
+import { effStatus } from '../data/db.js';
 /** Calculator filter. Empty set / null = "all". Only available units are returned. */
 export function filterUnits(units, f, plans) {
   return Object.values(units).filter(u => {
-    if (u.status !== 'available') return false;
+    if (effStatus(u) !== 'available') return false;
     const p = listPrice(u); if (!(p > 0)) return false;
     if (p < f.price[0] || p > f.price[1]) return false;
     if (u.area < f.area[0] || u.area > f.area[1]) return false;

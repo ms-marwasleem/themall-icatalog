@@ -14,18 +14,19 @@ import { pendingFor } from './approvals.js';
 import { profile } from './profile.js';
 import { linksPage } from './links.js';
 import { clientsPage } from './clients.js';
+import { phasesPage } from './phases.js';
 import { reportsPage } from './reports.js';
 import { statsPage } from './stats.js';
 import { getLang } from '../../i18n.js';
 import { icon } from '../icons.js';
 import { badgeCount, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, links: linksPage, clients: clientsPage, reports: reportsPage, stats: statsPage, profile };
+const PAGES = { overview, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, reports: reportsPage, stats: statsPage, profile };
 /** Tabs per role. Admin has everything; managers see their team's work; reps see units, requests and their account. */
 export const tabsFor = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'plans', 'custom', 'project', 'links', 'clients', 'reports'];
-  if (user.role === 'manager') return ['overview', 'employees', 'units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
-  return ['units', ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
+  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'locations', 'phases', 'plans', 'custom', 'project', 'links', 'clients', 'reports'];
+  if (user.role === 'manager') return ['overview', 'employees', 'units', ...(user.perms.managePhases ? ['phases'] : []), ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
+  return ['units', ...(user.perms.managePhases ? ['phases'] : []), ...(user.perms.editPrice ? ['ppm'] : []), ...(user.perms.managePlans ? ['plans'] : []), 'links', 'clients', 'reports'];
 };
 let lastTab = null;
 /** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */

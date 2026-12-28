@@ -27,7 +27,7 @@ const D = {
     fst: { available: 'متاح', reserved: 'محجوز', sold: 'مباع' }, unitStatuses: 'حالات الوحدات', actsAvail: 'النشاطات المتاحة',
     customPlan: 'عمل خطة مخصصة', customShort: 'مخصصة', customTitle: 'خطة مخصصة', backPlans: 'رجوع للخطط', yearsLbl: 'عدد السنوات', freqLbl: 'نظام القسط', extraLbl: 'دفعة إضافية', extraAmt: 'قيمة الدفعة', none: 'بدون',
     extraKind: { yearly: 'سنوية', semi: 'نصف سنوية', quarterly: 'ربع سنوية' }, extraN: (n, k, a) => `${n} دفعة ${k} × ${Math.round(a).toLocaleString('en-US')}`,
-    account: 'حسابي', roleName: { manager: 'مدير مبيعات', admin: 'مدير النظام', rep: 'مندوب مبيعات' }, statusPerm: 'صلاحية تغيير حالة الوحدات', changeStatus: 'تغيير حالة الوحدات', changeHint: 'غيّر الحالة من هنا فقط، تفاديًا لأي تغيير بالخطأ أثناء العرض على العميل.',
+    account: 'حسابي', roleName: { manager: 'مدير مبيعات', admin: 'المدير العام', rep: 'مندوب مبيعات', sys: 'مدير النظام' }, statusPerm: 'صلاحية تغيير حالة الوحدات', changeStatus: 'تغيير حالة الوحدات', changeHint: 'غيّر الحالة من هنا فقط، تفاديًا لأي تغيير بالخطأ أثناء العرض على العميل.',
     allowedSt: 'مسموح لك', maxDisc: 'أقصى خصم', customPerm: 'الخطة المخصصة', yes: 'متاحة', no: 'غير متاحة',
     newClient: 'عميل جديد', resetTitle: 'بدء عميل جديد؟', resetMsg: 'سيتم مسح المختارة والحاسبة وكل الاختيارات الحالية.', resetOk: 'مسح وبدء من جديد', cancel: 'إلغاء',
     pickPlans: 'خطط السداد المناسبة للعميل', onePlanMin: 'يجب اختيار خطة واحدة على الأقل', addPlan: 'إضافة الخطة للمختارة', planUnit: 'وحدة', perFreq: 'القسط',
@@ -36,8 +36,8 @@ const D = {
     confirmStatusTitle: 'تأكيد تغيير الحالة', confirmStatusMsg: (c, a, b) => `ستتغير حالة الوحدة ${c} من «${a}» إلى «${b}». هل أنت متأكد؟`,
     confirmAreaTitle: 'تأكيد تغيير المساحة', confirmAreaMsg: (c, a, b) => `ستتغير مساحة الوحدة ${c} من ${a} م² إلى ${b} م². هل أنت متأكد؟`,
     areaPerm: 'صلاحية تعديل المساحة', units_: 'الوحدات', logout: 'تسجيل خروج', login: 'تسجيل الدخول', username: 'اسم المستخدم', password: 'كلمة المرور', loginBad: 'اسم المستخدم أو كلمة المرور غير صحيحة', loginTitle: 'دخول الموظفين',
-    adminDash: 'لوحة مدير النظام', tabEmployees: 'الموظفين', tabPlans: 'الخطط', tabUnits: 'الوحدات', defaultPlan: 'الخطة الافتراضية', defaultPlanHint: 'الخطة التي تظهر أولًا لأي وحدة جديدة.', isDefault: 'افتراضية',
-    permStatuses: 'حالات مسموح بتغييرها', permCustom: 'الخطة المخصصة', permArea: 'تعديل المساحة', maxDiscount: 'أقصى خصم %', roleAdmin: 'مدير النظام', roleManager_: 'مدير مبيعات', roleRep: 'مندوب مبيعات', plansSummary: 'الخطط المسجلة', hideComp: 'المختارة فارغة',
+    adminDash: 'لوحة المدير العام', tabEmployees: 'الموظفين', tabPlans: 'الخطط', tabUnits: 'الوحدات', defaultPlan: 'الخطة الافتراضية', defaultPlanHint: 'الخطة التي تظهر أولًا لأي وحدة جديدة.', isDefault: 'افتراضية',
+    permStatuses: 'حالات مسموح بتغييرها', permCustom: 'الخطة المخصصة', permArea: 'تعديل المساحة', maxDiscount: 'أقصى خصم %', roleAdmin: 'المدير العام', roleManager_: 'مدير مبيعات', roleRep: 'مندوب مبيعات', plansSummary: 'الخطط المسجلة', hideComp: 'المختارة فارغة',
     feats: ['منطقة ألعاب', 'مصلى', 'جراج 300 عربية', 'نافورة راقصة'], lm: { mosque: 'مسجد الرحمن', school: 'مدرسة التميز', metro: 'محطة المترو', hospital: 'مستشفى السلام', club: 'نادي الشمس' }
   },
   en: {
@@ -68,7 +68,7 @@ const D = {
     fst: { available: 'Available', reserved: 'Reserved', sold: 'Sold' }, unitStatuses: 'Unit status', actsAvail: 'Available activities',
     customPlan: 'Build custom plan', customShort: 'Custom', customTitle: 'Custom plan', backPlans: 'Back to plans', yearsLbl: 'Years', freqLbl: 'Installment frequency', extraLbl: 'Extra payment', extraAmt: 'Payment amount', none: 'None',
     extraKind: { yearly: 'yearly', semi: 'semi-annual', quarterly: 'quarterly' }, extraN: (n, k, a) => `${n} ${k} × ${Math.round(a).toLocaleString('en-US')}`,
-    account: 'My account', roleName: { manager: 'Sales manager', admin: 'Admin', rep: 'Sales rep' }, statusPerm: 'Unit status permission', changeStatus: 'Change unit status', changeHint: 'Change status here only, so nothing changes by accident while presenting to a client.',
+    account: 'My account', roleName: { manager: 'Sales manager', admin: 'General manager', rep: 'Sales rep', sys: 'System admin' }, statusPerm: 'Unit status permission', changeStatus: 'Change unit status', changeHint: 'Change status here only, so nothing changes by accident while presenting to a client.',
     allowedSt: 'Allowed', maxDisc: 'Max discount', customPerm: 'Custom plan', yes: 'Available', no: 'Not available',
     newClient: 'New client', resetTitle: 'Start a new client?', resetMsg: 'This clears the shortlist, the calculator and all current choices.', resetOk: 'Clear and start over', cancel: 'Cancel',
     pickPlans: 'Payment plans for the client', onePlanMin: 'Keep at least one plan', addPlan: 'Add plan to shortlist', planUnit: 'Unit', perFreq: 'Installment',
