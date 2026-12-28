@@ -29,6 +29,7 @@ const PRECACHE_ASSETS = [
     './nav.js',
     './developer.css',
     './database.js',
+    './updater.js',
     './manifest.json',
     './g-floor.html',
     './1st-floor.html',
@@ -68,6 +69,7 @@ const CRITICAL_ASSETS = [
     './nav.css',
     './nav.js',
     './database.js',
+    './updater.js',
     './data.json',
     './manifest.json',
     './assets/images/malllogo.webp'
@@ -165,7 +167,7 @@ self.addEventListener('fetch', event => {
     // DATA requests (data.json or API) — Network First + Cache Busting
     // NOTE: the constants above are './x' (relative), but url.pathname is '/x' — compare real paths, else the match never fires
     // and /api/data fell into cacheFirst (pathname fallback => stale statuses forever).
-    if (url.pathname.startsWith('/api/')) return; // live data: never touch it, always straight to the network (no-store from the worker)
+    if (url.pathname.startsWith('/api/') || url.pathname === '/version.json') return; // live data: never touch it, always straight to the network (no-store from the worker)
     if (url.pathname === '/data.json') {
         event.respondWith(networkFirst(event.request, true));
         return;

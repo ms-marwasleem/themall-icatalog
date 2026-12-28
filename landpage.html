@@ -660,13 +660,7 @@
                 })
                 .catch(function(e) { console.warn('[SW] Failed:', e); });
 
-            // Handle auto-reload when new SW takes control
-            let refreshing = false;
-            navigator.serviceWorker.addEventListener('controllerchange', function() {
-                if (refreshing) return;
-                refreshing = true;
-                window.location.reload();
-            });
+            // New versions are applied by updater.js at a safe moment (no forced reload here).
         }
     </script>
 <script src="track.js" defer></script>
