@@ -332,6 +332,8 @@
     <!-- Navigation -->
     <script src="global.js"></script>
     <script src="nav.js"></script>
+    <script src="database.js"></script>
+    <script src="dash-pages.js"></script>
     
     <script>
         // config:mallImages
@@ -470,6 +472,14 @@
         grid.addEventListener('wheel', (e) => {
             e.preventDefault();
             grid.scrollLeft += e.deltaY;
+        });
+
+        // The feature icons come from the dashboard (project features of the home page). Without dashboard data the built-in list above stays.
+        DashPages.start(project => {
+            const list = (project.highlights || []).filter(x => x && (x.n > 0 || x.n === 0));
+            if (!list.length) return;
+            const sect = document.querySelector('.features-section'); if (sect) sect.style.display = '';
+            grid.innerHTML = list.map(x => `<div class="feature-item"><svg class="feat-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${DashPages.ICONS[x.icon] || DashPages.ICONS.star}</svg><span class="feat-text">${DashPages.AR(x.n)} ${DashPages.esc(DashPages.nm(x))}</span></div>`).join('');
         });
 
     </script>

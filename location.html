@@ -322,6 +322,26 @@
         }
 
 
+        /* ── Map + nearby places from the dashboard (same behaviour as iSALES: tap a place, a route is drawn with distance and time) ── */
+        .dash-map { position: absolute; top: 0; bottom: 0; left: 0; right: calc(7vw + clamp(260px, 22vw, 320px)); z-index: 3; overflow: hidden; display: none; }
+        .dash-map.on { display: block; }
+        .dash-map .dm-img { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(0.7) contrast(1.1); }
+        .dash-map svg.dm-route { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .dash-map .dm-line { fill: none; stroke: var(--accent-color); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(223,168,67,.8)); stroke-dasharray: var(--len, 200); stroke-dashoffset: var(--len, 200); animation: dmDraw 1.3s ease forwards; }
+        @keyframes dmDraw { to { stroke-dashoffset: 0; } }
+        .dash-map .dm-pin { position: absolute; transform: translate(-50%, -100%); text-align: center; z-index: 3; pointer-events: none; }
+        .dash-map .dm-pin .c { width: clamp(34px, 5vmin, 54px); height: clamp(34px, 5vmin, 54px); border-radius: 50%; border: 3px solid var(--accent-color); background: #0b1d33 center/cover; box-shadow: 0 0 20px rgba(223,168,67,.5); margin: 0 auto; }
+        .dash-map .dm-pin span { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 14px; background: rgba(3,8,33,.85); border: 1px solid var(--accent-color); color: var(--accent-color); font-family: 'Outfit', sans-serif; letter-spacing: 2px; font-size: clamp(.55rem, 1.1vmin, .75rem); }
+        .dash-map .dm-lm { position: absolute; transform: translate(-50%, -50%); z-index: 2; text-align: center; background: none; border: 0; cursor: pointer; font-family: var(--font-arabic); transition: transform .3s; }
+        .dash-map .dm-lm .ic { width: clamp(24px, 3.6vmin, 38px); height: clamp(24px, 3.6vmin, 38px); border-radius: 50%; background: rgba(3,8,33,.85); border: 1px solid #c9d1e3; display: grid; place-items: center; margin: 0 auto; color: #c9d1e3; }
+        .dash-map .dm-lm .ic svg { width: 55%; height: 55%; }
+        .dash-map .dm-lm.on .ic { border-color: var(--accent-color); color: var(--accent-color); transform: scale(1.15); }
+        .dash-map .dm-lm span { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 12px; background: rgba(3,8,33,.8); font-size: clamp(.55rem, 1.1vmin, .75rem); color: #e6e9f2; white-space: nowrap; }
+        .dash-map .dm-dist { position: absolute; z-index: 4; padding: 6px 14px; border-radius: 12px; background: #0b1230; border: 1px solid var(--accent-color); color: var(--accent-color); font-family: var(--font-arabic); font-size: clamp(.7rem, 1.4vmin, .9rem); white-space: nowrap; transform: translate(-50%, -160%); animation: fadeInUp .4s 1.1s ease both; }
+        .slider-item.pl { cursor: pointer; background: none; border: 0; font: inherit; }
+        .slider-item.pl.on .slider-icon-svg, .slider-item.pl.on .slider-main-text { color: var(--accent-color); opacity: 1; }
+        .slider-item.pl .slider-icon-svg { fill: none; stroke: currentColor; }
+
     </style>
 </head>
 <body class="theme-dark">
@@ -330,6 +350,9 @@
         <div class="map-bg">
             <img data-config-src="mallMapPath" src="assets/images/Mall-Location-Map.webp" alt="Mall Location Map" class="map-image">
         </div>
+
+        <!-- Map with the dashboard's places around the mall -->
+        <div class="dash-map" id="dashMap"></div>
 
         <!-- Standalone Mall Logo (Relocated) -->
         <img data-config-src="mallLogoPath" src="assets/images/malllogo.webp" alt="Mall Logo" class="mall-logo">
@@ -366,6 +389,8 @@
 
     <script src="global.js"></script>
     <script src="nav.js"></script>
+    <script src="database.js"></script>
+    <script src="dash-pages.js"></script>
     <script>
         // config:locationFeatures
         const locationFeatures = [
@@ -542,6 +567,34 @@
                 sliderInner.appendChild(group2);
             }
         });
+
+        // Map + places from the dashboard. Without dashboard data the built-in map and bar above stay.
+        (function () {
+            let sel = null, proj = null;
+            const map = document.getElementById('dashMap'), bar = document.getElementById('sliderScroll'), E = DashPages.esc, AR = DashPages.AR;
+            const dt = l => `${AR(l.km)} كم · ${AR(l.min)} دقائق بالسيارة`;
+            function draw() {
+                const p = proj, pin = p.mapPin || { x: 50, y: 50 }, lms = (p.landmarks || []).filter(l => l && l.x != null), lm = lms.find(l => l.id === sel);
+                map.classList.add('on');
+                const hideBase = document.querySelector('.map-bg'); if (hideBase) hideBase.style.display = 'none';
+                let route = '';
+                if (lm) { const mx = (pin.x + lm.x) / 2 + (lm.y - pin.y) * .15, my = (pin.y + lm.y) / 2 - (lm.x - pin.x) * .15;
+                    route = `<svg class="dm-route" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="dm-line" style="--len:6000" vector-effect="non-scaling-stroke" d="M${pin.x} ${pin.y} Q${mx} ${my} ${lm.x} ${lm.y}"/></svg>`; }
+                map.innerHTML = `<div class="dm-img" style="background-image:url('${E(p.mapImage || 'assets/images/dash-map.webp')}')"></div>${route}` +
+                    lms.map(l => `<button class="dm-lm${l.id === sel ? ' on' : ''}" data-id="${E(l.id)}" style="left:${l.x}%;top:${l.y}%"><div class="ic">${DashPages.svg(l.kind || 'pin')}</div><span>${E(DashPages.nm(l))}</span></button>`).join('') +
+                    `<div class="dm-pin" style="left:${pin.x}%;top:${pin.y}%"><div class="c" style="background-image:url('assets/images/MallCoverImage.webp')"></div><span>${E(p.name || 'THE MALL')}</span></div>` +
+                    (lm ? `<div class="dm-dist" style="left:${lm.x}%;top:${lm.y}%">${dt(lm)}</div>` : '');
+                map.querySelectorAll('.dm-lm').forEach(b => b.onclick = () => { sel = b.dataset.id; draw(); });
+                const d = map.querySelector('.dm-dist');
+                if (d) requestAnimationFrame(() => { const W = map.clientWidth, H = map.clientHeight, w = d.offsetWidth, h = d.offsetHeight, m = 6;
+                    d.style.transform = 'none'; d.style.left = Math.max(m, Math.min(d.offsetLeft - w / 2, W - w - m)) + 'px'; d.style.top = Math.max(m, Math.min(d.offsetTop - h - 14, H - h - m)) + 'px'; });
+                // the bottom bar lists the same places: tap one to draw its route
+                if (bar && lms.length) bar.innerHTML = '<div class="slider-group">' + lms.map(l => `<button class="slider-item pl${l.id === sel ? ' on' : ''}" data-id="${E(l.id)}"><svg class="slider-icon-svg" viewBox="0 0 24 24" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${DashPages.ICONS[l.kind || 'pin'] || DashPages.ICONS.pin}</svg><span class="slider-main-text">${E(DashPages.nm(l))}</span><span class="slider-sub-text">${dt(l)}</span></button>`).join('') + '</div>';
+                const sb = document.querySelector('.bottom-slider-bar'); if (sb && lms.length) sb.style.display = '';
+                if (bar) bar.querySelectorAll('.pl').forEach(b => b.onclick = () => { sel = b.dataset.id; draw(); });
+            }
+            DashPages.start(p => { if (!p.landmarks || !p.landmarks.length) return; proj = p; if (sel && !p.landmarks.some(l => l.id === sel)) sel = null; draw(); });
+        })();
 
         // Drag to scroll for slider bar
         const slider = document.getElementById('sliderScroll').parentElement;

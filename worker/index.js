@@ -709,7 +709,11 @@ function fromDashboard(base, sales, ws = 'r') {
     prices[position] ||= {};
     for (const p of plans) { const v = +P.ppm?.[`${u.floor}|${u.loc}|${p.id}`]; if (v > 0) prices[position][p.id] = v; }
   }
-  return { ...base, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}` };
+  // what the mall + location pages of iCATALOG show (features, places, map): the same project data as iSALES
+  const LM_AR = { mosque: 'مسجد الرحمن', school: 'مدرسة التميز', metro: 'محطة المترو', hospital: 'مستشفى السلام', club: 'نادي الشمس' };
+  const project = { name: P.name, mapImage: P.mapImage || null, mapPin: P.mapPin || { x: 50, y: 50 }, landmarks: (P.landmarks || []).map(l => l.name ? l : { ...l, name: { ar: LM_AR[l.id] || l.id } }),
+    highlights: (P.highlights || []).map(x => x.id === 'units' && !x.manual ? { ...x, n: Object.keys(sales.doc.units).length } : x) };
+  return { ...base, project, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}` };
 }
 
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
