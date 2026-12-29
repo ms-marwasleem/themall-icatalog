@@ -269,7 +269,8 @@ async function shareGet(req, env, id) {
   const units = {}, pre = new Set();
   for (const c of codes) { const u = live.doc.units[c]; if (u) { units[c] = { floor: u.floor, loc: u.loc, area: u.area, dims: u.dims, status: effSt(live.doc.project, u), acts: u.acts }; pre.add(u.floor + '|' + u.loc + '|'); } }
   const ppm = {}; for (const [k, v] of Object.entries(P.ppm || {})) if ([...pre].some(x => k.startsWith(x))) ppm[k] = v;
-  const project = { name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
+  const photoSrc = v => typeof v !== 'string' ? null : /^assets\/photos\/(cover|\d+)\.webp$/.test(v) ? (v.includes('cover') ? 'assets/images/MallCoverImage.webp' : v.replace('assets/photos/', 'assets/images/Mall_images/')) : /^\/img\//.test(v) ? v : null; // the built-in iSALES pictures are the same files iCATALOG already has
+  const project = { photos: (P.photos || []).map(x => photoSrc(x.src)).filter(Boolean), name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
   return json({ share, now: { project, units }, rev: live.rev });
 }
 async function shareCreate(req, env, actor, cur, ws) {
@@ -713,22 +714,21 @@ function fromDashboard(base, sales, ws = 'r') {
   const LM_AR = { mosque: 'مسجد الرحمن', school: 'مدرسة التميز', metro: 'محطة المترو', hospital: 'مستشفى السلام', club: 'نادي الشمس' };
   const project = { name: P.name, mapImage: P.mapImage || null, mapPin: P.mapPin || { x: 50, y: 50 }, landmarks: (P.landmarks || []).map(l => l.name ? l : { ...l, name: { ar: LM_AR[l.id] || l.id } }),
     highlights: (P.highlights || []).map(x => x.id === 'units' && !x.manual ? { ...x, n: Object.keys(sales.doc.units).length } : x) };
-  return { ...base, project, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}` };
+  return { ...base, project, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}.p1` };
 }
 
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
 let icCache = { key: '', body: '', etag: '' };
 async function icatalogGet(req, env) {
   // Same answer for every visitor until the data changes: look only at the revisions (3 rows), rebuild only when one moved, and answer 304 when the page already has this version.
-  const { results: rv } = await env.DB.prepare("SELECT k, rev FROM kv WHERE k IN ('icatalog', 'isales', 'isales_t')").all();
-  const rev = Object.fromEntries(rv.map(r => [r.k, r.rev])), key = `${rev.icatalog ?? 'x'}|${rev.isales ?? 'x'}|${rev.isales_t ?? 'x'}`;
+  const { results: rv } = await env.DB.prepare("SELECT k, rev FROM kv WHERE k IN ('icatalog', 'isales')").all();
+  const rev = Object.fromEntries(rv.map(r => [r.k, r.rev])), key = `${rev.icatalog ?? 'x'}|${rev.isales ?? 'x'}`;
   if (icCache.key !== key) {
     let base = (await getKV(env, 'icatalog'))?.doc;
     if (!base) { const r = await env.ASSETS.fetch(new URL('/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
-    // the public catalog shows the TEST copy when there is one (what people trying the test accounts edit); otherwise the real data
-    const test = rev.isales_t != null ? await getKV(env, 'isales_t') : null;
-    const sales = test || await getKV(env, 'isales');
-    if (sales) base = fromDashboard(base, sales, test ? 't' : 'r');
+    // the public catalog always reads the company's REAL dashboard data (same document iSALES uses); the test workspace (demo accounts) is separate and never shown here
+    const sales = await getKV(env, 'isales');
+    if (sales) base = fromDashboard(base, sales, 'r');
     icCache = { key, body: JSON.stringify(base), etag: '"' + key + '"' };
   }
   const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'ETag': icCache.etag };
