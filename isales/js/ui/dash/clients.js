@@ -39,14 +39,32 @@ export function clientsPage({ user }) {
     v => { if (!v.name.trim()) return D.errors.nameEmpty; if (!v.phone.trim() && !v.email.trim()) return D.errors.contactEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; if (v.email.trim() && !emailValid(v.email.trim())) return D.errors.emailBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
   const transferDlg = c => formDlg(C.transferTitle, [{ key: 'to', label: C.transferTo, type: 'select', options: db.users.filter(u => u.active && !u.superAdmin && u.id !== c.uid).map(u => ({ value: u.id, label: u.name })), value: '' }],
     v => { if (!v.to) return D.errors.nameEmpty; transferClient(user, c, v.to).then(r => toastRes(r, C.transferOk)); }, { okLabel: C.transfer, note: C.transferNote });
-  const timelineDlg = async c => {
-    const box = h('div.tl', {}, h('div.sub.dim', {}, C.load)); formDlg(`${C.timeline} · ${c.name || c.phone}`, [{ key: 'x', type: 'info', label: '', value: box }], null, { cancelLabel: D.close });
-    const r = await clientEvents(c.id); if (!r.events) { box.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
-    const E = C.ev, items = r.events.map(e => ({ at: e.at, by: e.by, text: ({ created: () => E.created, call: () => E.call(e.n), note: () => E.note + (e.text ? ': ' + e.text : ''), status: () => E.status(C.st[e.from] || e.from, C.st[e.to] || e.to), auto: () => e.open ? E.autoOpen(C.st[e.to] || e.to) : E.auto(C.st[e.to] || e.to, e.unit), follow: () => E.follow + (e.at2 ? ' · ' + fmtDate(e.at2) : ''), transfer: () => E.transfer(e.from, e.to), meet: () => E.meet + ': ' + (C.meetT[e.to] || ''), unit: () => E.unit(e.code), unlink: () => E.unlink(e.code, e.from ? C.st[e.from] : '', e.to ? C.st[e.to] : '') })[e.t]?.() || e.t }));
+  /** The client's dated history, oldest first: what each employee did (calls, notes, status changes, quotes sent), what the client did (opened a quote) and what happened by itself. */
+  const history = r => { const E = C.ev, items = r.events.map(e => ({ at: e.at, by: e.by === 'iCATALOG' ? '' : e.by, text: ({ created: () => E.created, call: () => E.call(e.n), note: () => E.note + (e.text ? ': ' + e.text : ''), status: () => E.status(C.st[e.from] || e.from, C.st[e.to] || e.to), auto: () => e.open ? E.autoOpen(C.st[e.to] || e.to) : E.auto(C.st[e.to] || e.to, e.unit), follow: () => E.follow + (e.at2 ? ' · ' + fmtDate(e.at2) : ''), transfer: () => E.transfer(e.from, e.to), meet: () => E.meet + ': ' + (C.meetT[e.to] || ''), unit: () => E.unit(e.code), inq: () => E.inq, unlink: () => E.unlink(e.code, e.from ? C.st[e.from] : '', e.to ? C.st[e.to] : '') })[e.t]?.() || e.t }));
     for (const s of r.shares) { items.push({ at: s.created, by: nm(s.uid), id: s.id, text: E.quote(s.n, s.ch ? S.chs[s.ch] : '') + ' · ' + s.codes.map(k => k + (db.units[k] ? ' (' + stName(db.units[k].status) + ')' : '')).join(' ') }); if (s.first_open) items.push({ at: s.first_open, by: '', text: s.opens > 1 ? E.opened2(s.opens) : E.opened }); }
-    items.sort((a, b) => a.at - b.at);
-    box.replaceChildren(...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)]));
+    return items.sort((a, b) => a.at - b.at); };
+  const hcache = new Map(); // client id -> { stamp, r }: the history is fetched once per change, not on every redraw
+  const loadHistory = async c => { const h0 = hcache.get(c.id); if (h0 && h0.stamp === c.updated) return h0.r; const r = await clientEvents(c.id); if (r.events) hcache.set(c.id, { stamp: c.updated, r }); return r; };
+  /** The full card of one client: data, units of interest, quotes sent and the dated follow-up history with the employee of every step. */
+  const clientCard = async c => {
+    const box = h('div.ccard', {}, h('div.sub.dim', {}, C.load)); formDlg(c.name || c.phone, [{ key: 'x', type: 'info', label: '', value: box }], null, { cancelLabel: D.close });
+    const r = await loadHistory(c); if (!r.events) { box.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
+    const items = history(r), row = (l, v) => h('div.prow2', {}, h('span.dim', {}, l), h('b', {}, v || '—')), codes = unitList(c);
+    box.replaceChildren(
+      h('div.cc-head', {}, h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, c.origin === 'catalog' ? 'iCATALOG' : C.viaStaff), sourceName(c.source) ? h('span.pill.sm', {}, sourceName(c.source)) : null),
+      row(C.phone, (c.phones || [c.phone]).filter(Boolean).join('، ')), row(C.email, (c.emails || [c.email]).filter(Boolean).join('، ')), row(C.meet, C.meetT[c.meeting || '']), row(C.staffCol, (c.staff || []).map(nm).join('، ')),
+      h('h5', {}, C.interest), h('div.uchips', {}, ...(codes.length ? codes.map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])),
+      h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('a.pill.sm', { href: '/s/' + sh.id + '?view=1', target: '_blank', rel: 'noopener' }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
+      h('h5', {}, C.timeline), h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)])));
   };
+  /** "Employee" column: one name, or "more than one employee" with an arrow that opens, under the row, every employee with the dates of what he did. */
+  const openStaff = new Set();
+  const staffCell = c => { const ids = c.staff || [];
+    if (ids.length <= 1) return h('span', {}, ids.length ? nm(ids[0]) : '—');
+    const on = openStaff.has(c.id), box = h('div.stf-list', {});
+    if (on) loadHistory(c).then(r => { if (!r.events || !box.isConnected) return; const by = new Map(); for (const i of history(r)) { if (!i.by) continue; (by.get(i.by) || by.set(i.by, []).get(i.by)).push(i); }
+      box.replaceChildren(...[...by].map(([name, list]) => h('div.stf', {}, h('b', {}, name + ' · ' + C.stfN(list.length)), ...list.map(i => h('small', {}, h('bdi', {}, fmtDate(i.at, true)), ' — ' + i.text))))); });
+    return h('div.stf-cell', {}, h('button.stf-btn' + (on ? '.on' : ''), { type: 'button', 'aria-expanded': String(on), onclick: () => { on ? openStaff.delete(c.id) : openStaff.add(c.id); draw(); } }, C.moreStaff, h('i', {}, '▾')), on ? box : null); };
   const sourcesDlg = () => { let list = (db.project.clientSources || []).map(s => ({ ...s }));
     const box = h('div.srcs'), paint = () => box.replaceChildren(...list.map((s, i) => h('div.srow', {}, h('input.numin.sm', { value: s.ar, placeholder: C.source + ' (ar)', onchange: e => { s.ar = e.target.value; } }), h('input.numin.sm', { value: s.en, dir: 'ltr', placeholder: 'English', onchange: e => { s.en = e.target.value; } }), h('button.pill.sm.danger', { onclick: () => { list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 's' + Math.random().toString(36).slice(2, 7), ar: '', en: '' }); paint(); } }, '+ ' + C.srcAdd)); paint();
     formDlg(C.sources, [{ key: 'x', type: 'info', label: '', value: box }], () => { import('../../data/db.js').then(m => { const r = m.saveClientSources(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.srcIntro }); };
@@ -73,9 +91,10 @@ export function clientsPage({ user }) {
     { key: 'emails', label: C.emailsX, type: 'text', get: c => (c.emails || []).slice(1).join('، '), editable: canEdit, ph: C.listHint, dir: 'ltr', w: '18rem' },
     { key: 'ch', label: C.ch, type: 'ro', get: c => S.chs[c.last_ch || ''] || '—', fopts: () => ['wa', 'mail', 'other', 'copy'].filter(k => S.chs[k]).map(k => ({ value: k, label: S.chs[k] })), w: '9rem' },
     { key: 'meet', label: C.meet, type: 'select', get: c => c.meeting || '', editable: canEdit, options: meetOpts, w: '9rem' },
+    { key: 'origin', label: en ? 'Registered via' : 'قناة التسجيل', type: 'ro', get: c => c.origin === 'catalog' ? 'iCATALOG' : en ? 'iSALES (employee)' : 'iSALES (موظف)', fopts: () => [{ value: 'iCATALOG', label: 'iCATALOG' }, { value: en ? 'iSALES (employee)' : 'iSALES (موظف)', label: en ? 'iSALES (employee)' : 'iSALES (موظف)' }], w: '10rem' },
     { key: 'source', label: C.source, type: 'select', get: c => c.source || '', editable: canEdit, options: srcOpts, w: '10rem' },
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, ftext: c => c.unit || '', render: unitCell, w: '9rem' },
-    { key: 'senders', label: C.senders, type: 'ro', get: c => (c.senders || []).map(nm).join('، ') || '—', w: '13rem' },
+    { key: 'staff', label: C.staffCol, type: 'node', sort: c => (c.staff || []).length, ftext: c => (c.staff || []).map(nm).join(' '), fopts: () => [...new Set(store.list.flatMap(c => c.staff || []))].map(id => ({ value: nm(id), label: nm(id) })), fmatch: (c, f) => (c.staff || []).map(nm).includes(f), w: '14rem', render: staffCell },
     { key: 'offers', label: C.offers, type: 'ro', w: '9rem' },
     { key: 'sent', label: C.sentUnits, type: 'node', sort: c => c.units_n, ftext: c => unitList(c).join(' '), w: '22rem', render: c => h('div.uchips', {}, ...(unitList(c).length ? unitList(c).map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])) },
     { key: 'gap', label: C.open, type: 'ro', get: c => dur(c.gap), sort: c => c.gap ?? 1e15, w: '9rem' },
@@ -84,7 +103,7 @@ export function clientsPage({ user }) {
     { key: 'follow', label: C.follow, type: 'node', sort: c => c.follow || 1e15, ftext: c => c.follow ? fmtDate(c.follow) : '', render: followCell, w: '14rem' },
     { key: 'notes', label: C.notes, type: 'text', editable: canEdit, w: '22rem', ph: '—' },
     { key: 'act', label: C.actions, type: 'node', nofilter: true, w: '30rem', render: c => h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, c.phone ? h('a.pill.sm.wa', { href: whatsappUrl(c.phone), target: '_blank', rel: 'noopener' }, C.wa) : null,
-      h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), perm(user, 'transferClients') && (c.uid === user.id || all) ? h('button.pill.sm', { onclick: () => transferDlg(c) }, C.transfer) : null, perm(user, 'deleteClients') ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) }
+      h('button.pill.sm', { onclick: () => clientCard(c) }, C.timeline), perm(user, 'transferClients') && (c.uid === user.id || all) ? h('button.pill.sm', { onclick: () => transferDlg(c) }, C.transfer) : null, perm(user, 'deleteClients') ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) }
   ];
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 

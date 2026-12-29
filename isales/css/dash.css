@@ -384,3 +384,11 @@ table.dt th{line-height:1.9}
 
 /* unit beside a number in dashboard tables (م² / م) */
 .dcu{display:flex;align-items:center;gap:.35rem}.dcu input.dc{flex:1;min-width:0}.dunit{color:var(--muted,rgba(var(--ov),.6));font-size:.85em;white-space:nowrap;margin-inline-start:.3rem}.dcu .dunit{margin:0}
+/* client card + "more than one employee" cell */
+.ccard{display:flex;flex-direction:column;gap:.6rem;max-height:70vh;overflow:auto;padding-inline-end:.4rem}
+.ccard h5{margin:.9rem 0 .2rem;color:var(--gold);font-weight:600}
+.cc-head{display:flex;flex-wrap:wrap;gap:.4rem}
+.stf-btn{display:inline-flex;align-items:center;gap:.4rem;background:transparent;border:1px solid var(--line,rgba(255,255,255,.2));color:inherit;border-radius:99px;padding:.2rem .7rem;font:inherit;cursor:pointer}
+.stf-btn i{font-style:normal;transition:transform .2s}.stf-btn.on i{transform:rotate(180deg)}
+.stf-list{display:flex;flex-direction:column;gap:.7rem;margin-top:.6rem;min-width:16rem;white-space:normal}
+.stf b{display:block}.stf small{display:block;opacity:.75;margin-top:.15rem;line-height:1.5}
