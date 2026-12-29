@@ -435,7 +435,9 @@
         const heroBg = document.getElementById('heroBg');
         const thumbBar = document.getElementById('thumbsScroll');
 
-        mallImages.forEach((imgSrc, idx) => {
+        function buildGallery(images) {
+        thumbBar.innerHTML = ''; if (images[0]) { hero.src = images[0]; resetZoom(); }
+        images.forEach((imgSrc, idx) => {
             const wrapper = document.createElement('div');
             wrapper.className = 'thumb-wrapper' + (idx === 0 ? ' active' : '');
             wrapper.innerHTML = `<img src="${imgSrc}" class="thumb-img" alt="Mall Photo ${idx+1}">`;
@@ -457,6 +459,8 @@
             });
             thumbBar.appendChild(wrapper);
         });
+        }
+        buildGallery(mallImages);
 
         // Ken Burns Effect Logic
         function resetZoom() {
@@ -477,6 +481,7 @@
         // The feature icons come from the dashboard (project features of the home page). Without dashboard data the built-in list above stays.
         DashPages.start(project => {
             const list = (project.highlights || []).filter(x => x && (x.n > 0 || x.n === 0));
+            if (project.photos && project.photos.length) buildGallery(project.photos); // gallery = the dashboard's project photos
             if (!list.length) return;
             const sect = document.querySelector('.features-section'); if (sect) sect.style.display = '';
             grid.innerHTML = list.map(x => `<div class="feature-item"><svg class="feat-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${DashPages.ICONS[x.icon] || DashPages.ICONS.star}</svg><span class="feat-text">${DashPages.AR(x.n)} ${DashPages.esc(DashPages.nm(x))}</span></div>`).join('');
