@@ -70,12 +70,11 @@ table.dt th{background:var(--sa);z-index:4}
   .panel .fl.sl > label{grid-area:l}.panel .fl.sl > :nth-child(2){grid-area:s}
   .panel .fl.sl > .tiny{grid-area:v;text-align:left;direction:ltr;font-size:var(--fs-s);white-space:nowrap}
   [dir=rtl] .panel .fl.sl > .tiny{justify-self:end}[dir=ltr] .panel .fl.sl > .tiny{justify-self:start}
-  /* dashboard: its area reaches down over the bottom tool row (those tools move into the user card) */
-  .app.is-acc .logo-s,.app.is-acc .btools{display:none}
-  .app.is-acc .bottom{grid-template-columns:1fr;row-gap:0}
-  .acc-tools{display:flex;gap:.8rem;justify-content:flex-start;flex-wrap:wrap;grid-column:1/-1}
-  .acc-side:not(.open) .acc-tools{display:none}
-  .acc-side .inst-entry-wrap{display:none!important}      /* the big download button is gone from the card on phones; the icon is in .acc-tools */
+  /* dashboard: its area reaches down over the main nav row and ends just above the bottom tool row (logo + download/theme/refresh/language) */
+  .app.is-acc .bottom .nav{display:none}
+  .app.is-acc .bottom{row-gap:0}
+  .acc-tools{display:none!important}
+  .acc-side .inst-entry-wrap{display:none!important}
   /* dashboard controls at chip size */
   .pfilter .pill.sm{height:var(--pill-h);font-size:var(--fs-s);padding:0 .9rem}.pfilter .dsel{height:var(--pill-h);font-size:var(--fs-s)}
   .pfilter .pf-t{font-size:var(--fs-s)}
