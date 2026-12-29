@@ -9,8 +9,49 @@
   --gold:#E2BC70; --gold-dark:#B08C4A; --teal:#56C8B0;
   --st-available:#48C484; --st-sold:#DE5454; --st-reserved:#9CA2B2;
   --plan-floor:#F7F4ED;
+  --ov:255,255,255; --chrome:18,24,40; --shd:0,0,0; --gold-rgb:226,188,112; --glass:28,36,60;
+  --sa:#1b2440; --sb:#161e38; --sc:#0f1a2e; --sd:#1a2238; --se:#1f2a48; --sf:#161D30; --page:#0c1120;
+  --text-hi:#fff; --on-gold:#1a2034; --danger-text:#ff9a9a; --glow-a:rgba(84,112,186,.16); --map-f:saturate(.7) brightness(.55) contrast(1.1); --map-v:rgba(20,27,46,.35); --plan-sh:rgba(0,0,0,.5);
+  color-scheme:dark; --mark:#9CC8F2;
   --unit-idle:.22; --unit-match:.5; --unit-selected:1;
   --r-panel:2rem; --r-btn:1.2rem; --r-nav:2.2rem;
   --font-ui:'Alexandria','Segoe UI',system-ui,sans-serif; --font-display:'Marcellus',serif;
   --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;
 }
+
+/* Theme 2: gold (warm brown glass + orange-gold accent, from the reference photos) */
+:root[data-theme=gold]{
+  --bg-top:#3B2A1B; --bg-bottom:#1F1510;
+  --panel:rgba(40,28,19,.93); --panel-solid:#2A1E14; --panel-border:rgba(255,226,180,.2);
+  --card:#35261A; --line:rgba(255,226,180,.16);
+  --btn:#3C2B1D; --btn-border:rgba(255,226,180,.32); --primary:#A8691C;
+  --nav-bg:rgba(32,22,15,.93); --nav-active:#4A3321;
+  --text:#F6ECDD; --text-2:#C3AE93; --text-3:#9B8870; --silver:#D4BFA0;
+  --gold:#F2A63B; --gold-dark:#C98622; --teal:#6FCDB4;
+  --ov:255,226,180; --chrome:32,22,15; --shd:6,3,0; --gold-rgb:242,166,59; --glass:46,31,20;
+  --sa:#3A2A1C; --sb:#33241A; --sc:#2D2016; --sd:#35261A; --se:#40301F; --sf:#2A1E14; --page:#1A110C;
+  --on-gold:#2A1A06; --danger-text:#FFA58F; --glow-a:rgba(242,166,59,.14);
+  --map-f:sepia(.35) saturate(.8) brightness(.58) contrast(1.1); --map-v:rgba(40,24,10,.35); --plan-sh:rgba(10,4,0,.55);
+}
+/* Theme 3: light (white) */
+:root[data-theme=light]{
+  --bg-top:#F6F7FB; --bg-bottom:#E6EAF2;
+  --panel:rgba(255,255,255,.95); --panel-solid:#FFFFFF; --panel-border:rgba(25,35,70,.16);
+  --card:#FFFFFF; --line:rgba(25,35,70,.13);
+  --btn:#FFFFFF; --btn-border:rgba(25,35,70,.28); --primary:#3F5CA8;
+  --nav-bg:rgba(255,255,255,.95); --nav-active:#E3E9F8;
+  --text:#1B2236; --text-2:#4E5870; --text-3:#6F7890; --silver:#4E5870;
+  --gold:#8F6410; --gold-dark:#7A560C; --teal:#17806C;
+  --st-available:#1E9A5A; --st-sold:#D03F3F; --st-reserved:#7D8396;
+  --ov:25,35,70; --chrome:255,255,255; --shd:40,50,90; --gold-rgb:143,100,16; --glass:28,36,60;
+  --sa:#EAEEF6; --sb:#F1F3F9; --sc:#EDF0F7; --sd:#EAEEF6; --se:#FFFFFF; --sf:#FFFFFF; --page:#E6EAF2;
+  --text-hi:#0F172A; --on-gold:#FFFFFF; --danger-text:#B3261E; --glow-a:rgba(63,92,168,.10);
+  --map-f:saturate(.9) brightness(.95) contrast(1.02); --map-v:rgba(255,255,255,.12); --plan-sh:rgba(30,40,80,.25);
+  color-scheme:light; --mark:#1F5E9C;
+}
+/* Areas drawn over photos keep light-on-dark colours in the light theme */
+:root[data-theme=light] .home,:root[data-theme=light] .gallery,:root[data-theme=light] .loc .mapimg ~ *{
+  --text:#ECEFF7; --text-2:#B4BDD2; --text-hi:#fff; --silver:#B0B8CA; --gold:#E2BC70; --gold-rgb:226,188,112; --ov:255,255,255; --chrome:18,24,40; --panel-border:rgba(255,255,255,.16); --line:rgba(255,255,255,.13); --panel-solid:#161D30; --teal:#56C8B0; color:var(--text);
+}
+
+:root[data-theme=light] .letters button{color:var(--text)}

@@ -7,6 +7,8 @@ import { state, set, subscribe, data, resetSession, logout } from './store.js';
 import { loginScreen } from './ui/auth.js';
 import * as S from './ui/screens.js';
 import { installButton } from './ui/install.js';
+import { themeButton } from './ui/themePicker.js';
+import './theme.js';
 import { shortlistPanel } from './ui/panels.js';
 
 const NAV = [['home', 'home'], ['gallery', 'image'], ['location', 'pin'], ['floors', 'layers'], ['calc', 'calc']];
@@ -22,7 +24,7 @@ function shell() {
   const content = h('div.content');
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
   const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
-    h('div.btools', {}, installButton(), h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
+    h('div.btools', {}, installButton(), themeButton(), h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
       h('button.tbtn.sm.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع')));
   root.replaceChildren(h('div.app', {}, top, content, foot));
   return content;
