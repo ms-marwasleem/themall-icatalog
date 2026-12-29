@@ -330,7 +330,7 @@ const phoneOk = p => { const k = phoneKey(p); return k.length >= 7 && k.length <
 const clean = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 const canSeeAll = a => canDo(a, 'viewClients'); // without the permission an employee sees and edits only his own clients
 const canEditClient = (a, c) => c.uid === a.id || canSeeAll(a);
-const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
+const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...(actor?.id && actor.id !== 'catalog' ? { uid: actor.id } : {}), ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
 const CL_COLS = 'id, uid, name, phone, email, phones, emails, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen';
 const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
 const emailOk = e => /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(e), cleanEmail = v => clean(v, 120).toLowerCase();
@@ -373,7 +373,10 @@ async function clientList(env, actor, ws, hide, p = {}) {
   const at = Date.now(), q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes, (SELECT GROUP_CONCAT(DISTINCT uid) FROM shares s WHERE s.client_id = c.id) AS senders FROM clients c WHERE ${where}${order}`);
   const { results } = await q.bind(...args).all();
   const more = !p.since && !p.q && results.length > lim; if (more) results.pop();
-  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })), at, delta: p.since > 0, more });
+  const du = (await liveDoc(env, ws))?.doc?.users || [], byName = new Map(du.map(u => [u.name, u.id])), isU = new Set(du.map(u => u.id));
+  /** Every employee who dealt with the client, in order of first contact: from the history (who did what), the quotes he sent and the current owner. */
+  const staffOf = r => { const out = []; const add = id => { if (id && isU.has(id) && !hide.has(id) && !out.includes(id)) out.push(id); }; for (const e of lj(r.events)) add(e.uid || (e.t !== 'auto' && e.by !== 'iCATALOG' ? byName.get(e.by) : null)); for (const id of (r.senders || '').split(',')) add(id); add(r.uid); return out; };
+  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })), at, delta: p.since > 0, more });
 }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
@@ -428,7 +431,7 @@ async function inquiryApi(req, env, actor, path, ws, doc) {
   const at = Date.now(), r = await env.DB.prepare("UPDATE inquiries SET status = 'done', taken_by = ?, taken_at = ? WHERE id = ? AND ws = ? AND status = 'new'").bind(actor.id, at, m[1], ws).run();
   if (r.meta.changes !== 1) { const q = await env.DB.prepare('SELECT status, taken_by FROM inquiries WHERE id = ? AND ws = ?').bind(m[1], ws).first(); return q ? json({ err: 'taken', by: nm(q.taken_by) }, 409) : json({ err: 'notFound' }, 404); }
   const q = await env.DB.prepare('SELECT client_id FROM inquiries WHERE id = ?').bind(m[1]).first();
-  if (q?.client_id) { const c = await clientRow(env, q.client_id); if (c) { addEv(c, actor, 'note', { text: 'تولّى الرد على طلب iCATALOG' }); if (c.uid === 'catalog') { c.uid = actor.id; c.seen = 1; } await saveClient(env, c); } }
+  if (q?.client_id) { const c = await clientRow(env, q.client_id); if (c) { addEv(c, actor, 'inq', {}); if (c.uid === 'catalog') { c.uid = actor.id; c.seen = 1; } await saveClient(env, c); } }
   await bumpCs(env, ws); return json({ ok: true });
 }
 async function clientApi(req, env, actor, path, ws) {
