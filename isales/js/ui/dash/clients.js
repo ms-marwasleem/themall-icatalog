@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, logClient } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
@@ -20,12 +21,12 @@ let fTab = 'list', CS = mkPeriod('all'), fStatus = '', fEmp = '', fOverdue = fal
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const stColor = k => ({ reserved: '#E2BC70', sold: '#DE5454', available: '#48C484' }[k] || '#9CA2B2');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
-const allAllowed = u => isAdmin(u) || u.role === 'manager' || u.perms?.viewClients === true;
+const allAllowed = u => perm(u, 'viewClients');
 
 /** Clients: follow-up table for the employee (his own clients; managers and the admin see everyone's; a rep may be allowed to see others'). */
 export function clientsPage({ user }) {
   const D = dt(), C = X().cl, S = X().qt, en = getLang() === 'en', root = h('div.cpage', {}, h('div.sub.dim', {}, C.load));
-  const manager = isAdmin(user) || user.role === 'manager', all = manager;
+  const manager = isAdmin(user) || user.role === 'manager', all = perm(user, 'viewClients');
   const canEdit = () => true, nm = id => userById(id)?.name || '—';
   const dur = ms => ms == null ? '—' : ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
   const toastRes = (r, okMsg) => { if (r.err === 'phoneDup' && r.dup) notice(C.dupTitle, C.dupMsg(r.dup.name || '—', r.dup.owner)); else if (r.err) toast(errMsg(r.err), true); else toast(okMsg || C.saved); return r; };
@@ -83,7 +84,7 @@ export function clientsPage({ user }) {
     { key: 'follow', label: C.follow, type: 'node', sort: c => c.follow || 1e15, ftext: c => c.follow ? fmtDate(c.follow) : '', render: followCell, w: '14rem' },
     { key: 'notes', label: C.notes, type: 'text', editable: canEdit, w: '22rem', ph: '—' },
     { key: 'act', label: C.actions, type: 'node', nofilter: true, w: '30rem', render: c => h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, c.phone ? h('a.pill.sm.wa', { href: whatsappUrl(c.phone), target: '_blank', rel: 'noopener' }, C.wa) : null,
-      h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), manager ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) }
+      h('button.pill.sm', { onclick: () => timelineDlg(c) }, C.timeline), perm(user, 'transferClients') && (c.uid === user.id || all) ? h('button.pill.sm', { onclick: () => transferDlg(c) }, C.transfer) : null, perm(user, 'deleteClients') ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) }
   ];
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 
@@ -97,7 +98,7 @@ export function clientsPage({ user }) {
     const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus ? '.on' : ''), { onclick: () => { fStatus = ''; draw(); } }, C.all + ' ' + mine.length),
       ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
-    const bar = h('div.dt-bar.cbar', {}, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add), h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export), isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null);
+    const bar = h('div.dt-bar.cbar', {}, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add), perm(user, 'exportData') ? h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export) : null, isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, C.overdue(late.length)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;

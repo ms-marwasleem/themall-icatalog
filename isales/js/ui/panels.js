@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { state, data, set, floorUnits, plansOf } from '../store.js';
 import { money, nf, iso } from '../core/format.js';
 import { notice, formDlg } from './dialog.js';
+import { perm } from '../core/permissions.js';
 import { customQuote, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
 import { miniPlan } from './planView.js';
 import { openComparison } from './comparison.js';
@@ -38,7 +39,7 @@ function togglePick(code, id) {
   else l.push(id === 'custom' ? { id, cp: structuredClone(state.cp) } : { id });
   set({});
 }
-export const sendToClient = () => { if (state.shortlist.some(x => blockIfUnavailable(x.code))) return; openComparison(); };
+export const sendToClient = () => { if (!perm(data.user, 'sendToClient')) return notice(t().noSendTitle, t().noSendMsg); if (state.shortlist.some(x => blockIfUnavailable(x.code))) return; openComparison(); };
 
 /* ---------- floor summary (right panel when no unit selected) ---------- */
 export function floorPanel() {

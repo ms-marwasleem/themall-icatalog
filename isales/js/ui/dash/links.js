@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { perm } from '../../core/permissions.js';
 import { isAdmin, userById, db } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
@@ -23,7 +24,7 @@ const top = (m, n = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 /** Price quotes: statistics of the quotes (client links) the employees sent. An employee sees his own, managers and the admin see everyone's. Cards filter the table. */
 export function linksPage({ user }) {
   const S = X().qt, C = X().cl, root = h('div.cpage', {}, h('div.sub.dim', {}, S.load));
-  const all = isAdmin(user) || user.role === 'manager', canEdit = () => true;
+  const all = perm(user, 'viewTeamQuotes'), canEdit = () => true;
   const draw = shares => {
     const [since, until] = bounds(FS);
     const list = shares.filter(s => s.created >= since && s.created <= until && (!FS.emp || s.uid === FS.emp)), nm = id => userById(id)?.name || '—';

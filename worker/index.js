@@ -79,9 +79,26 @@ async function readToken(env, req) {
 /* ---------- what clients may see ---------- */
 /** Status shown to clients: an available unit of a CLOSED launch phase is shown as reserved. */
 const effSt = (P, u) => { const ph = u.phase && (P.phases || []).find(x => x.id === u.phase); return ph && !ph.open && u.status === 'available' ? 'reserved' : u.status; };
-function publicDoc(doc, rev, ws = 'r') {
+/* ---------- employee permissions (same defaults as isales/js/core/permissions.js) ---------- */
+const PERM_KEYS = ['editArea', 'managePhases', 'editPrice', 'managePlans', 'customPlan', 'viewOverview', 'viewReports', 'viewTeamStats', 'exportData', 'sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients'];
+const PERM_ON = Object.fromEntries(PERM_KEYS.map(k => [k, true]));
+const PERM_DEF = {
+  rep: { statuses: [], maxDiscountPct: 0, ...PERM_ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
+  manager: { statuses: [], maxDiscountPct: 0, ...PERM_ON, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false }
+};
+function effPerms(u) {
+  if (u?.role === 'admin') return { ...u.perms, statuses: ['available', 'reserved', 'sold'], ...PERM_ON, maxDiscountPct: 100, v: 2 };
+  const p = u?.perms || {}, o = { ...(PERM_DEF[u?.role] || PERM_DEF.rep), ...p };
+  if (u?.role === 'manager' && !p.v) o.viewClients = true; // before v2 a manager always saw every client
+  o.v = 2; return o;
+}
+const normDoc = doc => { for (const u of doc.users || []) u.perms = effPerms(u); return doc; };
+const canDo = (a, k) => a.role === 'admin' || effPerms(a)[k] === true;
+/** The document sent to one user. Without the "team stats" permission the activity log (who sold / reserved what) only holds his own entries. */
+function publicDoc(doc, rev, ws = 'r', actor = null) {
   const d = { ...doc, rev, resets: {}, pendingEmail: {}, ws };
-  d.users = doc.users.map(({ password, oldPassword, ...u }) => u);
+  d.users = doc.users.map(({ password, oldPassword, ...u }) => ({ ...u, perms: effPerms(u) }));
+  if (actor && !canDo(actor, 'viewTeamStats')) d.audit = (doc.audit || []).filter(a => a.by === actor.id);
   return d;
 }
 
@@ -172,6 +189,7 @@ async function shareGet(req, env, id) {
   return json({ share, now: { project, units }, rev: live.rev });
 }
 async function shareCreate(req, env, actor, cur, ws) {
+  if (!canDo(actor, 'sendToClient')) return json({ err: 'denied' }, 403);
   const b = await req.json().catch(() => null);
   if (!b || !Array.isArray(b.items) || !b.items.length || b.items.length > 40) return json({ err: 'badShare' }, 400);
   const items = []; const codes = [];
@@ -202,7 +220,7 @@ async function sharePage(req, env, id) {
 }
 /** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
 async function shareList(env, actor, ws) {
-  const own = false; // every employee sees every quote
+  const own = !canDo(actor, 'viewTeamQuotes'); // without the permission an employee sees only his own quotes
   const q = env.DB.prepare(`SELECT s.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, CASE WHEN s.client_id IS NOT NULL THEN c.name ELSE s.cname END AS cname, CASE WHEN s.client_id IS NOT NULL THEN c.phone ELSE s.cphone END AS cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id WHERE s.ws = ? ${own ? 'AND s.uid = ?' : ''} ORDER BY s.created DESC LIMIT 1000`);
   const { results } = await (own ? q.bind(ws, actor.id) : q.bind(ws)).all();
   return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })) });
@@ -215,8 +233,8 @@ const CL_STATUS = ['new', 'interested', 'negotiating', 'reserved', 'sold', 'noti
 const phoneKey = p => { let d = String(p || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };
 const phoneOk = p => { const k = phoneKey(p); return k.length >= 7 && k.length <= 15; };
 const clean = (v, n = 200) => String(v ?? '').trim().slice(0, n);
-const canSeeAll = a => true; // clients are shared: every employee sees and edits every client
-const canEditClient = (a, c) => true;
+const canSeeAll = a => canDo(a, 'viewClients'); // without the permission an employee sees and edits only his own clients
+const canEditClient = (a, c) => c.uid === a.id || canSeeAll(a);
 const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
 const CL_COLS = 'id, uid, name, phone, email, phones, emails, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen';
 const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
@@ -276,7 +294,7 @@ async function clientApi(req, env, actor, path, ws) {
   const doc = (await getKV(env, KEYS[ws])).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
   if (path === 'clients' && req.method === 'GET') return clientList(env, actor, ws);
   if (path === 'client/names' && req.method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT name, phone, phones, emails FROM clients WHERE ws = ? AND name <> \'\' ORDER BY updated DESC LIMIT 3000').bind(ws).all();
+    const own = canSeeAll(actor) ? '' : ' AND uid = ?', { results } = await env.DB.prepare('SELECT name, phone, phones, emails FROM clients WHERE ws = ? AND name <> \'\'' + own + ' ORDER BY updated DESC LIMIT 3000').bind(...(own ? [ws, actor.id] : [ws])).all();
     return json({ names: results.map(r => ({ name: r.name, phone: r.phone, phones: lj(r.phones), emails: lj(r.emails), mine: true })) });
   }
   if (path === 'client/lookup' && req.method === 'GET') {
@@ -303,8 +321,9 @@ async function clientApi(req, env, actor, path, ws) {
   if (!canEditClient(actor, c)) return json({ err: 'denied' }, 403);
   const b = await req.json().catch(() => ({}));
   if (m[2] === 'call') { c.calls++; addEv(c, actor, 'call', { n: c.calls }); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
-  if (m[2] === 'delete') { if (actor.role === 'rep') return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); return json({ ok: true }); }
+  if (m[2] === 'delete') { if (!canDo(actor, 'deleteClients')) return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); return json({ ok: true }); }
   if (m[2] === 'transfer') {
+    if (!canDo(actor, 'transferClients')) return json({ err: 'denied' }, 403);
     const to = doc.users.find(u => u.id === b.to && u.active); if (!to || to.id === c.uid) return json({ err: 'badField' }, 400);
     addEv(c, actor, 'transfer', { from: name(c.uid), to: to.name }); c.uid = to.id; c.seen = actor.id === to.id ? 1 : 0; await saveClient(env, c); return json({ ok: true });
   }
@@ -484,7 +503,7 @@ async function isalesApi(req, env, path) {
       if (!u || !(await checkPw(env, u.id, password))) continue;
       if (!u.active) return json({ err: 'disabled' }, 403);
       try { await logEvent(env, req, 's', 'login', { ws: w, uid: u.id }); } catch (e) {}
-      return json({ token: await makeToken(env, u.id, w), userId: u.id, rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, w) });
+      return json({ token: await makeToken(env, u.id, w), userId: u.id, rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, w, u) });
     }
     return json({ err: 'badLogin' }, 401);
   }
@@ -493,6 +512,7 @@ async function isalesApi(req, env, path) {
   const tk = await readToken(env, req); if (!tk) return json({ err: 'auth' }, 401);
   const ws = tk.ws, key = KEYS[ws];
   const cur = await getKV(env, key); if (!cur) return json({ err: 'notSeeded' }, 503);
+  normDoc(cur.doc);
   const actor = cur.doc.users.find(u => u.id === tk.uid);
   if (!actor || !actor.active) return json({ err: 'auth' }, 401);
   const isSuper = ws === 'r' && actor.superAdmin === true;
@@ -521,26 +541,28 @@ async function isalesApi(req, env, path) {
     const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
     // `cs` = tiny fingerprint of clients + quotes, so devices re-download those lists only when something really changed
     let cs; if (q.has('c')) { const r = await env.DB.prepare('SELECT (SELECT COUNT(*) || \':\' || COALESCE(MAX(updated), 0) FROM clients WHERE ws = ?1) AS a, (SELECT COUNT(*) || \':\' || COALESCE(MAX(created), 0) || \':\' || COALESCE(MAX(last_open), 0) || \':\' || COALESCE(SUM(opens), 0) FROM shares WHERE ws = ?1) AS b').bind(ws).first().catch(() => null); if (r) cs = r.a + '|' + r.b; }
-    return since === cur.rev ? json({ unchanged: true, rev: cur.rev, cs }) : json({ rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws), cs });
+    return since === cur.rev ? json({ unchanged: true, rev: cur.rev, cs }) : json({ rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws, actor), cs });
   }
   if (path === 'doc' && req.method === 'PUT') {
     const { baseRev, doc } = await req.json();
-    if (baseRev !== cur.rev) return json({ err: 'stale', rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws) }, 409);
+    if (baseRev !== cur.rev) return json({ err: 'stale', rev: cur.rev, doc: publicDoc(cur.doc, cur.rev, ws, actor) }, 409);
     // the super admin account can never be removed, demoted or created by anyone else (he may edit his own entry)
     if (Array.isArray(doc?.users)) {
       const sup = cur.doc.users.filter(u => u.superAdmin), supIds = new Set(sup.map(u => u.id)), inc = new Map(doc.users.map(u => [u.id, u]));
       doc.users = doc.users.filter(u => !supIds.has(u.id)).map(u => { delete u.superAdmin; return u; });
       for (const o of sup) { const mine = actor.id === o.id ? inc.get(o.id) : null; doc.users.push(mine ? { ...mine, superAdmin: true, role: 'admin', active: true } : o); }
     }
+    // a non-admin's copy of the activity log may be partial (colleagues' entries hidden): keep the stored log and add only his own new entries
+    if (actor.role !== 'admin' && Array.isArray(doc?.users)) { const have = new Set((cur.doc.audit || []).map(a => a.id)), cut = Date.now() - 365 * 864e5; doc.audit = [...(doc.audit || []).filter(a => a && !have.has(a.id) && (a.by === actor.id || a.by == null)), ...(cur.doc.audit || [])].filter(a => Date.parse(a.at) >= cut).slice(0, 1000); }
     const bad = await authorize(env, actor, cur.doc, doc); if (bad) return json({ err: bad }, 403);
     const next = await persist(env, actor, cur.doc, doc, cur.rev, key);
-    if (next == null) { const c2 = await getKV(env, key); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev, ws) }, 409); }
+    if (next == null) { const c2 = await getKV(env, key); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev, ws, actor) }, 409); }
     const now = await getKV(env, key);
     try { await syncClientsWithUnits(env, cur.doc, doc, ws); } catch (e) { console.error('client sync', e); }
     // the super admin changed the reference: if nobody touched the test copy since its last reset, update it right away (otherwise at the top of the next hour)
     if (isSuper) { try { const t = await getKV(env, 'test_tpl'), tv = await getKV(env, 'isales_t'), used = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM shares WHERE ws = 't') + (SELECT COUNT(*) FROM clients WHERE ws = 't') n").first();
       if (t && tv && t.doc.lastRev === tv.rev && used.n === (t.doc.copied || 0)) await resetTest(env); } catch (e) { console.error('auto reset', e); } }
-    return json({ ok: true, rev: next, doc: publicDoc(now.doc, next, ws) });
+    return json({ ok: true, rev: next, doc: publicDoc(now.doc, next, ws, actor) });
   }
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
   if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws);
