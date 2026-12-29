@@ -3,8 +3,10 @@
 import { api } from './sync.js';
 import { mode, db, logClient } from './data/db.js';
 
-export const STATUSES = ['new', 'interested', 'negotiating', 'reserved', 'sold', 'notint'];
-export const STATUS_COLOR = { new: '#5B9BE6', interested: '#E2BC70', negotiating: '#E8894A', reserved: '#9CA2B2', sold: '#48C484', notint: '#DE5454' };
+/** The sales pipeline, in order: new -> contact (interested) -> viewing -> negotiation -> reservation -> contract (sold); notint = lost (always with a reason). */
+export const STATUSES = ['new', 'interested', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'];
+export const LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'];
+export const STATUS_COLOR = { new: '#5B9BE6', interested: '#E2BC70', viewing: '#B58AE0', negotiating: '#E8894A', reserved: '#9CA2B2', sold: '#48C484', notint: '#DE5454' };
 const LS = 'isales.clients.v1', OB = 'isales.clients.outbox.v1';
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
@@ -51,7 +53,7 @@ function local(path, body) {
   if (path === '/client') { store.list.unshift({ calls: 0, status: 'new', created: Date.now(), seen: 1, origin: 'isales', phones: [], emails: [], senders: [], ...body, id: 'tmp-' + Date.now().toString(36) }); }
   else if ((m = path.match(/^\/client\/([^/]+)(?:\/(call|seen|delete|transfer))?$/))) {
     const c = store.list.find(x => x.id === m[1]); if (!c) return;
-    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else Object.assign(c, body);
+    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else { if (body.pfl) body = { ...body, pfl: { ...(c.pfl || {}), ...body.pfl } }; Object.assign(c, body); }
   }
   save();
 }
@@ -91,10 +93,50 @@ export const isOverdue = c => !!c.follow && c.follow < Date.now() && !['sold', '
 export const movedToMe = (user, list = store.list) => list.filter(c => c.uid === user.id && c.seen === 0);
 export const overdueFor = (user, list = store.list) => list.filter(c => (true) && isOverdue(c));
 export const badgeCount = user => movedToMe(user).length + overdueFor(user).length;
+export const taskBadge = user => dueTasks(user).length;
 
 /** Keep the cache fresh while the dashboard is open. */
 /* No timer: the sync poll (every 30 s while visible) carries a tiny fingerprint; the lists are re-downloaded only when it changes. */
 let timer = null;
-export function startPolling() { if (timer || !mode.server) return; timer = true; refresh(); addEventListener('isales:cs', onCs); }
+export function startPolling() { if (timer || !mode.server) return; timer = true; refresh(); refreshTasks(); addEventListener('isales:cs', onCs); }
 export function stopPolling() { timer = null; removeEventListener('isales:cs', onCs); }
-const onCs = () => { if (mode.server) refresh(); };
+const onCs = () => { if (mode.server) { refresh(); refreshTasks(); } };
+
+/** Import rows read from a file (the server merges the ones that already exist by number / e-mail). Sent in batches of 300. */
+export async function importRows(user, rows, onProgress) {
+  const tot = { added: 0, merged: 0, skipped: 0, bad: [] };
+  for (let i = 0; i < rows.length; i += 300) { const r = await api('/clients/import', { rows: rows.slice(i, i + 300) }); if (r.err || r.status !== 200) return { err: r.err || 'fail', ...tot };
+    tot.added += r.added; tot.merged += r.merged; tot.skipped += r.skipped; tot.bad.push(...(r.bad || []).map(n => n + i)); onProgress?.(Math.min(rows.length, i + 300)); }
+  logClient(user, 'client.import', String(rows.length), { added: tot.added, merged: tot.merged }); await refresh(); return tot;
+}
+
+/* ---- tasks / reminders: kept in the server table `tasks`; this is the cache the badge and the tasks tab read ---- */
+export const tasks = { list: rd('isales.tasks.v1', []), loaded: false };
+const tsubs = new Set(); export const onTasks = fn => (tsubs.add(fn), () => tsubs.delete(fn));
+const temit = () => tsubs.forEach(f => f(tasks)); let tin = null;
+export function refreshTasks() {
+  if (!mode.server) return Promise.resolve(tasks); if (tin) return tin;
+  return tin = api('/tasks', undefined, 'GET').then(r => { tin = null; if (r.tasks) { tasks.list = r.tasks; tasks.loaded = true; wr('isales.tasks.v1', r.tasks); temit(); } return tasks; });
+}
+const tafter = async (r, log) => { if (r.status === 200 && r.ok) { if (log) logClient(log.user, log.action, log.target); await Promise.all([refreshTasks(), refresh()]); } return r; };
+export const addTask = (user, b) => api('/task', b).then(r => tafter(r, { user, action: 'task.add', target: b.title }));
+export const editTask = (user, t, patch, action = 'task.update') => api('/task/' + t.id, patch).then(r => tafter(r, { user, action, target: t.title }));
+export const doneTask = (user, t, done = true) => editTask(user, t, { done }, done ? 'task.done' : 'task.reopen');
+export const deleteTask = (user, t) => api('/task/' + t.id, { delete: true }).then(r => tafter(r, { user, action: 'task.delete', target: t.title }));
+const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d.getTime(); };
+/** Open tasks of this employee that are due today or earlier (what the tab badge counts). */
+export const dueTasks = user => tasks.list.filter(t => !t.done && t.uid === user.id && t.due <= endOfToday());
+
+/** Interest temperature from what the client did: hot / warm / cold (null for sold or lost clients). Returns { k, pts, why[] }. Rules are deliberately simple and explained in the dashboard. */
+export function temperature(c, now = Date.now()) {
+  if (c.status === 'sold' || c.status === 'notint') return null;
+  const D = 864e5, why = []; let pts = 0; const add = (n, w) => { pts += n; why.push(w); };
+  if (c.status === 'reserved') add(6, 'reserved'); else if (c.status === 'negotiating') add(3, 'negotiating'); else if (c.status === 'viewing') add(2, 'viewing'); else if (c.status === 'interested') add(1, 'contacted');
+  if (c.opens_n > 0) { add(2, 'opened'); if (c.opens_n >= 3) add(1, 'openedMany'); if (c.last_open && now - c.last_open <= 2 * D) add(2, 'recentOpen'); else if (c.last_open && now - c.last_open <= 7 * D) add(1, 'weekOpen'); if (c.gap != null && c.gap <= 36e5) add(1, 'fastOpen'); }
+  else if (c.last_sent && now - c.last_sent > 2 * D) add(-2, 'notOpened');
+  if ((c.calls || 0) >= 1) add(1, 'called');
+  if ((c.offers || 0) >= 3) add(1, 'manyOffers');
+  if (c.updated && now - c.updated > 14 * D) add(-2, 'stale');
+  return { k: pts >= 5 ? 'hot' : pts >= 2 ? 'warm' : 'cold', pts, why };
+}
+export const TEMPS = ['hot', 'warm', 'cold'], TEMP_COLOR = { hot: '#DE5454', warm: '#E2BC70', cold: '#5B9BE6' };

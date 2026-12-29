@@ -87,7 +87,9 @@ function render() {
         r.ents.map(i => h('div.lp', {}, h('span', {}, i.name + (i.sub ? ' · ' + i.sub : '')), h('b', {}, money(i.q.total)))))),
       rows.map(r => unit(r, cmp()))),
     h('div.ft', {}, h('a', { href: ISALES_SITE_URL, target: '_blank', rel: 'noopener' }, 'iSALES'), h('small', {}, T.note)));
-  root.replaceChildren(page, h('button.up', { 'aria-label': T.up, title: T.up, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) }, s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, s('path', { d: 'M12 19V5M5 12l7-7 7 7' }))));
+  // opened by staff from the dashboard (?view=1): a bar to go back; real clients never see it (and this open is not counted)
+  const back = VIEW ? h('div.vbar', {}, h('button', { onclick: () => { if (history.length > 1) history.back(); else { window.close(); setTimeout(() => { location.href = '/'; }, 300); } } }, s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: share.lang === 'en' ? '' : 'transform:scaleX(-1)' }, s('path', { d: 'M15 5l-7 7 7 7' })), h('span', {}, T.backDash))) : null;
+  root.replaceChildren(...(back ? [back] : []), page, h('button.up', { 'aria-label': T.up, title: T.up, onclick: () => scrollTo({ top: 0, behavior: 'smooth' }) }, s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, s('path', { d: 'M12 19V5M5 12l7-7 7 7' }))));
   setStick(); onScroll();
 }
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

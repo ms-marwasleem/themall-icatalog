@@ -28,6 +28,13 @@ function migrate(doc) {
   if (!Array.isArray(P.phases)) P.phases = [];
   for (const u of us) if (typeof u.phase !== 'string') u.phase = '';
   if (!P.clientRequired || typeof P.clientRequired !== 'object') P.clientRequired = {};
+  /* follow-up WhatsApp templates (admin edits them); placeholders: {name} client, {employee} sender, {project}, {unit} */
+  if (!Array.isArray(P.waTemplates)) P.waTemplates = [
+    { id: 'w1', name: 'متابعة بعد إرسال العرض', text: 'السلام عليكم {name}، معك {employee} من {project}. أرسلتُ إليك عرض السعر وأحببتُ الاطمئنان على وصوله، وأن أجيب عن أي استفسار لديك.' },
+    { id: 'w2', name: 'دعوة لمعاينة الوحدة', text: 'السلام عليكم {name}، معك {employee} من {project}. يسعدنا استضافتك لمعاينة الوحدة {unit} على الطبيعة. ما الموعد المناسب لك هذا الأسبوع؟' },
+    { id: 'w3', name: 'تذكير بموعد', text: 'السلام عليكم {name}، أذكّرك بموعدنا المتفق عليه في {project}. أرجو تأكيد حضورك، ومعك {employee} لأي استفسار.' },
+    { id: 'w4', name: 'شكر بعد الزيارة', text: 'شكرًا لزيارتك {project} يا {name}. يسعدني الرد على أي استفسار بعد المعاينة، وأنا بانتظار قرارك.' },
+    { id: 'w5', name: 'تذكير بعرض الحجز', text: 'السلام عليكم {name}، معك {employee} من {project}. أود تذكيرك بأن الوحدة {unit} ما زالت متاحة حاليًا، وأرجو إفادتي برغبتك في الحجز.' }];
   if (!Array.isArray(P.clientSources)) P.clientSources = [{ id: 'ad', ar: 'إعلان', en: 'Advert' }, { id: 'ref', ar: 'ترشيح', en: 'Referral' }, { id: 'visit', ar: 'زيارة', en: 'Walk-in' }, { id: 'social', ar: 'سوشيال ميديا', en: 'Social media' }, { id: 'past', ar: 'عميل سابق', en: 'Previous client' }, { id: 'other', ar: 'أخرى', en: 'Other' }];
   /* v2: add «سوشيال ميديا» / «عميل سابق» / «ترشيح» to saved lists once (admin edits afterwards are respected) */
   if (P.clientSourcesV !== 2) { P.clientSourcesV = 2; const L = P.clientSources, has = id => L.some(x => x.id === id), o = L.findIndex(x => x.id === 'other'), put = x => { if (!has(x.id)) L.splice(o >= 0 ? L.findIndex(y => y.id === 'other') : L.length, 0, x); };
@@ -373,6 +380,12 @@ export function saveClientSources(actor, list) {
   if (!isAdmin(actor)) return err('denied'); const out = [];
   for (const x of list) { const ar = String(x.ar || '').trim(), en = String(x.en || '').trim(); if (!ar || !en) return err('nameEmpty'); out.push({ id: x.id || uid('s'), ar, en }); }
   if (!out.length) return err('lastSource'); db.project.clientSources = out; log(actor, 'client.sources', 'sources'); commit(); return ok();
+}
+/** Follow-up WhatsApp message templates (admin only). */
+export function saveWaTemplates(actor, list) {
+  if (!isAdmin(actor)) return err('denied'); const out = [];
+  for (const x of list) { const name = String(x.name || '').trim(), text = String(x.text || '').trim(); if (!name || !text) return err('nameEmpty'); out.push({ id: x.id || uid('w'), name: name.slice(0, 60), text: text.slice(0, 1000) }); }
+  db.project.waTemplates = out; log(actor, 'client.templates', 'templates'); commit(); return ok();
 }
 /** Which client fields are mandatory on the send screen (name / phone / source / meeting); everything else stays optional. */
 export function saveClientRules(actor, keys) {

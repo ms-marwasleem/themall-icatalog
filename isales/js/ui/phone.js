@@ -11,3 +11,5 @@ export const EMAIL_RE = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0
 export const emailValid = e => EMAIL_RE.test(String(e || '').trim());
 /** Keep only ASCII characters (no spaces) while typing an email address. */
 export const cleanEmailInput = v => String(v || '').replace(/[^\x21-\x7E]/g, '');
+/** Number as a comparison key (same rule as the server): digits only, no 00 / country code 20 / leading 0. Used for the per-number call / WhatsApp flags. */
+export const phoneKey = p => { let d = digits(p); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };

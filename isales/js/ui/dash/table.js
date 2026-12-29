@@ -44,7 +44,7 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
     if (o0) {
       const sel = h('select.fh-sel', { 'aria-label': c.label, onchange: e => { cf[c.key] = e.target.value; sync(); drawBody(); } });
       let sig = ''; const fill = () => { const o = optsOf(c).filter(x => x.value !== ''), g = JSON.stringify(o.map(x => [x.value, x.label])); if (g === sig) return; sig = g; sel.replaceChildren(h('option', { value: '' }, c.label), ...o.map(x => h('option', { value: x.value }, x.label))); sel.value = cf[c.key] || ''; };
-      var sync = () => { fill(); sel.value = cf[c.key] || ''; box.classList.toggle('on', !!cf[c.key]); }; box = h('div.fh-box.sel', {}, sel, clear);
+      var sync = () => { fill(); sel.value = cf[c.key] || ''; box.classList.toggle('on', !!cf[c.key]); }; box = h('div.fh-box.sel', {}, h('span.fh-sz', {}, c.label), sel, clear);
     } else {
       const lab = h('span.fh-t'), inp = h('input.fh-in', { type: 'text', dir: 'auto', autocomplete: 'off', 'aria-label': c.label, oninput: e => { cf[c.key] = norm(e.target.value); raw[c.key] = e.target.value; box.classList.toggle('on', !!cf[c.key]); drawBody(); },
         onblur: () => { if (!inp.value) box.classList.remove('edit'); lab.textContent = inp.value || c.label; }, onkeydown: e => { if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); } });

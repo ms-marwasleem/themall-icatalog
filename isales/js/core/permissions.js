@@ -6,13 +6,13 @@ export const PERM_GROUPS = [
   { id: 'units', keys: ['editArea', 'managePhases'] },
   { id: 'prices', keys: ['editPrice', 'managePlans', 'customPlan'] },
   { id: 'stats', keys: ['viewOverview', 'viewReports', 'viewTeamStats', 'exportData'] },
-  { id: 'crm', keys: ['sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients'] }
+  { id: 'crm', keys: ['sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients', 'importClients'] }
 ];
 export const PERM_KEYS = PERM_GROUPS.flatMap(g => g.keys);
 const ON = Object.fromEntries(PERM_KEYS.map(k => [k, true]));
 /** Defaults by role, used for any permission an account does not have stored yet (so nobody loses what they already could do). */
 const DEF = {
-  rep: { statuses: [], maxDiscountPct: 0, ...ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
+  rep: { statuses: [], maxDiscountPct: 0, ...ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, importClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
   manager: { statuses: [], maxDiscountPct: 0, ...ON, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false }
 };
 /** The permissions an account really has: admin = everything; others = role defaults overridden by what is stored. */
