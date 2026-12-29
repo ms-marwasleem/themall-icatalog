@@ -193,11 +193,16 @@ async function toPdf(rep) {
 export function reportsPage({ user }) {
   const T = R(), all = perm(user, 'viewTeamStats'), preview = h('div.rp-prev');
   const secs = SECTIONS().map(s => ({ ...s, items: s.items.filter(i => !i.all || all) }));
-  const box = i => h('label.chk', {}, h('input', { type: 'checkbox', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); } }), h('span', {}, T.it[i.id], i.snap || i.id === 'cLate' ? h('small.dim', {}, ' · ' + T.snapshot) : null));
+  const box = i => h('label.chk', {}, h('input', { type: 'checkbox', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); syncMasters(); } }), h('span', {}, T.it[i.id], i.snap || i.id === 'cLate' ? h('small.dim', {}, ' · ' + T.snapshot) : null));
+  const masters = [];
+  const syncMasters = () => masters.forEach(([m, s]) => { const n = s.items.filter(i => sel.has(i.id)).length; m.checked = n > 0 && n === s.items.length; m.indeterminate = n > 0 && n < s.items.length; });
   const setAll = (s, on) => { s.items.forEach(i => on ? sel.add(i.id) : sel.delete(i.id)); draw(); };
+  const master = s => { const m = h('input', { type: 'checkbox', title: T.selAll, 'aria-label': T.selAll, onchange: e => setAll(s, e.target.checked) }); masters.push([m, s]); return h('label.chk.rp-all', {}, m); };
   const draw = () => {
     const periods = periodBar(user, draw), emps = null;
-    const cards = secs.map(s => h('div.card2.rp-sec', {}, h('div.rp-sh', {}, h('h4', {}, T.sec[s.id]), h('span.grow'), h('button.linkbtn', { onclick: () => setAll(s, true) }, T.selAll), h('button.linkbtn', { onclick: () => setAll(s, false) }, T.selNone)), h('div.chks', {}, s.items.map(box))));
+    masters.length = 0;
+    const cards = secs.map(s => h('div.card2.rp-sec', {}, h('div.rp-sh', {}, master(s), h('h4', {}, T.sec[s.id])), h('div.chks', {}, s.items.map(box))));
+    syncMasters();
     const go = async (kind) => {
       if (!sel.size || !secs.some(s => s.items.some(i => sel.has(i.id)))) return toast(T.none, true);
       if (periodBad()) return toast(PL().bad, true);
