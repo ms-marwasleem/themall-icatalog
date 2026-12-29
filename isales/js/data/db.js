@@ -393,15 +393,18 @@ export const unitsIncomplete = () => Object.values(db.units).filter(u => !u.loc 
 /* ---------------- project photos (gallery; the starred ones also rotate on the home page) ---------------- */
 /** Most gallery photos one project may hold (the server enforces the same limit). */
 export const PHOTO_MAX = 30;
+/** Photos that ship with the project files (assets/...) are fixed: nobody can delete them, and they do not count toward the limit. */
+export const isFixedPhoto = p => typeof p?.src === 'string' && p.src.startsWith('assets/');
+export const uploadedCount = () => db.project.photos.filter(p => !isFixedPhoto(p)).length;
 export const homePhotos = () => { const l = db.project.photos.filter(p => p.home); return l.length ? l : db.project.photos.slice(0, 1); };
 export function addPhoto(actor, src) {
   if (!isAdmin(actor)) return err('denied'); const P = db.project, ph = { id: uid('ph'), src, home: false };
-  if (P.photos.length >= PHOTO_MAX) return err('photoLimit');
+  if (uploadedCount() >= PHOTO_MAX) return err('photoLimit');
   P.photos.push(ph); if (!save()) { P.photos.pop(); return err('storage'); }
   log(actor, 'photo.add', ph.id); commit(); return ok({ photo: ph });
 }
 export function deletePhoto(actor, id) {
-  if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, i = L.findIndex(p => p.id === id); if (i < 0) return err('nf'); if (L.length < 2) return err('lastPhoto');
+  if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, i = L.findIndex(p => p.id === id); if (i < 0) return err('nf'); if (isFixedPhoto(L[i])) return err('fixedPhoto'); if (L.length < 2) return err('lastPhoto');
   L.splice(i, 1); if (!L.some(p => p.home)) L[0].home = true; log(actor, 'photo.delete', id); commit(); return ok();
 }
 export function setPhotoHome(actor, id, on) {

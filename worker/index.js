@@ -118,7 +118,9 @@ async function authorize(env, actor, cur, inc) {
   const isAdmin = actor.role === 'admin';
   if (!Array.isArray(inc.users) || !inc.units || !inc.project) return 'badDoc';
   if (isAdmin) {
-    if ((inc.project.photos || []).length > IMG_MAX_PHOTOS) return 'photoLimit';
+    { const ph = inc.project.photos || [], fx = x => typeof x?.src === 'string' && x.src.startsWith('assets/');
+      if (ph.filter(x => !fx(x)).length > IMG_MAX_PHOTOS) return 'photoLimit';
+      const have = new Set(ph.map(x => x.id)); if ((cur.project.photos || []).some(x => fx(x) && !have.has(x.id))) return 'fixedPhoto'; }
     if (!inc.users.some(u => u.role === 'admin' && u.active)) return 'lastAdmin';
     return null;
   }
@@ -228,7 +230,7 @@ async function imageUpload(req, env, actor, ws, cur) {
     const other = await liveDoc(env, ws === 't' ? 'r' : 't').catch(() => null), used = imgIdsOf(cur.doc); if (other) imgIdsOf(other.doc).forEach(i => used.add(i));
     const { results } = await env.DB.prepare("SELECT id, size, created FROM images WHERE ws = ? AND kind = 'photo'").bind(ws).all(), keep = [];
     for (const r of results) { if (!used.has(r.id) && r.created < Date.now() - IMG_FRESH) await env.DB.prepare('DELETE FROM images WHERE id = ?').bind(r.id).run(); else keep.push(r); }
-    if ((cur.doc.project.photos || []).length >= IMG_MAX_PHOTOS) return json({ err: 'photoLimit' }, 409);
+    if ((cur.doc.project.photos || []).filter(x => !(typeof x?.src === 'string' && x.src.startsWith('assets/'))).length >= IMG_MAX_PHOTOS) return json({ err: 'photoLimit' }, 409);
     if (keep.reduce((a, r) => a + r.size, 0) + buf.length > IMG_MAX_TOTAL) return json({ err: 'photoTotal' }, 409);
   }
   let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
