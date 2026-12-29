@@ -263,11 +263,17 @@ async function upsertClient(env, actor, inp, at, ws) {
   await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1, ?)').bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, meeting, source, c.events, at, at, ws).run();
   return { id, name, phone: c.phone, email: c.email };
 }
-async function clientList(env, actor, ws) {
-  const all = canSeeAll(actor);
-  const q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes, (SELECT GROUP_CONCAT(DISTINCT uid) FROM shares s WHERE s.client_id = c.id) AS senders FROM clients c WHERE c.ws = ? ${all ? '' : 'AND c.uid = ?'} ORDER BY c.updated DESC LIMIT 2000`);
-  const { results } = await (all ? q.bind(ws) : q.bind(ws, actor.id)).all();
-  return json({ clients: results.map(({ events, pkey, pkeys, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })) });
+/** Client list for the dashboard. No parameters: the newest 1000 (by last change). `before`: the next older page. `since`: only what changed after that time (new / edited clients, clients whose quotes were sent or opened).
+ *  `q`: search the whole database for a name, number or e-mail (so a client older than the loaded pages can still be found). */
+async function clientList(env, actor, ws, p = {}) {
+  const lim = Math.max(1, Math.min(1000, +p.limit || 1000)); let where = 'c.ws = ?1', args = [ws], order = ' ORDER BY c.updated DESC LIMIT ' + (lim + 1);
+  if (p.since > 0) { where += ' AND c.id IN (SELECT id FROM clients WHERE ws = ?1 AND updated > ?2 UNION SELECT client_id FROM shares WHERE ws = ?1 AND last_open > ?2 UNION SELECT client_id FROM shares WHERE ws = ?1 AND created > ?2)'; args.push(p.since); order = ' ORDER BY c.updated DESC LIMIT 1000'; }
+  else if (p.before > 0) { where += ' AND c.updated < ?2'; args.push(p.before); }
+  else if (p.q) { const t = '%' + String(p.q).trim().slice(0, 40).replace(/[%_]/g, '') + '%', k = '%' + phoneKey(p.q) + '%'; where += ' AND (c.name LIKE ?2 OR c.phone LIKE ?2 OR lower(c.email) LIKE ?2 OR c.emails LIKE ?2 OR (?3 <> \'%%\' AND c.pkeys LIKE ?3))'; args.push(t, k); order = ' ORDER BY c.updated DESC LIMIT 200'; }
+  const at = Date.now(), q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes, (SELECT GROUP_CONCAT(DISTINCT uid) FROM shares s WHERE s.client_id = c.id) AS senders FROM clients c WHERE ${where}${order}`);
+  const { results } = await q.bind(...args).all();
+  const more = !p.since && !p.q && results.length > lim; if (more) results.pop();
+  return json({ clients: results.map(({ events, pkey, pkeys, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })), at, delta: p.since > 0, more });
 }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
@@ -287,8 +293,8 @@ async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
   }
 }
 async function clientApi(req, env, actor, path, ws) {
-  const doc = (await getKV(env, KEYS[ws])).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
-  if (path === 'clients' && req.method === 'GET') return clientList(env, actor, ws);
+  const doc = (await liveDoc(env, ws)).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
+  if (path === 'clients' && req.method === 'GET') { const u = new URL(req.url).searchParams; return clientList(env, actor, ws, { since: +u.get('since') || 0, before: +u.get('before') || 0, q: (u.get('q') || '').trim(), limit: u.get('limit') }); }
   if (path === 'client/names' && req.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT name, phone, phones, emails FROM clients WHERE ws = ? AND name <> \'\' ORDER BY updated DESC LIMIT 3000').bind(ws).all();
     return json({ names: results.map(r => ({ name: r.name, phone: r.phone, phones: lj(r.phones), emails: lj(r.emails), mine: true })) });
