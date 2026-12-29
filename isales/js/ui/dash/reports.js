@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, listPriceOf, locName } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate } from '../../core/date.js';
@@ -190,7 +191,7 @@ async function toPdf(rep) {
 }
 
 export function reportsPage({ user }) {
-  const T = R(), all = isAdmin(user) || user.role === 'manager', preview = h('div.rp-prev');
+  const T = R(), all = perm(user, 'viewTeamStats'), preview = h('div.rp-prev');
   const secs = SECTIONS().map(s => ({ ...s, items: s.items.filter(i => !i.all || all) }));
   const box = i => h('label.chk', {}, h('input', { type: 'checkbox', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); } }), h('span', {}, T.it[i.id], i.snap || i.id === 'cLate' ? h('small.dim', {}, ' · ' + T.snapshot) : null));
   const setAll = (s, on) => { s.items.forEach(i => on ? sel.add(i.id) : sel.delete(i.id)); draw(); };
@@ -208,7 +209,7 @@ export function reportsPage({ user }) {
       } catch (e) { console.error(e); toast(T.fail, true); }
     };
     root.replaceChildren(h('div.sub', {}, T.intro), h('div.sub.dim', {}, all ? T.scopeAll : T.scopeOwn), h('div.card2', {}, periods), ...cards,
-      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), h('button.btn', { onclick: () => go('pdf') }, T.pdf), h('button.btn', { onclick: () => go('xls') }, T.xls)), preview);
+      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), ...(perm(user, 'exportData') ? [h('button.btn', { onclick: () => go('pdf') }, T.pdf), h('button.btn', { onclick: () => go('xls') }, T.xls)] : [])), preview);
   };
   const renderPrev = rep => preview.replaceChildren(h('div.card2', {}, h('h4', {}, `${T.rTitle} · ${rep.meta.period}`), h('div.sub.dim', {}, `${T.emp}: ${rep.meta.who} · ${T.created}: ${fmtDate(rep.meta.at, true)}`)),
     ...rep.sections.map(s => h('div.card2', {}, h('h4', {}, s.title), ...s.blocks.map(b => h('div.rp-blk', {}, h('h5', {}, b.title, b.snap ? h('small.dim', {}, ' · ' + T.snapshot) : null),

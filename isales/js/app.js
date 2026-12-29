@@ -7,6 +7,8 @@ import { state, set, subscribe, data, resetSession, logout } from './store.js';
 import { loginScreen } from './ui/auth.js';
 import * as S from './ui/screens.js';
 import { installButton } from './ui/install.js';
+import { themeButton } from './ui/themePicker.js';
+import './theme.js';
 import { shortlistPanel } from './ui/panels.js';
 
 const NAV = [['home', 'home'], ['gallery', 'image'], ['location', 'pin'], ['floors', 'layers'], ['calc', 'calc']];
@@ -18,22 +20,26 @@ function shell() {
   const badge = h('span.badge', {}, String(state.shortlist.length));
   badge.hidden = !state.shortlist.length;
   const top = h('div.topbar', {}, h('div.brand', {}, h('div.proj', {}, data.project.name)),
-    h('div.tools', {}, h('button.tbtn.star' + (state.shortlist.length ? '.has' : ''), { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn' + (state.route === 'account' ? '.on' : ''), { onclick: () => go('account'), html: icon('user') })));
+    h('div.tools', {}, h('button.tbtn.star' + (state.shortlist.length ? '.has' : ''), { onclick: openShortlist, html: icon('star') }, badge), state.route === 'account' ? h('button.tbtn.back', { title: T.toolBack, 'aria-label': T.toolBack, onclick: () => go(prevRoute), html: icon('back') }) : h('button.tbtn', { onclick: () => go('account'), html: icon('user') })));
   const content = h('div.content');
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
   const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
-    h('div.btools', {}, installButton(), h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
-      h('button.tbtn.sm.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع')));
-  root.replaceChildren(h('div.app', {}, top, content, foot));
+    h('div.btools', {}, installButton(), themeButton(), h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
+      h('button.tbtn.sm.lang', { onclick: toggleLang }, getLang() === 'ar' ? 'EN' : 'ع')));
+  root.replaceChildren(h('div.app' + (state.route === 'account' ? '.is-acc' : ''), {}, top, content, foot));
   return content;
 }
+function toggleLang() { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); }
+// the dashboard card on phones carries the same tool buttons (the bottom tool row is hidden there)
+document.addEventListener('isales:tool', ev => { if (ev.detail === 'lang') toggleLang(); else if (ev.detail === 'reset') askReset(); });
 function askReset() {
   const T = t(), close = () => bg.remove();
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('h3', {}, T.resetTitle), h('p', {}, T.resetMsg),
     h('div.btn-row', {}, h('button.btn', { onclick: close }, T.cancel), h('button.btn.primary', { onclick: () => { close(); resetSession(); mounted = null; render(); } }, T.resetOk))));
   document.body.append(bg);
 }
-function go(route) { slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
+let prevRoute = 'home';
+function go(route) { if (state.route !== 'account') prevRoute = state.route; slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
 let slClose = null;
 document.addEventListener('isales:editcustom', ev => { const u = data.units[ev.detail]; if (!u) return; slClose?.(); set({ route: 'floors', floor: u.floor, selected: ev.detail, panel: 'price', cpOpen: true, cpScroll: true, showShortlist: false, fstatus: null, fact: null }); });
 /** Portrait phone: the shortlist opens as a full-page popup (X or tap outside closes it). */
@@ -93,6 +99,6 @@ window.addEventListener('isales:conflict', ev => notice('تنبيه: تعارض 
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
 /* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */
-const warm = () => { const g = data.geometry, files = ['assets/photos/map.webp', ...Object.keys(g).map(f => `assets/plan-bg/${f}.webp`), ...Object.values(data.units).map(u => `assets/plans/${u.code}.png`)]; files.forEach(f => { const i = new Image(); i.decoding = 'async'; i.src = f; }); };
+const warm = () => { const g = data.geometry, files = ['assets/photos/map.webp', ...Object.keys(g).map(f => `assets/plan-bg/${f}.webp`), ...Object.values(data.units).map(u => `assets/plans/${u.code}.png`), ...data.project.photos.map(p => p.src).filter(x => x.startsWith('/img/')), ...(String(data.project.mapImage || '').startsWith('/img/') ? [data.project.mapImage] : [])]; files.forEach(f => { const i = new Image(); i.decoding = 'async'; i.src = f; }); };
 if (data.user) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(warm, { timeout: 4000 });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => (window.requestIdleCallback || (f => setTimeout(f, 3000)))(() => r.active?.postMessage('precache'), { timeout: 8000 })).catch(() => {});

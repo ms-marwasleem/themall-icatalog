@@ -9,8 +9,43 @@
   --gold:#E2BC70; --gold-dark:#B08C4A; --teal:#56C8B0;
   --st-available:#48C484; --st-sold:#DE5454; --st-reserved:#9CA2B2;
   --plan-floor:#F7F4ED;
+  --ov:255,255,255; --chrome:18,24,40; --shd:0,0,0; --gold-rgb:226,188,112; --glass:28,36,60;
+  --sa:#1b2440; --sb:#161e38; --sc:#0f1a2e; --sd:#1a2238; --se:#1f2a48; --sf:#161D30; --page:#0c1120;
+  --text-hi:#fff; --on-gold:#1a2034; --danger-text:#ff9a9a; --glow-a:rgba(84,112,186,.16); --map-f:saturate(.7) brightness(.55) contrast(1.1); --map-v:rgba(20,27,46,.35); --plan-sh:rgba(0,0,0,.5);
+  color-scheme:dark; --mark:#9CC8F2;
   --unit-idle:.22; --unit-match:.5; --unit-selected:1;
+  /* the only three text sizes of the tool and the dashboard: small (hints, buttons), body (reading), heading */
+  --fs-s:max(1.3rem,12px); --fs-b:max(1.5rem,14px); --fs-h:max(1.9rem,17px);
   --r-panel:2rem; --r-btn:1.2rem; --r-nav:2.2rem;
   --font-ui:'Alexandria','Segoe UI',system-ui,sans-serif; --font-display:'Marcellus',serif;
   --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;
 }
+
+/* Theme 2: light (white) */
+:root[data-theme=light]{
+  --bg-top:#F6F7FB; --bg-bottom:#E6EAF2;
+  --panel:rgba(255,255,255,.95); --panel-solid:#FFFFFF; --panel-border:rgba(25,35,70,.16);
+  --card:#FFFFFF; --line:rgba(25,35,70,.13);
+  --btn:#FFFFFF; --btn-border:rgba(25,35,70,.28); --primary:#3F5CA8;
+  --nav-bg:rgba(255,255,255,.95); --nav-active:#E3E9F8;
+  --text:#1B2236; --text-2:#4E5870; --text-3:#6F7890; --silver:#4E5870;
+  --gold:#8F6410; --gold-dark:#7A560C; --teal:#17806C;
+  --st-available:#1E9A5A; --st-sold:#D03F3F; --st-reserved:#7D8396;
+  --ov:25,35,70; --chrome:255,255,255; --shd:40,50,90; --gold-rgb:143,100,16; --glass:28,36,60;
+  --sa:#EAEEF6; --sb:#F1F3F9; --sc:#EDF0F7; --sd:#EAEEF6; --se:#FFFFFF; --sf:#FFFFFF; --page:#E6EAF2;
+  --text-hi:#0F172A; --on-gold:#FFFFFF; --danger-text:#B3261E; --glow-a:rgba(63,92,168,.10);
+  --map-f:saturate(.9) brightness(.95) contrast(1.02); --map-v:rgba(255,255,255,.12); --plan-sh:rgba(30,40,80,.25);
+  color-scheme:light; --mark:#1F5E9C;
+}
+/* Areas drawn over photos keep light-on-dark colours in the light theme */
+:root[data-theme=light] .home,:root[data-theme=light] .gallery,:root[data-theme=light] .loc .mapimg ~ *{
+  --text:#ECEFF7; --text-2:#B4BDD2; --text-hi:#fff; --silver:#B0B8CA; --gold:#E2BC70; --gold-rgb:226,188,112; --ov:255,255,255; --chrome:18,24,40; --panel-border:rgba(255,255,255,.16); --line:rgba(255,255,255,.13); --panel-solid:#161D30; --teal:#56C8B0; color:var(--text);
+}
+
+:root[data-theme=light] .letters button{color:var(--text)}
+
+/* Light theme: the home-page feature cards stay light (not dark glass) */
+:root[data-theme=light] .home .sc{background:rgba(255,255,255,.86);border-color:rgba(25,35,70,.16);box-shadow:0 .6rem 1.8rem rgba(20,30,60,.18)}
+:root[data-theme=light] .home .sc b{color:#1B2236}
+:root[data-theme=light] .home .sc span{color:#4E5870}
+:root[data-theme=light] .home .sc .ic svg{color:#8F6410}

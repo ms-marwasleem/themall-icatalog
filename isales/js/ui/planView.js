@@ -29,7 +29,7 @@ function marks(vx, vy, vw, vh) {
   const st = {}; for (const sd of ['top', 'bottom', 'left', 'right']) st[sd] = st0[MAP[sd]] || {};
   const pad = sd => (sd === side ? 240 : 175), P = { top: pad('top'), bottom: pad('bottom'), left: pad('left'), right: pad('right') };
   const view = [vx - P.left, vy - P.top, vw + P.left + P.right, vh + P.top + P.bottom];
-  const node = s('g', { class: 'pmarks', fill: '#9CC8F2', stroke: 'none', opacity: .95 }), FS = 54, COL = '#9CC8F2';
+  const node = s('g', { class: 'pmarks', fill: 'var(--mark)', stroke: 'none', opacity: .95 }), FS = 54, COL = 'var(--mark)';
   const txt = (cls, x, y, str, rot) => s('text', { class: 'pm-t ' + cls, x, y, 'text-anchor': 'middle', 'font-size': FS, 'font-weight': 400, fill: COL, direction: cls === 'lg-ar' ? 'rtl' : 'ltr', ...(rot ? { transform: `rotate(${rot} ${x} ${y})` } : {}) }, document.createTextNode(str));
   const both = (x, y, ar, en, rot) => [txt('lg-ar', x, y, ar, rot), txt('lg-en', x, y, en, rot)];
   const cx = vx + vw / 2, cy = vy + vh / 2;

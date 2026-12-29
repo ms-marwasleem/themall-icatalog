@@ -57,6 +57,16 @@ export async function serverLogin(id, password) {
 }
 export function endSession() { token = null; ls.set(K.token, null); clearGetCache(); stopSync(); }
 export const hasToken = () => !!token;
+/** Upload one compressed image (admin) to the server's image table; returns { id, src: '/img/<id>' } or { err }. The document keeps only that URL. */
+export async function uploadImage(blob, kind = 'photo') {
+  if (!token) return { err: 'needOnline' };
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const r = await fetch(`${API}/img?kind=${kind}`, { method: 'POST', body: blob, signal: ctl.signal, cache: 'no-store', headers: { 'Content-Type': blob.type, Authorization: 'Bearer ' + token } });
+    const j = await r.json().catch(() => ({})); syncState.online = true;
+    return r.ok && j.src ? j : { err: j.err || 'badImage' };
+  } catch (e) { return { err: 'needOnline' }; } finally { clearTimeout(t); }
+}
 
 function startSync() {
   if (!commitHooks.has(onCommit)) commitHooks.add(onCommit);
@@ -67,10 +77,16 @@ function startSync() {
 }
 let wired = false, lastCs = null;
 /** Something changed on the server for clients / quotes: refresh just those lists (and the timelines that changed). */
+let lightAt = 0, lightT = null;
+/** Refresh the lists at most once every 2 minutes per device (a burst of changes by the team becomes one refresh). */
+function lightSoon() {
+  clearTimeout(lightT);
+  lightT = setTimeout(() => { lightAt = Date.now(); light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); }, Math.max(0, 120000 - (Date.now() - lightAt)));
+}
 async function light() {
-  await Promise.all([call('/clients'), call('/shares'), call('/client/names')]);
-  const cl = (await call('/clients')).clients || [];
-  for (const c of cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 100)) { const r = await call0(`/client/${c.id}/events`); if (r.status === 200) { const { status, ...body } = r; ls.set(GC + `/client/${c.id}/events`, { at: Date.now(), body: { ...body, u: c.updated } }); } }
+  const [cr] = await Promise.all([call('/clients'), listShares(), call('/client/names')]);
+  const cl = (cr && cr.clients) || [];
+  for (const c of cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 30)) { const r = await call0(`/client/${c.id}/events`); if (r.status === 200) { const { status, ...body } = r; ls.set(GC + `/client/${c.id}/events`, { at: Date.now(), body: { ...body, u: c.updated } }); } }
 }
 /** Download everything the dashboard and the tool need into the device cache (once signed in and online, then on every reconnect / every few minutes). */
 let warmBusy = false, warmAt = 0;
@@ -81,6 +97,9 @@ export async function warmAll(force) {
   try {
     await Promise.all([call('/clients'), call('/shares'), call('/client/names'), call('/stats?days=30'), call('/test')]);
     if (!syncState.online) return;
+    { const P = db.project, urls = [...P.photos.map(p => p.src), P.mapImage].filter(u => typeof u === 'string' && u.startsWith('/img/')); // project photos: saved in the device cache (the service worker keeps them) so the gallery works offline
+      const cache = 'caches' in window ? await caches.open('isales-assets-v1').catch(() => null) : null; // same persistent cache the service worker uses for heavy files
+      for (let i = 0; i < urls.length && syncState.online; i += 4) await Promise.all(urls.slice(i, i + 4).map(async u => { try { if (cache && await cache.match(u)) return; const r = await fetch(u); if (r.ok && cache) await cache.put(u, r.clone()); } catch (e) {} })); }
     for (const d of [7, 90, 365]) await call('/stats?days=' + d);
     // every client's timeline (only the ones that changed since the last download)
     const cl = (await call('/clients')).clients || [], todo = cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 400);
@@ -115,7 +134,7 @@ async function poll() {
   if (!token || busy || dirty() || pendingPw()) return;
   const r = await call('/doc?rev=' + srvRev + '&c=' + encodeURIComponent(lastCs || '')); emit();
   if (r.status === 401) return onAuthLost();
-  if (r.cs && r.cs !== lastCs) { const first = lastCs == null; lastCs = r.cs; if (!first) { light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); } }
+  if (r.cs && r.cs !== lastCs) { const first = lastCs == null; lastCs = r.cs; if (!first) { lightSoon(); } }
   if (r.doc && !dirty()) { remember(r.doc); applyRemote(r.doc); }
 }
 function onAuthLost() { endSession(); syncState.error = 'auth'; emit(); window.dispatchEvent(new CustomEvent('isales:authlost')); }
@@ -150,4 +169,16 @@ export async function createShare(payload) { const r = await call('/share', { me
 export const api = (path, body, method) => call(path, body === undefined && !method ? {} : { method: method || 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 export const setShareChannel = (id, ch) => call(`/share/${id}/ch`, { method: 'POST', body: JSON.stringify({ ch }) });
 /** Link statistics (own links for an employee, everyone's for managers / admin). */
-export async function listShares() { const r = await call('/shares'); return r.shares ? { shares: r.shares } : { err: r.err || 'fail', status: r.status }; }
+export async function listShares() {
+  // The first call (and one every 6 hours) downloads the list; the others only ask for what changed since, and merge it into the copy kept on the device.
+  let have = null, at = +ls.get('isales.shares.at') || 0; try { have = JSON.parse(localStorage.getItem('isales.shares.v1')); } catch (e) {}
+  const delta = Array.isArray(have) && have.length && at && Date.now() - at < 6 * 3600e3 && !ls.get('isales.shares.full');
+  const r = await call(delta ? '/shares?since=' + (ls.get('isales.shares.since') || 0) : '/shares');
+  if (!r.shares) return { err: r.err || 'fail', status: r.status };
+  let list = r.shares;
+  if (r.delta) { const m = new Map(have.map(x => [x.id, x])); for (const x of r.shares) m.set(x.id, x); list = [...m.values()].sort((a, b) => b.created - a.created).slice(0, 4000); }
+  else ls.set('isales.shares.at', Date.now());
+  if (r.at && !r.stale) ls.set('isales.shares.since', r.at - 5000); // a little overlap so nothing falls between two calls
+  try { localStorage.setItem('isales.shares.v1', JSON.stringify(list)); } catch (e) {}
+  return { shares: list };
+}

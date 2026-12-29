@@ -9,8 +9,11 @@ const LS = 'isales.clients.v1', OB = 'isales.clients.outbox.v1';
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
 const cached = rd(LS, null);
-export const store = { list: cached || [], loaded: !!cached, error: null, pending: rd(OB, []).length };
-const save = () => wr(LS, store.list);
+export const store = { list: cached || [], loaded: !!cached, error: null, pending: rd(OB, []).length, more: !!rd('isales.clients.more', false) };
+const save = () => { wr(LS, store.list.slice(0, 5000)); wr('isales.clients.more', store.more); }; // the device keeps the 5000 most recent; older ones are searched on the server
+const byNewest = (a, b) => (b.updated || 0) - (a.updated || 0);
+/** Merge rows from the server into the list (same id = replace). */
+const merge = rows => { const m = new Map(store.list.map(c => [c.id, c])); for (const c of rows) m.set(c.id, c); store.list = [...m.values()].sort(byNewest); };
 const subs = new Set(); let inflight = null;
 export const onClients = fn => (subs.add(fn), () => subs.delete(fn));
 const emit = () => subs.forEach(f => f(store));
@@ -20,10 +23,25 @@ export const serverMode = () => mode.server;
 export async function refresh() {
   if (!mode.server) { if (!store.loaded) store.error = 'needServer'; emit(); return store; }
   if (inflight) return inflight;
-  inflight = (async () => { await flush(); const r = await api('/clients', undefined, 'GET'); inflight = null;
-    if (r.clients) { if (!store.pending) { store.list = r.clients; save(); } store.loaded = true; store.error = null; } else if (r.status === 0 && store.loaded) { /* offline: keep what we have */ } else store.error = r.err || 'fail';
+  inflight = (async () => { await flush();
+    // the first load (and one every 6 hours) takes the newest page; the others only ask what changed since and merge it
+    const at = +rd('isales.clients.at', 0), delta = store.loaded && store.list.length && at && Date.now() - at < 6 * 3600e3;
+    const r = await api(delta ? '/clients?since=' + (+rd('isales.clients.since', 0) || 0) : '/clients', undefined, 'GET'); inflight = null;
+    if (r.clients) { if (!store.pending) { if (r.delta) merge(r.clients); else { store.list = r.clients; store.more = !!r.more; wr('isales.clients.at', Date.now()); } if (r.at) wr('isales.clients.since', r.at - 5000); save(); } store.loaded = true; store.error = null; } else if (r.status === 0 && store.loaded) { /* offline: keep what we have */ } else store.error = r.err || 'fail';
     emit(); return store; })();
   return inflight;
+}
+/** Load the next older page of clients. */
+export async function loadOlder() {
+  const last = store.list.length ? store.list[store.list.length - 1].updated : 0; if (!last || !mode.server) return 0;
+  const r = await api('/clients?before=' + last, undefined, 'GET'); if (!r.clients) return 0;
+  merge(r.clients); store.more = !!r.more; save(); emit(); return r.clients.length;
+}
+/** Search the whole database (name, phone or e-mail): finds clients older than the pages loaded on this device. */
+export async function searchServer(q) {
+  if (!mode.server || !q.trim()) return 0;
+  const r = await api('/clients?q=' + encodeURIComponent(q.trim()), undefined, 'GET'); if (!r.clients) return -1;
+  merge(r.clients); save(); emit(); return r.clients.length;
 }
 /* ---- offline: writes are applied locally at once, queued, and sent when the connection returns ---- */
 const outbox = () => rd(OB, []);

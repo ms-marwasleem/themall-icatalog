@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { perm } from '../../core/permissions.js';
 import { db, isAdmin, listPriceOf, locName } from '../../data/db.js';
 import { getLang } from '../../i18n.js';
 import { listShares } from '../../sync.js';
@@ -15,7 +16,7 @@ const lg = () => getLang() === 'en' ? 'en' : 'ar';
 const L = { ar: { title: 'الفترة الزمنية', r: { w: 'آخر أسبوع', m: 'آخر شهر', custom: 'فترة مخصصة', all: 'الكل' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين', bad: 'تاريخ البداية بعد تاريخ النهاية' },
   en: { title: 'Period', r: { w: 'Last week', m: 'Last month', custom: 'Custom', all: 'All' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees', bad: 'The start date is after the end date' } };
 export const PL = () => L[lg()];
-export const canSeeTeam = user => isAdmin(user) || user.role === 'manager';
+export const canSeeTeam = user => perm(user, 'viewTeamStats');
 
 /** THE time filter used by every dashboard tab: title + chips (last week / last month / custom / all) + date inputs + optional employee picker. S = state from mkPeriod(). */
 export function periodFilter(S, onChange, { emps } = {}) {

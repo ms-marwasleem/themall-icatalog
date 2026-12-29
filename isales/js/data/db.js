@@ -4,6 +4,7 @@
 import { units as seedUnits } from './themall.units.js';
 import { project as seedProject, users as seedUsers } from './themall.project.js';
 import { payCount, PAY_FREQS } from '../core/plan.js';
+import { effPerms } from '../core/permissions.js';
 
 const KEY = 'isales.db.v2';
 const subs = new Set();
@@ -76,7 +77,7 @@ function apply(doc) {
   for (const [code, u] of Object.entries(doc.units)) { const cur = db.units[code] || (db.units[code] = {}); fill(cur, u); }
   fill(db.project, doc.project);
   const old = new Map(db.users.map(u => [u.id, u]));
-  const next = doc.users.map(u => { const cur = old.get(u.id); if (!cur) return u; fill(cur, u); return cur; });
+  const next = doc.users.map(u => { u = { ...u, perms: effPerms(u) }; const cur = old.get(u.id); if (!cur) return u; fill(cur, u); return cur; });
   fill(db.users, next);
   for (const k of ['audit', 'discounts', 'conflicts']) fill(db[k], doc[k]);
   fill(db.resets, doc.resets); fill(db.pendingEmail, doc.pendingEmail);
@@ -210,8 +211,7 @@ export function addUser(actor, { name, username, email, role, password }) {
   if (!String(name || '').trim()) return err('nameEmpty'); if (!/^[a-z0-9._-]{3,}$/.test(un)) return err('userBad'); if (db.users.some(x => x.username === un)) return err('userTaken');
   if (em && !emailOk(em)) return err('emailBad'); if (em && emailTaken(em)) return err('emailTaken');
   if (role === 'admin' && !em) return err('adminEmail'); if (!pwOk(password)) return err('pwShort');
-  const perms = role === 'admin' ? { statuses: ['available', 'reserved', 'sold'], editArea: true, editPrice: true, managePlans: true, customPlan: true, viewClients: true, managePhases: true, maxDiscountPct: 100 }
-    : { statuses: [], editArea: false, editPrice: false, managePlans: false, customPlan: false, viewClients: false, managePhases: false, maxDiscountPct: 0 };
+  const perms = effPerms({ role, perms: {} });
   const u = { id: uid('u'), username: un, password, name: String(name).trim(), email: em, role, active: true, mustChange: true, perms, createdAt: now() };
   db.users.push(u); log(actor, 'user.add', un, { role }); commit(); return ok({ user: u });
 }
@@ -225,7 +225,7 @@ export function updateUser(actor, id, patch) {
   if ('email' in patch) { const e = normE(patch.email); if (e && !emailOk(e)) return err('emailBad'); if (e && emailTaken(e, id)) return err('emailTaken'); if (!e && u.role === 'admin') return err('adminEmail'); set('email', e); }
   if ('role' in patch && patch.role !== u.role) { if (u.role === 'admin' && activeAdmins().length < 2) return err('lastAdmin'); if (patch.role === 'admin' && !u.email) return err('adminEmail'); set('role', patch.role); }
   if ('active' in patch && patch.active !== u.active) { if (!patch.active && (u.id === actor.id || (u.role === 'admin' && activeAdmins().length < 2))) return err('lastAdmin'); set('active', patch.active); }
-  if ('perms' in patch) { const p = patch.perms; p.maxDiscountPct = Math.max(0, Math.min(100, +p.maxDiscountPct || 0)); set('perms', { ...u.perms, ...p }); }
+  if ('perms' in patch) { const p = patch.perms; p.maxDiscountPct = Math.max(0, Math.min(100, +p.maxDiscountPct || 0)); set('perms', { ...effPerms(u), ...p, v: 2 }); }
   log(actor, 'user.update', u.username, { from, to }); commit(); return ok();
 }
 export function deleteUser(actor, id) {
@@ -391,14 +391,20 @@ export const ppmMissing = () => ppmRows().reduce((n, { f, l }) => n + db.project
 export const unitsIncomplete = () => Object.values(db.units).filter(u => !u.loc || !(listPriceOf(u) > 0)).length;
 
 /* ---------------- project photos (gallery; the starred ones also rotate on the home page) ---------------- */
+/** Most gallery photos one project may hold (the server enforces the same limit). */
+export const PHOTO_MAX = 30;
+/** Photos that ship with the project files (assets/...) are fixed: nobody can delete them, and they do not count toward the limit. */
+export const isFixedPhoto = p => typeof p?.src === 'string' && p.src.startsWith('assets/');
+export const uploadedCount = () => db.project.photos.filter(p => !isFixedPhoto(p)).length;
 export const homePhotos = () => { const l = db.project.photos.filter(p => p.home); return l.length ? l : db.project.photos.slice(0, 1); };
 export function addPhoto(actor, src) {
   if (!isAdmin(actor)) return err('denied'); const P = db.project, ph = { id: uid('ph'), src, home: false };
+  if (uploadedCount() >= PHOTO_MAX) return err('photoLimit');
   P.photos.push(ph); if (!save()) { P.photos.pop(); return err('storage'); }
   log(actor, 'photo.add', ph.id); commit(); return ok({ photo: ph });
 }
 export function deletePhoto(actor, id) {
-  if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, i = L.findIndex(p => p.id === id); if (i < 0) return err('nf'); if (L.length < 2) return err('lastPhoto');
+  if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, i = L.findIndex(p => p.id === id); if (i < 0) return err('nf'); if (isFixedPhoto(L[i])) return err('fixedPhoto'); if (L.length < 2) return err('lastPhoto');
   L.splice(i, 1); if (!L.some(p => p.home)) L[0].home = true; log(actor, 'photo.delete', id); commit(); return ok();
 }
 export function setPhotoHome(actor, id, on) {
