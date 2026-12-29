@@ -36,6 +36,9 @@ function init(env) {
     for (const c of ['client_id TEXT', 'cname TEXT', 'cphone TEXT', 'ws TEXT NOT NULL DEFAULT \'r\'']) { try { await env.DB.prepare('ALTER TABLE shares ADD COLUMN ' + c).run(); } catch (e) {} }
     try { await env.DB.prepare("ALTER TABLE clients ADD COLUMN origin TEXT NOT NULL DEFAULT 'isales'").run(); } catch (e) {} // where the client came from: 'isales' (an employee entered him) or 'catalog' (he asked through iCATALOG)
     try { await env.DB.prepare('ALTER TABLE clients ADD COLUMN ws TEXT NOT NULL DEFAULT \'r\'').run(); } catch (e) {}
+    // sales pipeline: tags (JSON list) and the reason a client was lost; employee tasks / reminders
+    for (const c of ["tags TEXT NOT NULL DEFAULT '[]'", "lost TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare('ALTER TABLE clients ADD COLUMN ' + c).run(); } catch (e) {} }
+    try { await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, ws TEXT NOT NULL DEFAULT 'r', uid TEXT NOT NULL, cid TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, due INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, done_at INTEGER, created INTEGER NOT NULL, by TEXT NOT NULL DEFAULT '')"), env.DB.prepare('CREATE INDEX IF NOT EXISTS tasks_ws_uid ON tasks (ws, uid, done, due)')]); } catch (e) {}
     // a client can have several numbers and e-mails: `phones` / `emails` are JSON lists (the first is the main one), `pkeys` = ' key key ' of all numbers for matching
     for (const c of ['phones TEXT NOT NULL DEFAULT \'[]\'', 'emails TEXT NOT NULL DEFAULT \'[]\'', 'pkeys TEXT NOT NULL DEFAULT \'\'']) { try { await env.DB.prepare('ALTER TABLE clients ADD COLUMN ' + c).run(); } catch (e) {} }
     try { await env.DB.batch([env.DB.prepare("UPDATE clients SET pkeys = ' ' || pkey || ' ' WHERE pkeys = '' AND pkey <> ''"), env.DB.prepare("UPDATE clients SET phones = json_array(phone) WHERE phones = '[]' AND phone <> ''"), env.DB.prepare("UPDATE clients SET emails = json_array(lower(email)) WHERE emails = '[]' AND email <> ''")]); } catch (e) {}
@@ -95,10 +98,10 @@ async function readToken(env, req) {
 /** Status shown to clients: an available unit of a CLOSED launch phase is shown as reserved. */
 const effSt = (P, u) => { const ph = u.phase && (P.phases || []).find(x => x.id === u.phase); return ph && !ph.open && u.status === 'available' ? 'reserved' : u.status; };
 /* ---------- employee permissions (same defaults as isales/js/core/permissions.js) ---------- */
-const PERM_KEYS = ['editArea', 'managePhases', 'editPrice', 'managePlans', 'customPlan', 'viewOverview', 'viewReports', 'viewTeamStats', 'exportData', 'sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients'];
+const PERM_KEYS = ['editArea', 'managePhases', 'editPrice', 'managePlans', 'customPlan', 'viewOverview', 'viewReports', 'viewTeamStats', 'exportData', 'sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients', 'importClients'];
 const PERM_ON = Object.fromEntries(PERM_KEYS.map(k => [k, true]));
 const PERM_DEF = {
-  rep: { statuses: [], maxDiscountPct: 0, ...PERM_ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
+  rep: { statuses: [], maxDiscountPct: 0, ...PERM_ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, importClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
   manager: { statuses: [], maxDiscountPct: 0, ...PERM_ON, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false }
 };
 function effPerms(u) {
@@ -323,7 +326,7 @@ async function shareList(env, actor, ws, since = 0, hide = new Set()) {
 
 
 /* ---------- clients (follow-up) ---------- */
-const CL_STATUS = ['new', 'interested', 'negotiating', 'reserved', 'sold', 'notint'], MEETS = ['', 'office', 'phone'];
+const CL_STATUS = ['new', 'interested', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'], LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'], MEETS = ['', 'office', 'phone'];
 /** Phone as a comparison key: digits only, leading 00 / country code 20 / 0 removed, so 010..., +2010... and 2010... are the same number. */
 const phoneKey = p => { let d = String(p || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };
 const phoneOk = p => { const k = phoneKey(p); return k.length >= 7 && k.length <= 15; };
@@ -331,9 +334,10 @@ const clean = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 const canSeeAll = a => canDo(a, 'viewClients'); // without the permission an employee sees and edits only his own clients
 const canEditClient = (a, c) => c.uid === a.id || canSeeAll(a);
 const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...(actor?.id && actor.id !== 'catalog' ? { uid: actor.id } : {}), ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
-const CL_COLS = 'id, uid, name, phone, email, phones, emails, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen';
+const CL_COLS = 'id, uid, name, phone, email, phones, emails, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, tags, lost';
 const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
 const emailOk = e => /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(e), cleanEmail = v => clean(v, 120).toLowerCase();
+const cleanTags = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,،;\n]+/)).map(x => clean(x, 24)).filter(Boolean))].slice(0, 8);
 const lj = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
 const splitList = v => (Array.isArray(v) ? v : String(v || '').split(/[,،;\n]+/)).map(x => String(x).trim()).filter(Boolean);
 /** Main number/e-mail first, then the others, no repeats. */
@@ -342,8 +346,8 @@ function normContacts(c) {
   const em = [...new Set([c.email, ...lj(c.emails)].map(x => String(x || '').toLowerCase()).filter(Boolean))];
   c.phones = JSON.stringify(ph); c.emails = JSON.stringify(em); c.phone = ph[0] || ''; c.email = em[0] || ''; c.pkeys = ph.length ? ' ' + ph.map(phoneKey).join(' ') + ' ' : '';
 }
-const saveClient = (env, c) => { normContacts(c); return env.DB.prepare('UPDATE clients SET phones=?, emails=?, pkeys=?, uid=?, name=?, phone=?, pkey=?, email=?, meeting=?, source=?, status=?, follow=?, notes=?, calls=?, unit=?, events=?, updated=?, sold_at=?, seen=? WHERE id=?')
-  .bind(c.phones, c.emails, c.pkeys, c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.id).run(); };
+const saveClient = (env, c) => { normContacts(c); return env.DB.prepare('UPDATE clients SET phones=?, emails=?, pkeys=?, uid=?, name=?, phone=?, pkey=?, email=?, meeting=?, source=?, status=?, follow=?, notes=?, calls=?, unit=?, events=?, updated=?, sold_at=?, seen=?, tags=?, lost=? WHERE id=?')
+  .bind(c.phones, c.emails, c.pkeys, c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.tags || '[]', c.lost || '', c.id).run(); };
 /** Find or create the client typed on the send screen. A client is matched by ANY of his numbers or e-mails, whoever added him; a new number / e-mail of an existing client is added to his lists. Name is required, plus a number or an e-mail. */
 async function upsertClient(env, actor, inp, at, ws) {
   const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), email = cleanEmail(inp?.email), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '', source = clean(inp?.source, 40), origin = inp?.origin === 'catalog' ? 'catalog' : 'isales';
@@ -376,7 +380,7 @@ async function clientList(env, actor, ws, hide, p = {}) {
   const du = (await liveDoc(env, ws))?.doc?.users || [], byName = new Map(du.map(u => [u.name, u.id])), isU = new Set(du.map(u => u.id));
   /** Every employee who dealt with the client, in order of first contact: from the history (who did what), the quotes he sent and the current owner. */
   const staffOf = r => { const out = []; const add = id => { if (id && isU.has(id) && !hide.has(id) && !out.includes(id)) out.push(id); }; for (const e of lj(r.events)) add(e.uid || (e.t !== 'auto' && e.by !== 'iCATALOG' ? byName.get(e.by) : null)); for (const id of (r.senders || '').split(',')) add(id); add(r.uid); return out; };
-  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })), at, delta: p.since > 0, more });
+  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails), tags: lj(r.tags) })), at, delta: p.since > 0, more });
 }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
@@ -389,7 +393,7 @@ async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
     }
     if (!['reserved', 'sold'].includes(u.status)) continue;
     for (const c of results) {
-      const open = ['new', 'interested', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
+      const open = ['new', 'interested', 'viewing', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
       if (!(u.status === 'reserved' ? open : upSold)) continue;
       addEv(c, null, 'auto', { to: u.status, unit: code }); c.status = u.status; if (u.status === 'sold') c.sold_at = Date.now(); await saveClient(env, c);
     }
@@ -434,6 +438,59 @@ async function inquiryApi(req, env, actor, path, ws, doc) {
   if (q?.client_id) { const c = await clientRow(env, q.client_id); if (c) { addEv(c, actor, 'inq', {}); if (c.uid === 'catalog') { c.uid = actor.id; c.seen = 1; } await saveClient(env, c); } }
   await bumpCs(env, ws); return json({ ok: true });
 }
+/** Rows read from an Excel / CSV file (at most 300 per request): a row whose number or e-mail already belongs to a client is MERGED into him (new numbers / e-mails / tags are added, empty fields filled, nothing is overwritten); the others become new clients owned by the importer. */
+async function importClients(req, env, actor, ws, doc, allowed) {
+  if (!allowed) return json({ err: 'denied' }, 403);
+  const b = await req.json().catch(() => ({})), rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300), out = { added: 0, merged: 0, skipped: 0, bad: [] }, srcIds = new Set((doc.project.clientSources || []).map(x => x.id));
+  const nameBySrc = new Map((doc.project.clientSources || []).flatMap(x => [[String(x.ar).trim(), x.id], [String(x.en).trim().toLowerCase(), x.id]]));
+  let i = 0;
+  for (const r of rows) { i++;
+    const name = clean(r.name, 120), phones = splitList(r.phones ?? r.phone), emails = splitList(r.emails ?? r.email).map(x => x.toLowerCase()), tags = cleanTags(r.tags), notes = clean(r.notes, 2000);
+    const src = srcIds.has(r.source) ? r.source : nameBySrc.get(clean(r.source, 40).toLowerCase()) || nameBySrc.get(clean(r.source, 40)) || '';
+    if (!name || (!phones.length && !emails.length)) { out.skipped++; out.bad.push(i); continue; }
+    if (phones.some(x => !phoneOk(x)) || emails.some(x => !emailOk(x))) { out.skipped++; out.bad.push(i); continue; }
+    let row = null;
+    for (const p of phones) { row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE ws = ? AND (pkey = ? OR pkeys LIKE ?)`).bind(ws, phoneKey(p), '% ' + phoneKey(p) + ' %').first(); if (row) break; }
+    if (!row) for (const e of emails) { row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE ws = ? AND (lower(email) = ? OR emails LIKE ?)`).bind(ws, e, '%"' + e.replace(/[%_"]/g, '') + '"%').first(); if (row) break; }
+    if (row) {
+      row.phones = JSON.stringify([...lj(row.phones), ...(row.phone ? [row.phone] : []), ...phones]); row.emails = JSON.stringify([...lj(row.emails), ...(row.email ? [row.email] : []), ...emails]);
+      if (!row.phone) row.phone = ''; if (!row.source && src) row.source = src; if (notes && !row.notes.includes(notes)) row.notes = (row.notes ? row.notes + '\n' : '') + notes; const t = cleanTags([...lj(row.tags), ...tags]); row.tags = JSON.stringify(t);
+      addEv(row, actor, 'import', {}); await saveClient(env, row); out.merged++; continue;
+    }
+    const id = 'c' + newId(), at = Date.now(), c = { id, uid: actor.id, name, phone: '', email: '', phones: JSON.stringify(phones), emails: JSON.stringify(emails), pkeys: '', meeting: '', source: src, status: 'new', follow: null, notes, calls: 0, unit: '', events: '[]', sold_at: null, seen: 1, tags: JSON.stringify(tags), lost: '' };
+    normContacts(c); addEv(c, actor, 'created', { imp: 1 });
+    await env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, tags, lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'new', NULL, ?, 0, '', ?, ?, ?, NULL, 1, ?, ?, '')").bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, src, notes, c.events, at, at, ws, c.tags).run();
+    out.added++;
+  }
+  await bumpCs(env, ws); return json({ ok: true, ...out });
+}
+/** Employee tasks / reminders ("call him today"): own tasks; managers and anyone who may see all clients also see the team's and can assign. */
+async function taskApi(req, env, actor, path, ws, doc, hide, all) {
+  const hid = [...hide].filter(i => /^[\w-]+$/.test(i)).map(i => `'${i}'`).join(',');
+  if (path === 'tasks' && req.method === 'GET') {
+    const since = Date.now() - 14 * 864e5, own = all ? '' : ' AND t.uid = ?', { results } = await env.DB.prepare(`SELECT t.id, t.uid, t.cid, t.title, t.due, t.done, t.done_at, t.created, t.by, c.name AS cname, c.phone AS cphone FROM tasks t LEFT JOIN clients c ON c.id = t.cid WHERE t.ws = ?${own}${hid ? ` AND t.uid NOT IN (${hid})` : ''} AND (t.done = 0 OR t.done_at > ${since}) ORDER BY t.done, t.due LIMIT 1000`).bind(...(all ? [ws] : [ws, actor.id])).all();
+    return json({ tasks: results });
+  }
+  if (req.method !== 'POST') return json({ err: 'notFound' }, 404);
+  const b = await req.json().catch(() => ({})), at = Date.now();
+  const link = async (cid, what) => { if (!cid) return; const c = await clientRow(env, cid); if (c) { addEv(c, actor, 'task', { text: what.slice(0, 120) }); await saveClient(env, c); } };
+  if (path === 'task') {
+    const title = clean(b.title, 200), due = +b.due, uid = b.uid && all ? String(b.uid) : actor.id;
+    if (!title) return json({ err: 'nameEmpty' }, 400); if (!(due > 0)) return json({ err: 'badField' }, 400); if (!doc.users.some(u => u.id === uid && u.active !== false) || hide.has(uid)) return json({ err: 'badField' }, 400);
+    let cid = ''; if (b.cid) { const c = await clientRow(env, String(b.cid)); if (!c || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(c.id).first())?.ws !== ws || (!all && c.uid !== actor.id)) return json({ err: 'clientNotFound' }, 404); cid = c.id; }
+    const n = (await env.DB.prepare('SELECT COUNT(*) n FROM tasks WHERE ws = ? AND uid = ? AND done = 0').bind(ws, uid).first())?.n || 0; if (n >= 300) return json({ err: 'taskLimit' }, 409);
+    const id = 't' + newId(); await env.DB.prepare('INSERT INTO tasks (id, ws, uid, cid, title, due, done, created, by) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(id, ws, uid, cid, title, due, at, actor.id).run();
+    await link(cid, title); await bumpCs(env, ws); return json({ ok: true, id });
+  }
+  const m = /^task\/(t[A-Za-z0-9]{4,32})$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
+  const t = await env.DB.prepare('SELECT id, uid, cid, title, due, done FROM tasks WHERE id = ? AND ws = ?').bind(m[1], ws).first(); if (!t) return json({ err: 'notFound' }, 404);
+  if (t.uid !== actor.id && !all) return json({ err: 'denied' }, 403);
+  if (b.delete) { await env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(t.id).run(); await bumpCs(env, ws); return json({ ok: true }); }
+  const title = 'title' in b ? clean(b.title, 200) : t.title, due = 'due' in b ? +b.due : t.due, done = 'done' in b ? (b.done ? 1 : 0) : t.done;
+  if (!title || !(due > 0)) return json({ err: 'badField' }, 400);
+  await env.DB.prepare('UPDATE tasks SET title = ?, due = ?, done = ?, done_at = ? WHERE id = ?').bind(title, due, done, done ? at : null, t.id).run();
+  if (done && !t.done) await link(t.cid, '✔ ' + title); await bumpCs(env, ws); return json({ ok: true });
+}
 async function clientApi(req, env, actor, path, ws) {
   const doc = (await liveDoc(env, ws)).doc, hide = hiddenIds(doc, actor, ws), name = id => hide.has(id) ? '—' : (doc.users.find(u => u.id === id)?.name || '—');
   if (path === 'clients' && req.method === 'GET') { const u = new URL(req.url).searchParams; return clientList(env, actor, ws, hide, { since: +u.get('since') || 0, before: +u.get('before') || 0, q: (u.get('q') || '').trim(), limit: u.get('limit') }); }
@@ -453,7 +510,9 @@ async function clientApi(req, env, actor, path, ws) {
     const c = await clientRow(env, r.id); { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
     return json({ ok: true, id: r.id });
   }
-  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|transfer|seen|delete|events))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
+  if (path === 'clients/import' && req.method === 'POST') return importClients(req, env, actor, ws, doc, canDo(actor, 'importClients'));
+  if (path === 'tasks' || path.startsWith('task/') || path === 'task') return taskApi(req, env, actor, path, ws, doc, hide, canSeeAll(actor));
+  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|transfer|seen|delete|events|wa))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
   const c = await clientRow(env, m[1]); if (!c || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(c.id).first())?.ws !== ws) return json({ err: 'clientNotFound' }, 404);
   if (m[2] === 'events' && req.method === 'GET') {
     if (!canSeeAll(actor) && c.uid !== actor.id) return json({ err: 'denied' }, 403);
@@ -465,6 +524,7 @@ async function clientApi(req, env, actor, path, ws) {
   if (!canEditClient(actor, c)) return json({ err: 'denied' }, 403);
   const b = await req.json().catch(() => ({}));
   if (m[2] === 'call') { c.calls++; addEv(c, actor, 'call', { n: c.calls }); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
+  if (m[2] === 'wa') { addEv(c, actor, 'wa', { text: clean(b.name, 60) }); await saveClient(env, c); return json({ ok: true }); }
   if (m[2] === 'delete') { if (!canDo(actor, 'deleteClients')) return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); await bumpCs(env, ws); return json({ ok: true }); }
   if (m[2] === 'transfer') {
     if (!canDo(actor, 'transferClients')) return json({ err: 'denied' }, 403);
@@ -487,7 +547,11 @@ async function clientApi(req, env, actor, path, ws) {
   if ('notes' in b && clean(b.notes, 2000) !== c.notes) { c.notes = clean(b.notes, 2000); addEv(c, actor, 'note', { text: c.notes.slice(0, 120) }); }
   if ('follow' in b) { const f = b.follow == null ? null : +b.follow; if (f !== c.follow) { c.follow = f > 0 ? f : null; addEv(c, actor, 'follow', { at2: c.follow }); } }
   if ('unit' in b) { const u = clean(b.unit, 20); if (u && !doc.units[u]) return json({ err: 'badField' }, 400); if (u !== c.unit) { c.unit = u; if (u) addEv(c, actor, 'unit', { code: u }); } }
-  if ('status' in b) { if (!CL_STATUS.includes(b.status)) return json({ err: 'badStatus' }, 400); if (b.status !== c.status) { addEv(c, actor, 'status', { from: c.status, to: b.status }); c.status = b.status; c.sold_at = b.status === 'sold' ? Date.now() : null; } }
+  if ('tags' in b) { const t = cleanTags(b.tags); if (JSON.stringify(t) !== c.tags) { c.tags = JSON.stringify(t); addEv(c, actor, 'tags', { text: t.join('، ').slice(0, 120) }); } }
+  if ('status' in b) { if (!CL_STATUS.includes(b.status)) return json({ err: 'badStatus' }, 400);
+    if (b.status === 'notint' && c.status !== 'notint' && !LOST.includes(b.lost)) return json({ err: 'lostReason' }, 400); // a lost client always carries the reason
+    if (b.status !== c.status) { addEv(c, actor, 'status', { from: c.status, to: b.status, ...(b.status === 'notint' ? { reason: b.lost, text: clean(b.lostText, 200) } : {}) }); c.status = b.status; c.lost = b.status === 'notint' ? b.lost : ''; c.sold_at = b.status === 'sold' ? Date.now() : null; } }
+  else if ('lost' in b && c.status === 'notint' && LOST.includes(b.lost) && b.lost !== c.lost) { addEv(c, actor, 'status', { from: 'notint', to: 'notint', reason: b.lost, text: clean(b.lostText, 200) }); c.lost = b.lost; }
   await saveClient(env, c); await env.DB.prepare('UPDATE shares SET cname = ?, cphone = ? WHERE client_id = ?').bind(c.name, c.phone, c.id).run();
   return json({ ok: true, was });
 }
@@ -558,7 +622,7 @@ async function resetTest(env, build) {
   for (const u of old?.doc.users || []) if (!tpl.users.some(x => x.id === u.id) && !realIds.has(u.id)) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
   for (const u of tpl.users) await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(u.id, tpl.pw[u.id].hash, tpl.pw[u.id].salt).run();
   await env.DB.batch([env.DB.prepare("DELETE FROM shares WHERE ws = 't'"), env.DB.prepare("DELETE FROM clients WHERE ws = 't'"),
-    env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, phones, emails, pkeys) SELECT 'cT' || id, CASE uid WHEN ?1 THEN 'tadmin' ELSE uid END, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, replace(events, '\"by\":\"' || ?1 || '\"', '\"by\":\"tadmin\"'), created, updated, sold_at, seen, 't', phones, emails, pkeys FROM clients WHERE ws = 'r'").bind(SUP || ''),
+    env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, phones, emails, pkeys, tags, lost) SELECT 'cT' || id, CASE uid WHEN ?1 THEN 'tadmin' ELSE uid END, name, phone, pkey, email, meeting, source, status, follow, notes, calls, unit, replace(events, '\"by\":\"' || ?1 || '\"', '\"by\":\"tadmin\"'), created, updated, sold_at, seen, 't', phones, emails, pkeys, tags, lost FROM clients WHERE ws = 'r'").bind(SUP || ''),
     env.DB.prepare("INSERT INTO shares (id, created, expires, uid, n, codes, ch, opens, first_open, last_open, data, client_id, cname, cphone, ws) SELECT 'x' || id, created, expires, CASE uid WHEN ?1 THEN 'tadmin' ELSE uid END, n, codes, ch, opens, first_open, last_open, data, CASE WHEN client_id IS NULL OR client_id = '' THEN client_id ELSE 'cT' || client_id END, cname, cphone, 't' FROM shares WHERE ws = 'r'").bind(SUP || '')]);
   docCache.t = { rev: -1, doc: null };
   { const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM shares WHERE ws = 't') + (SELECT COUNT(*) FROM clients WHERE ws = 't') n").first(); tpl.copied = c?.n || 0; }
@@ -717,7 +781,7 @@ async function isalesApi(req, env, path) {
   }
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
   if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws, +new URL(req.url).searchParams.get('since') || 0, hiddenIds(cur.doc, actor, ws));
-  if (path === 'clients' || path === 'client' || path.startsWith('client/')) return clientApi(req, env, actor, path, ws);
+  if (path === 'clients' || path === 'clients/import' || path === 'client' || path.startsWith('client/') || path === 'tasks' || path === 'task' || path.startsWith('task/')) return clientApi(req, env, actor, path, ws);
   if (path === 'inquiries' || path.startsWith('inquiry/')) return inquiryApi(req, env, actor, path, ws, cur.doc);
   { const m = /^share\/([A-Za-z0-9_-]{6,32})\/client$/.exec(path);
     if (m && req.method === 'POST') {

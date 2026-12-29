@@ -183,8 +183,6 @@ table.dt th{padding:.6rem .7rem}
 .fh-box.on{border-color:var(--gold);background:rgba(var(--gold-rgb),.16);color:var(--gold)}.fh-box.on .fh-in{color:var(--gold)}
 .fh-sel{appearance:none;-webkit-appearance:none;flex:1;width:100%;height:100%;border:0;background:transparent;color:inherit;font:inherit;padding:0 .9rem;padding-inline-end:2.4rem;cursor:pointer;outline:0;text-overflow:ellipsis}
 .fh-sel option{color:#111;background:#fff}
-.fh-box.sel::after{content:'▾';position:absolute;inset-inline-end:.8rem;top:50%;transform:translateY(-50%);pointer-events:none;font-size:.9em}
-.fh-box.on.sel::after{display:none}
 .fh-x{display:none;border:0;background:transparent;color:inherit;font-size:var(--fs-h);line-height:1;padding:0 .8rem;cursor:pointer;position:relative;z-index:1}
 .fh-box.on .fh-x{display:block}.fh-box.on.sel .fh-sel{padding-inline-end:3.2rem}.fh-box.on.sel .fh-x{position:absolute;inset-inline-end:0;top:0;bottom:0}
 .fh-sort{border:0;background:transparent;color:var(--text-3);font:inherit;cursor:pointer;padding:.3rem .4rem;white-space:nowrap}.fh-sort .arr{margin:0}
@@ -196,8 +194,8 @@ table.dt th{padding:.6rem .7rem}
 .ftab-card{border-top-left-radius:0;position:relative}
 .fsum{margin-bottom:12px}
 .ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:8px}
-.uchip{display:flex;flex-direction:column;gap:2px;padding:.8rem 1.2rem;border-radius:10px;border:1.5px solid var(--c);font-size:var(--fs-s)}
-.uchip b{font-weight:600}.uchip span{opacity:.75}
+.ugrid .uchip{display:flex;flex-direction:column;gap:2px;padding:.8rem 1.2rem;border-radius:10px;border:1.5px solid var(--c);font-size:var(--fs-s)}
+.ugrid .uchip b{font-weight:600}.ugrid .uchip span{opacity:.75}
 /* "My account" sits right above logout, same size/font */
 .acc-side .myacc{margin-top:auto;height:4.4rem;font-size:var(--fs-b)}
 .acc-side .myacc+.logout{margin-top:0}
@@ -392,3 +390,55 @@ table.dt th{line-height:1.9}
 .stf-btn i{font-style:normal;transition:transform .2s}.stf-btn.on i{transform:rotate(180deg)}
 .stf-list{display:flex;flex-direction:column;gap:.7rem;margin-top:.6rem;min-width:16rem;white-space:normal}
 .stf b{display:block}.stf small{display:block;opacity:.75;margin-top:.15rem;line-height:1.5}
+
+/* ---- CRM: pipeline board, tags, tasks, import ---- */
+.vtoggle{display:inline-flex;gap:4px;margin-inline-start:auto}
+.vtoggle .pill.on{background:var(--gold);color:var(--on-gold,#1a1a1a);border-color:var(--gold)}
+.kboard-wrap{display:flex;flex-direction:column;gap:.8rem}
+.kboard{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding-bottom:8px;align-items:flex-start;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.kcol{flex:0 0 min(26rem,78vw);min-width:20rem;border:1px solid var(--panel-border);border-top:3px solid var(--sc);border-radius:1.2rem;background:var(--card);display:flex;flex-direction:column;scroll-snap-align:start;max-height:70vh}
+.kcol.over{outline:2px dashed var(--sc);outline-offset:-4px}
+.khead{display:flex;align-items:center;gap:.6rem;padding:1rem 1.2rem;font-size:var(--d-b)}
+.khead i{width:.9rem;height:.9rem;border-radius:50%;background:var(--sc)}.khead span{margin-inline-start:auto}
+.kbody{display:flex;flex-direction:column;gap:8px;padding:0 8px 10px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y}
+.kcard{border:1px solid var(--panel-border);border-radius:1rem;padding:1rem 1.1rem;background:var(--bg,transparent);display:flex;flex-direction:column;gap:.6rem;font-size:var(--d-b);cursor:grab}
+.kcard.drag{opacity:.4}.kcard.late{border-color:#DE5454}
+.kcard small{opacity:.75;font-size:var(--d-s)}
+.kmeta{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.kfollow{font-size:var(--d-s);opacity:.8}
+.kmove{width:100%}
+.tag{display:inline-block;padding:.1rem .8rem;border-radius:1rem;border:1px solid var(--gold);color:var(--gold);font-size:var(--d-s);line-height:1.7}
+.tagcell{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.uchip.sm{display:inline-block;padding:.1rem .8rem;border-radius:1rem;font-size:var(--d-s)}
+.tagpick{display:flex;flex-direction:column;gap:.6rem}
+.tpage .tsec{margin-top:1rem}.tsec.late{border-color:#DE5454}.tsec.dim{opacity:.75}
+.trow{display:flex;align-items:center;gap:1rem;padding:.8rem 0;border-top:1px solid var(--panel-border);flex-wrap:wrap}
+.trow:first-of-type{border-top:0}
+.trow.done .tmain b{text-decoration:line-through;opacity:.6}
+.tmain{flex:1 1 14rem;display:flex;flex-direction:column;gap:2px;min-width:0;font-size:var(--d-b)}.tmain small{opacity:.75;font-size:var(--d-s)}
+.tchk{width:2.6rem;height:2.6rem;min-width:24px;min-height:24px;border-radius:50%;border:2px solid var(--gold);background:transparent;color:var(--gold);display:grid;place-items:center;padding:0;cursor:pointer}
+.trow.done .tchk{background:var(--gold);color:var(--on-gold,#1a1a1a)}
+.tdue{display:flex;flex-direction:column;gap:.6rem}.tq{display:flex;gap:.6rem;flex-wrap:wrap}
+.imp{display:flex;flex-direction:column;gap:.8rem}.imp .prow2 select{max-width:60%}
+.tpls .trow2{display:flex;flex-direction:column;gap:.6rem;padding:.8rem 0;border-top:1px solid var(--panel-border)}
+@media (max-width:600px) and (orientation:portrait){.kcol{flex-basis:84vw;min-width:0}.vtoggle{margin-inline-start:0}}
+
+/* multi-number / multi-e-mail cell */
+.mcell{display:flex;flex-direction:column;gap:.4rem;min-width:max(24rem,250px)}
+.mline{display:flex;align-items:center;gap:.5rem}.mline .pcell{flex:1;min-width:0}
+.stf-btn.plus{padding:.2rem .9rem;font-weight:600;color:var(--gold);border-color:var(--gold)}
+/* table content starts at the START of the cell: right in Arabic, left in English. Fields that must stay left-to-right (numbers, e-mails) keep their direction but hug the start edge */
+html[dir=rtl] table.dt input.dc[dir=ltr],html[dir=rtl] table.dt .dc[dir=ltr]{text-align:right}
+html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
+
+/* column headers show the FULL column name (the column grows to fit it, no «…»); the dropdown arrow is the single background chevron */
+.fh-box{flex:0 0 auto;width:max-content}
+.fh-t{flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}
+.fh-box.edit .fh-t{display:block;visibility:hidden}
+.fh-box.edit .fh-in{position:absolute;inset:0;width:100%}
+.fh-box.sel .fh-sel{position:absolute;inset:0}
+.fh-sz{visibility:hidden;white-space:nowrap;padding-inline:.9rem 3.2rem;line-height:1.7;pointer-events:none}
+.fh-box.on .fh-sz{padding-inline-end:3.8rem}
+
+/* unit chips in the clients table: readable text in every theme, the status colour stays on the border */
+.uchips .uchip,.kmeta .uchip{color:var(--text)}

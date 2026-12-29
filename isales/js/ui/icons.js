@@ -11,6 +11,7 @@ const P = {
   links: '<path d="M4 4h16v12H8l-4 4V4z"/><path d="M8 9h8M8 12.5h5"/>',
   inquiries: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   clients: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 4-6 7.5-6s6.7 2 7.5 6"/><path d="M18 4l1 1.8L21 6l-1.4 1.4.3 2L18 8.5 16.1 9.4l.3-2L15 6l2-.2L18 4z" opacity=".7"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 12.5l3 3 5-6.5"/>',
   reports: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 17v-3M12 17v-6M15 17v-4"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>',
