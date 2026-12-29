@@ -392,3 +392,9 @@ table.dt th{line-height:1.9}
 .stf-btn i{font-style:normal;transition:transform .2s}.stf-btn.on i{transform:rotate(180deg)}
 .stf-list{display:flex;flex-direction:column;gap:.7rem;margin-top:.6rem;min-width:16rem;white-space:normal}
 .stf b{display:block}.stf small{display:block;opacity:.75;margin-top:.15rem;line-height:1.5}
+
+/* action buttons sit at the left (end) edge of their row; the text/search before them takes the remaining space */
+.dt-bar>.dt-n,.dt-bar.cbar>.dt-s{flex:1 1 auto}
+.dt-bar:not(:has(>.sub))>.btn:last-child,.dt-bar:not(:has(>.sub))>.pill:last-child{margin-inline-start:auto}
+.dt-bar.cbar{justify-content:flex-end}.dt-bar.cbar>.dt-s{flex:1 1 20rem}
+.dt-bar.cbar>.btn:first-of-type{margin-inline-start:auto}
