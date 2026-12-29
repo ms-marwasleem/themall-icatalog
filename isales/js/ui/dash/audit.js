@@ -30,7 +30,7 @@ const visibleTo = user => a => isAdmin(user) || a.by === user.id || userById(a.b
 const peopleFor = user => db.users.filter(u => !u.superAdmin || u.id === user.id).filter(u => isAdmin(user) || u.id === user.id || u.role === 'rep');
 
 /** Quote statistics (when quotes were sent, which unit types, locations, floors and units were requested most). Shown on the overview page. */
-const QS = mkPeriod('m');
+const QS = mkPeriod('all');
 export function quoteStats({ user, redraw }) {
   const D = dt(), A = D.au, T = t(), en = getLang() === 'en', [since, until] = bounds(QS);
   const qs = db.audit.filter(a => visibleTo(user)(a) && a.at >= since && a.at <= until && (!QS.emp || a.by === QS.emp) && a.action === 'quote.send' && a.detail?.units), units = qs.flatMap(q => q.detail.units);
@@ -45,7 +45,7 @@ export function quoteStats({ user, redraw }) {
 }
 
 /** Employee log: one movement table with period + employee filters. Quote statistics live on the overview page. */
-const FS = mkPeriod('m');
+const FS = mkPeriod('all');
 export function auditPanes({ user, redraw }) {
   const D = dt(), A = D.au, en = getLang() === 'en', [since, until] = bounds(FS), vis = visibleTo(user);
   const list = () => db.audit.filter(a => vis(a) && a.at >= since && a.at <= until);

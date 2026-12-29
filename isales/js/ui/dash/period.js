@@ -8,13 +8,13 @@ import { store, refresh, isOverdue } from '../../clients.js';
 // One time filter (last week / last month / custom / all + employee) shared by the Overview and the Reports tab.
 // All numbers come from data already on the device (unit table, activity log, quotes cache, clients cache), so it works offline.
 export const DAY = 864e5;
-export const P = { range: 'm', from: '', to: '', emp: '' };
-export const mkPeriod = (range = 'm') => ({ range, from: '', to: '', emp: '' });
+export const P = { range: 'all', from: '', to: '', emp: '' };
+export const mkPeriod = (range = 'all') => ({ range, from: '', to: '', emp: '' });
 /** [from, to] in ms for a period state (0 / Infinity when open-ended). */
 export const bounds = S => { const now = Date.now(); return [S.range === 'w' ? now - 7 * DAY : S.range === 'm' ? now - 30 * DAY : S.range === 'custom' && S.from ? new Date(S.from + 'T00:00').getTime() : 0, S.range === 'custom' && S.to ? new Date(S.to + 'T23:59:59').getTime() : Infinity]; };
 const lg = () => getLang() === 'en' ? 'en' : 'ar';
-const L = { ar: { title: 'الفترة الزمنية', r: { w: 'آخر أسبوع', m: 'آخر شهر', custom: 'فترة مخصصة', all: 'الكل' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين', bad: 'تاريخ البداية بعد تاريخ النهاية' },
-  en: { title: 'Period', r: { w: 'Last week', m: 'Last month', custom: 'Custom', all: 'All' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees', bad: 'The start date is after the end date' } };
+const L = { ar: { title: 'الفترة الزمنية', r: { all: 'الكل', w: '7 أيام', m: '30 يومًا', custom: 'تحديد فترة' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين', bad: 'تاريخ البداية بعد تاريخ النهاية' },
+  en: { title: 'Period', r: { all: 'All', w: '7 days', m: '30 days', custom: 'Custom range' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees', bad: 'The start date is after the end date' } };
 export const PL = () => L[lg()];
 export const canSeeTeam = user => perm(user, 'viewTeamStats');
 
@@ -22,7 +22,7 @@ export const canSeeTeam = user => perm(user, 'viewTeamStats');
 export function periodFilter(S, onChange, { emps } = {}) {
   const T = PL();
   return h('div.pfilter', {}, h('b.pf-t', {}, T.title),
-    h('div.chips.pbar', {}, ...['w', 'm', 'custom', 'all'].map(k => h('button.pill.sm' + (S.range === k ? '.on' : ''), { onclick: () => { S.range = k; onChange(); } }, T.r[k])),
+    h('div.chips.pbar', {}, ...['all', 'w', 'm', 'custom'].map(k => h('button.pill.sm' + (S.range === k ? '.on' : ''), { onclick: () => { S.range = k; onChange(); } }, T.r[k])),
       S.range === 'custom' ? h('span.pf-dates', {}, h('label', {}, T.from), h('input.numin.sm', { type: 'date', value: S.from, onchange: e => { S.from = e.target.value; onChange(); } }), h('label', {}, T.to), h('input.numin.sm', { type: 'date', value: S.to, onchange: e => { S.to = e.target.value; onChange(); } })) : null,
       emps ? h('select.dsel.sm', { 'aria-label': T.emp, onchange: e => { S.emp = e.target.value; onChange(); } }, h('option', { value: '' }, T.allEmp), emps.map(u => h('option', { value: u.id, selected: u.id === S.emp }, u.name))) : null));
 }
@@ -35,6 +35,8 @@ export async function collect(user, { fresh = true } = {}) {
   const all = canSeeTeam(user), now = Date.now();
   const lo = P.range === 'w' ? now - 7 * DAY : P.range === 'm' ? now - 30 * DAY : P.range === 'custom' && P.from ? new Date(P.from + 'T00:00').getTime() : 0, hi = P.range === 'custom' && P.to ? new Date(P.to + 'T23:59:59').getTime() : Infinity;
   const who = all ? P.emp : user.id, inR = at => at >= lo && at <= hi, mine = id => !who || id === who;
+  // the quotes / clients copies on this device are filled only when their tab was opened: when they are still empty (first sign-in on a device) fetch them now, otherwise the overview shows zeros
+  fresh = fresh || localStorage.getItem('isales.shares.v1') == null || !store.loaded;
   let shares = readShares(); const r = fresh ? await listShares() : {}; if (r.shares) { shares = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(shares)); } catch { /* full */ } }
   shares = shares.filter(s => inR(s.created) && mine(s.uid));
   const cs = (fresh ? await refresh().catch(() => store) : store).list || store.list, lateAll = cs.filter(isOverdue).filter(x => !who || (x.senders || []).includes(who));

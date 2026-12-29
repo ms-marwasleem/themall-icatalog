@@ -17,7 +17,7 @@ import { errMsg } from './dt.js';
 import { whatsappUrl } from '../phone.js';
 
 const DAY = 864e5;
-let fTab = 'quotes', FS = mkPeriod('m'), fCard = '', cache = (() => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')); } catch { return null; } })();
+let fTab = 'quotes', FS = mkPeriod('all'), fCard = '', cache = (() => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')); } catch { return null; } })();
 const dur = (ms, S) => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
 const top = (m, n = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 

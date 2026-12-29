@@ -18,7 +18,7 @@ const TX = {
   ar: {
     title: 'التقارير', intro: 'حدّد العناصر التي تريد تضمينها في التقرير، ثم اختر الفترة الزمنية، ثم اعرض التقرير أو نزّله.',
     scopeOwn: 'يتضمن التقرير أعمالك أنت فقط.', scopeAll: 'يتضمن التقرير أعمال الفريق كله.',
-    period: 'الفترة الزمنية', r: { w: 'آخر أسبوع', m: 'آخر شهر', custom: 'فترة مخصصة', all: 'الكل' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين',
+    period: 'الفترة الزمنية', r: { all: 'الكل', w: '7 أيام', m: '30 يومًا', custom: 'تحديد فترة' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين',
     selAll: 'تحديد الكل', selNone: 'إلغاء التحديد', show: 'عرض التقرير', pdf: 'تنزيل PDF', xls: 'تصدير Excel', none: 'اختر عنصرًا واحدًا على الأقل لتضمينه في التقرير.', busy: 'جارٍ إعداد الملف…', fail: 'تعذر إعداد الملف', empty: 'لا توجد بيانات في هذه الفترة', snapshot: 'الحالة الحالية', cont: 'تابع',
     rTitle: 'تقرير iSALES', created: 'تاريخ الإعداد', by: 'أعدّه', summarySheet: 'ملخص التقرير', unitsFor: 'الوحدات المشمولة', sections: 'الأقسام المضمّنة',
     sec: { dash: 'مؤشرات الأداء والرسوم البيانية', sales: 'المبيعات والحجوزات', quotes: 'عروض الأسعار', clients: 'العملاء', units: 'الوحدات', team: 'نشاط الفريق' },
@@ -43,7 +43,7 @@ const TX = {
   en: {
     title: 'Reports', intro: 'Tick what the report should contain, choose the period, then view it or download it.',
     scopeOwn: 'The report covers your own work only.', scopeAll: 'The report covers the whole team.',
-    period: 'Period', r: { w: 'Last week', m: 'Last month', custom: 'Custom', all: 'All' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees',
+    period: 'Period', r: { all: 'All', w: '7 days', m: '30 days', custom: 'Custom range' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees',
     selAll: 'Select all', selNone: 'Clear', show: 'View report', pdf: 'Download PDF', xls: 'Export Excel', none: 'Tick at least one item to include in the report.', busy: 'Preparing the file…', fail: 'Could not prepare the file', empty: 'No data in this period', snapshot: 'Current state', cont: 'cont.',
     rTitle: 'iSALES report', created: 'Created', by: 'Prepared by', summarySheet: 'Report summary', unitsFor: 'Units included', sections: 'Included sections',
     sec: { dash: 'Key figures and charts', sales: 'Sales and reservations', quotes: 'Price quotes', clients: 'Clients', units: 'Units', team: 'Team activity' },

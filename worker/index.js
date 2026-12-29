@@ -106,10 +106,14 @@ function effPerms(u) {
 const normDoc = doc => { for (const u of doc.users || []) u.perms = effPerms(u); return doc; };
 const canDo = (a, k) => a.role === 'admin' || effPerms(a)[k] === true;
 /** The document sent to one user. Without the "team stats" permission the activity log (who sold / reserved what) only holds his own entries. */
+/** The system admin (the company's own maintenance account) is invisible to everyone but himself: his id is removed from every list the server sends. */
+const hiddenIds = (doc, actor, ws) => new Set(ws === 'r' && actor?.superAdmin !== true ? (doc.users || []).filter(u => u.superAdmin).map(u => u.id) : []);
+const atMs = a => typeof a?.at === 'number' ? a.at : Date.parse(a?.at) || 0;
 function publicDoc(doc, rev, ws = 'r', actor = null) {
-  const d = { ...doc, rev, resets: {}, pendingEmail: {}, ws };
-  d.users = doc.users.map(({ password, oldPassword, ...u }) => ({ ...u, perms: effPerms(u) }));
-  if (actor && !canDo(actor, 'viewTeamStats')) d.audit = (doc.audit || []).filter(a => a.by === actor.id);
+  const d = { ...doc, rev, resets: {}, pendingEmail: {}, ws }, hide = hiddenIds(doc, actor, ws);
+  d.users = doc.users.filter(u => !hide.has(u.id)).map(({ password, oldPassword, ...u }) => ({ ...u, perms: effPerms(u) }));
+  if (hide.size) { d.audit = (doc.audit || []).filter(a => !hide.has(a.by)); d.conflicts = (doc.conflicts || []).filter(c => !hide.has(c.by)); d.discounts = (doc.discounts || []).filter(x => !hide.has(x.by)); }
+  if (actor && !canDo(actor, 'viewTeamStats')) d.audit = (d.audit || doc.audit || []).filter(a => a.by === actor.id);
   return d;
 }
 
@@ -299,7 +303,7 @@ async function sharePage(req, env, id) {
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 /** Link statistics for the dashboard: an employee sees his own links, managers and the admin see everyone's. */
-async function shareList(env, actor, ws, since = 0) {
+async function shareList(env, actor, ws, since = 0, hide = new Set()) {
   const own = !canDo(actor, 'viewTeamQuotes'); // without the permission an employee sees only his own quotes
   const COLS = 's.id, s.created, s.expires, s.uid, s.n, s.codes, s.ch, s.opens, s.first_open, s.last_open, s.client_id, CASE WHEN s.client_id IS NOT NULL THEN c.name ELSE s.cname END AS cname, CASE WHEN s.client_id IS NOT NULL THEN c.phone ELSE s.cphone END AS cphone, c.meeting AS meet FROM shares s LEFT JOIN clients c ON c.id = s.client_id';
   const at = Date.now(); let results;
@@ -310,7 +314,7 @@ async function shareList(env, actor, ws, since = 0) {
   } else { // the newest 4000 (own quotes only without the team permission)
     ({ results } = await env.DB.prepare(`SELECT ${COLS} WHERE s.ws = ?1${own ? ' AND s.uid = ?2' : ''} ORDER BY s.created DESC LIMIT 4000`).bind(...(own ? [ws, actor.id] : [ws])).all());
   }
-  return json({ shares: results.map(r => ({ ...r, codes: r.codes.split(',') })), at, delta: since > 0 });
+  return json({ shares: results.filter(r => !hide.has(r.uid)).map(r => ({ ...r, codes: r.codes.split(',') })), at, delta: since > 0 });
 }
 
 
@@ -356,7 +360,7 @@ async function upsertClient(env, actor, inp, at, ws) {
 }
 /** Client list for the dashboard. No parameters: the newest 1000 (by last change). `before`: the next older page. `since`: only what changed after that time (new / edited clients, clients whose quotes were sent or opened).
  *  `q`: search the whole database for a name, number or e-mail (so a client older than the loaded pages can still be found). */
-async function clientList(env, actor, ws, p = {}) {
+async function clientList(env, actor, ws, hide, p = {}) {
   const lim = Math.max(1, Math.min(1000, +p.limit || 1000)); let where = 'c.ws = ?1', args = [ws], order = ' ORDER BY c.updated DESC LIMIT ' + (lim + 1);
   if (p.since > 0) { where += ' AND c.id IN (SELECT id FROM clients WHERE ws = ?1 AND updated > ?2 UNION SELECT client_id FROM shares WHERE ws = ?1 AND last_open > ?2 UNION SELECT client_id FROM shares WHERE ws = ?1 AND created > ?2)'; args.push(p.since); order = ' ORDER BY c.updated DESC LIMIT 1000'; }
   else if (p.before > 0) { where += ' AND c.updated < ?2'; args.push(p.before); }
@@ -364,7 +368,7 @@ async function clientList(env, actor, ws, p = {}) {
   const at = Date.now(), q = env.DB.prepare(`SELECT c.*, (SELECT COUNT(*) FROM shares s WHERE s.client_id = c.id) AS offers, (SELECT COALESCE(SUM(n), 0) FROM shares s WHERE s.client_id = c.id) AS units_n, (SELECT MIN(first_open - created) FROM shares s WHERE s.client_id = c.id AND first_open IS NOT NULL) AS gap, (SELECT MAX(created) FROM shares s WHERE s.client_id = c.id) AS last_sent, (SELECT ch FROM shares s WHERE s.client_id = c.id ORDER BY created DESC LIMIT 1) AS last_ch, (SELECT GROUP_CONCAT(codes) FROM shares s WHERE s.client_id = c.id) AS sent_codes, (SELECT GROUP_CONCAT(DISTINCT uid) FROM shares s WHERE s.client_id = c.id) AS senders FROM clients c WHERE ${where}${order}`);
   const { results } = await q.bind(...args).all();
   const more = !p.since && !p.q && results.length > lim; if (more) results.pop();
-  return json({ clients: results.map(({ events, pkey, pkeys, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })), at, delta: p.since > 0, more });
+  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails) })), at, delta: p.since > 0, more });
 }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
@@ -384,10 +388,10 @@ async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
   }
 }
 async function clientApi(req, env, actor, path, ws) {
-  const doc = (await liveDoc(env, ws)).doc, name = id => doc.users.find(u => u.id === id)?.name || '—';
-  if (path === 'clients' && req.method === 'GET') { const u = new URL(req.url).searchParams; return clientList(env, actor, ws, { since: +u.get('since') || 0, before: +u.get('before') || 0, q: (u.get('q') || '').trim(), limit: u.get('limit') }); }
+  const doc = (await liveDoc(env, ws)).doc, hide = hiddenIds(doc, actor, ws), name = id => hide.has(id) ? '—' : (doc.users.find(u => u.id === id)?.name || '—');
+  if (path === 'clients' && req.method === 'GET') { const u = new URL(req.url).searchParams; return clientList(env, actor, ws, hide, { since: +u.get('since') || 0, before: +u.get('before') || 0, q: (u.get('q') || '').trim(), limit: u.get('limit') }); }
   if (path === 'client/names' && req.method === 'GET') {
-    const own = canSeeAll(actor) ? '' : ' AND uid = ?', { results } = await env.DB.prepare('SELECT name, phone, phones, emails FROM clients WHERE ws = ? AND name <> \'\'' + own + ' ORDER BY updated DESC LIMIT 3000').bind(...(own ? [ws, actor.id] : [ws])).all();
+    const hid = [...hiddenIds(doc, actor, ws)].filter(i => /^[\w-]+$/.test(i)).map(i => `'${i}'`).join(','), own = (canSeeAll(actor) ? '' : ' AND uid = ?') + (hid ? ` AND uid NOT IN (${hid})` : ''), { results } = await env.DB.prepare('SELECT name, phone, phones, emails FROM clients WHERE ws = ? AND name <> \'\'' + own + ' ORDER BY updated DESC LIMIT 3000').bind(...(canSeeAll(actor) ? [ws] : [ws, actor.id])).all();
     return json({ names: results.map(r => ({ name: r.name, phone: r.phone, phones: lj(r.phones), emails: lj(r.emails), mine: true })) });
   }
   if (path === 'client/lookup' && req.method === 'GET') {
@@ -417,7 +421,7 @@ async function clientApi(req, env, actor, path, ws) {
   if (m[2] === 'delete') { if (!canDo(actor, 'deleteClients')) return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); await bumpCs(env, ws); return json({ ok: true }); }
   if (m[2] === 'transfer') {
     if (!canDo(actor, 'transferClients')) return json({ err: 'denied' }, 403);
-    const to = doc.users.find(u => u.id === b.to && u.active); if (!to || to.id === c.uid) return json({ err: 'badField' }, 400);
+    const to = doc.users.find(u => u.id === b.to && u.active && !hide.has(u.id)); if (!to || to.id === c.uid) return json({ err: 'badField' }, 400);
     addEv(c, actor, 'transfer', { from: name(c.uid), to: to.name }); c.uid = to.id; c.seen = actor.id === to.id ? 1 : 0; await saveClient(env, c); return json({ ok: true });
   }
   // plain edit
@@ -466,6 +470,10 @@ async function ensureWorkspaces(env) {
       tr.doc.removed = [...new Set([...(tr.doc.removed || []), ...drop])];
       if (await putKV(env, 'test_tpl', tr.doc, tr.rev) != null) await resetTest(env);
     }
+  }
+  { // the demo admin is an ordinary general manager: it must never carry the name of the company's system admin
+    const tn = await getKV(env, 'test_tpl'), bad = tn && tn.doc.users.filter(u => /مدير النظام|system admin/i.test(u.name || ''));
+    if (bad && bad.length) { for (const u of bad) u.name = 'المدير العام'; if (await putKV(env, 'test_tpl', tn.doc, tn.rev) != null) await resetTest(env); }
   }
   if (!doc.users.some(u => u.superAdmin)) {
     await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, rev) VALUES (?, ?, 0)').bind('backup_before_superadmin', JSON.stringify(doc)).run(); // safety copy of the real document
@@ -535,7 +543,7 @@ async function beacon(req, env) {
   return json({ ok: true });
 }
 async function statsApi(env, days) {
-  days = [7, 30, 90, 365].includes(days) ? days : 30;
+  days = [7, 30, 90, 365, 3650].includes(days) ? days : 3650;
   const from = Date.now() - days * 864e5, one = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
   const [tot, daily, src, geo, dev, news, logins, lang] = await Promise.all([
     one("SELECT tool, kind, COUNT(*) n, COUNT(DISTINCT vid) u FROM events WHERE ts >= ? AND kind IN ('visit','install','app') GROUP BY tool, kind", from),
@@ -644,6 +652,9 @@ async function isalesApi(req, env, path) {
       doc.users = doc.users.filter(u => !supIds.has(u.id)).map(u => { delete u.superAdmin; return u; });
       for (const o of sup) { const mine = actor.id === o.id ? inc.get(o.id) : null; doc.users.push(mine ? { ...mine, superAdmin: true, role: 'admin', active: true } : o); }
     }
+    // the system admin's own entries (activity log, conflicts, discounts) were never sent to this user: keep them as stored
+    if (!isSuper && Array.isArray(doc?.users)) { const hide = hiddenIds(cur.doc, actor, ws);
+      if (hide.size) { doc.audit = [...(doc.audit || []), ...(cur.doc.audit || []).filter(a => hide.has(a.by))].sort((a, b) => atMs(b) - atMs(a)); doc.conflicts = [...(doc.conflicts || []), ...(cur.doc.conflicts || []).filter(c => hide.has(c.by))]; doc.discounts = [...(doc.discounts || []), ...(cur.doc.discounts || []).filter(x => hide.has(x.by))]; } }
     // a non-admin's copy of the activity log may be partial (colleagues' entries hidden): keep the stored log and add only his own new entries
     if (actor.role !== 'admin' && Array.isArray(doc?.users)) { const have = new Set((cur.doc.audit || []).map(a => a.id)), cut = Date.now() - 365 * 864e5; doc.audit = [...(doc.audit || []).filter(a => a && !have.has(a.id) && (a.by === actor.id || a.by == null)), ...(cur.doc.audit || [])].filter(a => Date.parse(a.at) >= cut).slice(0, 1000); }
     const bad = await authorize(env, actor, cur.doc, doc); if (bad) return json({ err: bad }, 403);
@@ -657,7 +668,7 @@ async function isalesApi(req, env, path) {
     return json({ ok: true, rev: next, doc: publicDoc(now.doc, next, ws, actor) });
   }
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
-  if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws, +new URL(req.url).searchParams.get('since') || 0);
+  if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws, +new URL(req.url).searchParams.get('since') || 0, hiddenIds(cur.doc, actor, ws));
   if (path === 'clients' || path === 'client' || path.startsWith('client/')) return clientApi(req, env, actor, path, ws);
   { const m = /^share\/([A-Za-z0-9_-]{6,32})\/client$/.exec(path);
     if (m && req.method === 'POST') {

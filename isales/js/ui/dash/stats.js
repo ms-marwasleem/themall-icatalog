@@ -9,7 +9,7 @@ import { formDlg, confirmDlg, toast } from '../dialog.js';
 const T = {
   ar: {
     title: 'متابعة المشروع', intro: 'أرقام استخدام الأداتين (iCATALOG وiSALES) منذ بدء التسجيل. تُحسب الزيارة مرة واحدة لكل جلسة، والزائر الفريد بحسب الجهاز.',
-    range: { 7: 'آخر 7 أيام', 30: 'آخر 30 يومًا', 90: 'آخر 90 يومًا', 365: 'آخر سنة' }, load: 'جارٍ التحميل…', fail: 'تعذر تحميل الإحصائيات. يلزم الاتصال بالإنترنت مرة واحدة لتحميل بيانات هذا المستخدم على الجهاز، وبعدها تُفتح دون اتصال.',
+    range: { 3650: 'الكل', 7: '7 أيام', 30: '30 يومًا', 90: '90 يومًا', 365: 'سنة' }, load: 'جارٍ التحميل…', fail: 'تعذر تحميل الإحصائيات. يلزم الاتصال بالإنترنت مرة واحدة لتحميل بيانات هذا المستخدم على الجهاز، وبعدها تُفتح دون اتصال.',
     k: { visits: 'الزيارات', uniq: 'زوار فريدون', fresh: 'زوار جدد', installs: 'تثبيتات التطبيق', apps: 'فتح التطبيق المثبّت', logins: 'تسجيلات الدخول', users: 'مستخدمون نشطون', tlogins: 'دخول حسابات التجربة', quotes: 'عروض أسعار أُرسلت', qopen: 'عروض أسعار فُتحت', clients: 'عملاء جدد' },
     c: 'iCATALOG', i: 'iSALES', both: 'الأداتان',
     daily: 'الزيارات اليومية', byTool: 'الزيارات حسب الأداة', src: 'من أين تأتي الزيارات؟', dev: 'الأجهزة', country: 'الدول', city: 'المدن', lang: 'اللغة', other: 'أخرى', empty: 'لا توجد بيانات بعد', total: 'الإجمالي',
@@ -23,7 +23,7 @@ const T = {
   },
   en: {
     title: 'Project tracking', intro: 'Usage of both tools (iCATALOG and iSALES) since tracking began. A visit counts once per session; unique visitors are counted per device.',
-    range: { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days', 365: 'Last year' }, load: 'Loading…', fail: 'Could not load the statistics. An internet connection is needed once to download this user’s data on this device; after that it opens offline.',
+    range: { 3650: 'All', 7: '7 days', 30: '30 days', 90: '90 days', 365: '1 year' }, load: 'Loading…', fail: 'Could not load the statistics. An internet connection is needed once to download this user’s data on this device; after that it opens offline.',
     k: { visits: 'Visits', uniq: 'Unique visitors', fresh: 'New visitors', installs: 'App installs', apps: 'Installed-app launches', logins: 'Sign-ins', users: 'Active users', tlogins: 'Test-account sign-ins', quotes: 'Quotes sent', qopen: 'Quotes opened', clients: 'New clients' },
     c: 'iCATALOG', i: 'iSALES', both: 'Both tools',
     daily: 'Daily visits', byTool: 'Visits by tool', src: 'Where do visits come from?', dev: 'Devices', country: 'Countries', city: 'Cities', lang: 'Language', other: 'Other', empty: 'No data yet', total: 'Total',
@@ -40,7 +40,7 @@ const D = () => T[getLang() === 'en' ? 'en' : 'ar'];
 const nf = n => (+n || 0).toLocaleString('en-US');
 const COL = { c: PIE_COLORS[0], i: PIE_COLORS[2] };
 const dayShort = k => { const [y, m, d] = k.split('-').map(Number); return fmtDate(new Date(y, m - 1, d)).replace(/\s\d{4}$/, ''); };
-let range = 30, cache = null;
+let range = 3650, cache = null;
 
 /** Line chart of daily visits, one line per tool (plain SVG, values readable through the table-like legend and tooltips). */
 function lineChart(rows, S) {
@@ -66,7 +66,7 @@ export function statsPage({ user }) {
     const uniq = r.tot.filter(x => x.kind === 'visit').reduce((a, x) => a + x.u, 0), lg = w => r.logins.find(x => x.ws === w) || { n: 0, u: 0 };
     const kpi = (l, v, sub) => h('div.kpi', {}, h('div.kl', {}, l), h('div.kv', {}, h('bdi', {}, nf(v))), sub ? h('div.ks', {}, sub) : null);
     const two = (kind) => `${S.c} ${nf(cnt(kind, 'c'))} · ${S.i} ${nf(cnt(kind, 's'))}`;
-    const chips = h('div.chips', {}, [7, 30, 90, 365].map(d => h('button.pill.sm' + (range === d ? '.on' : ''), { onclick: () => { range = d; load(); } }, S.range[d])));
+    const chips = h('div.chips', {}, [3650, 7, 30, 90, 365].map(d => h('button.pill.sm' + (range === d ? '.on' : ''), { onclick: () => { range = d; load(); } }, S.range[d])));
     const kpis = h('div.kpis', {}, kpi(S.k.visits, cnt('visit'), two('visit')), kpi(S.k.uniq, uniq), kpi(S.k.fresh, r.newVisitors), kpi(S.k.installs, cnt('install'), two('install')), kpi(S.k.apps, cnt('app'), two('app')),
       kpi(S.k.logins, lg('r').n), kpi(S.k.users, lg('r').u), kpi(S.k.tlogins, lg('t').n), kpi(S.k.quotes, r.quotes.sent), kpi(S.k.qopen, r.quotes.opened), kpi(S.k.clients, r.clients));
     const po = { other: S.other, empty: S.empty };

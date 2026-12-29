@@ -381,3 +381,6 @@ table.dt th{line-height:1.9}
 .dt-bar>.sub{flex:1 1 100%}
 .dt-bar:has(>.sub),.dt-bar.cbar{justify-content:flex-end}
 .dt-bar>.btn:last-child{margin-inline-start:0}
+
+/* unit beside a number in dashboard tables (م² / م) */
+.dcu{display:flex;align-items:center;gap:.35rem}.dcu input.dc{flex:1;min-width:0}.dunit{color:var(--muted,rgba(var(--ov),.6));font-size:.85em;white-space:nowrap;margin-inline-start:.3rem}.dcu .dunit{margin:0}

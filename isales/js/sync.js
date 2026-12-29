@@ -95,12 +95,12 @@ export async function warmAll(force) {
   if (!token || warmBusy || !syncState.server || (!force && Date.now() - warmAt < 30 * 60000)) return;
   warmBusy = true; warmState.busy = true; warmAt = Date.now();
   try {
-    await Promise.all([call('/clients'), call('/shares'), call('/client/names'), call('/stats?days=30'), call('/test')]);
+    await Promise.all([call('/clients'), call('/shares'), call('/client/names'), call('/stats?days=3650'), call('/test')]);
     if (!syncState.online) return;
     { const P = db.project, urls = [...P.photos.map(p => p.src), P.mapImage].filter(u => typeof u === 'string' && u.startsWith('/img/')); // project photos: saved in the device cache (the service worker keeps them) so the gallery works offline
       const cache = 'caches' in window ? await caches.open('isales-assets-v1').catch(() => null) : null; // same persistent cache the service worker uses for heavy files
       for (let i = 0; i < urls.length && syncState.online; i += 4) await Promise.all(urls.slice(i, i + 4).map(async u => { try { if (cache && await cache.match(u)) return; const r = await fetch(u); if (r.ok && cache) await cache.put(u, r.clone()); } catch (e) {} })); }
-    for (const d of [7, 90, 365]) await call('/stats?days=' + d);
+    for (const d of [7, 30, 90, 365]) await call('/stats?days=' + d);
     // every client's timeline (only the ones that changed since the last download)
     const cl = (await call('/clients')).clients || [], todo = cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 400);
     for (let i = 0; i < todo.length && syncState.online; i += 4) await Promise.all(todo.slice(i, i + 4).map(async c => { const r = await call0(`/client/${c.id}/events`); if (r.status === 200) { const { status, ...body } = r; ls.set(GC + `/client/${c.id}/events`, { at: Date.now(), body: { ...body, u: c.updated } }); } }));
