@@ -25,10 +25,13 @@ function shell() {
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
   const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
     h('div.btools', {}, installButton(), themeButton(), h('button.tbtn.sm', { title: T.newClient, onclick: askReset, html: icon('refresh') }),
-      h('button.tbtn.sm.lang', { onclick: () => { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); } }, getLang() === 'ar' ? 'EN' : 'ع')));
-  root.replaceChildren(h('div.app', {}, top, content, foot));
+      h('button.tbtn.sm.lang', { onclick: toggleLang }, getLang() === 'ar' ? 'EN' : 'ع')));
+  root.replaceChildren(h('div.app' + (state.route === 'account' ? '.is-acc' : ''), {}, top, content, foot));
   return content;
 }
+function toggleLang() { setLang(getLang() === 'ar' ? 'en' : 'ar'); mounted = null; render(); }
+// the dashboard card on phones carries the same tool buttons (the bottom tool row is hidden there)
+document.addEventListener('isales:tool', ev => { if (ev.detail === 'lang') toggleLang(); else if (ev.detail === 'reset') askReset(); });
 function askReset() {
   const T = t(), close = () => bg.remove();
   const bg = h('div.sheet-bg', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('h3', {}, T.resetTitle), h('p', {}, T.resetMsg),

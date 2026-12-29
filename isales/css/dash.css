@@ -355,12 +355,11 @@ table.dt td{padding-block:.6rem;line-height:1.9}
 table.dt th{line-height:1.9}
 .rp-t td,.rp-t th,.fh-t{line-height:1.9}
 
-/* employees table: the actions column stays visible while the table scrolls sideways */
-table.dt.sl th:last-child,table.dt.sl td:last-child{position:sticky;inset-inline-end:0;background:var(--sa);box-shadow:0 0 .8rem rgba(var(--shd),.35)}table.dt.sl th:last-child{z-index:3}table.dt.sl td:last-child{z-index:1}
+/* employees table: the actions column is a normal last column (no pinning) */
 
 /* ---- phone portrait: collapsed account card (name + job title; arrow opens the rest downward) ---- */
 .acc-tog{display:none}
-html[lang=en] .tbtn.back svg{transform:scaleX(-1)}
+.tbtn.back svg{transform:scaleX(-1)}
 @media (orientation:portrait) and (max-width:599px){
   .account{gap:.6rem}
   .account .acc-side.panel{padding:.8rem 1.1rem;gap:.8rem}

@@ -1,0 +1,83 @@
+/* =====================================================================
+   iSALES STYLE SYSTEM (loaded last; written rules in /isales/STYLE.md)
+   Everything the tool and the dashboard share lives here as tokens + components.
+   Profiles: phone portrait (<600px wide) | tablet/phone portrait >=600px | landscape (tablet, desktop, wall screens).
+   ===================================================================== */
+
+/* ---------- 1. tokens shared by every profile ---------- */
+:root{
+  --accent:var(--gold);               /* the single accent colour of each theme (gold in the light theme too) */
+  --pill-h:clamp(26px,3rem,34px);     /* fixed height of every pill / chip / status badge */
+  --btn-h:clamp(34px,4.2rem,44px);    /* fixed height of every button */
+  --card-r:1.4rem; --card-pad:1.2rem 1.4rem;
+}
+/* tablet portrait and landscape keep the base scale of tokens.css (h 1.9rem / b 1.5rem / s 1.3rem).
+   phone portrait: three smaller sizes so more information fits. */
+@media (orientation:portrait) and (max-width:599px){
+  :root{
+    --fs-h:max(1.5rem,14px);          /* heading  = size of the floor title ("الدور الأرضي") */
+    --fs-b:max(1.3rem,12px);          /* body     = size of list rows (دورات مياه / مصلى); numbers use it too */
+    --fs-s:max(1.2rem,11px);          /* note     = size of filter chips and explanatory lines */
+    --d-kpi:max(2.2rem,20px);
+    --pill-h:max(2.4rem,26px); --btn-h:max(3.8rem,36px);
+  }
+}
+
+/* ---------- 2. type roles ---------- */
+.ph .sub,.panel .sub,.sub{font-size:var(--fs-s)}                  /* explanatory line */
+.lm-row{font-size:var(--fs-b);padding:1rem 1.2rem}.lm-row .d{font-size:var(--fs-s)}   /* nearby places: rows = body size */
+@media (orientation:portrait){
+  .ph h2{font-size:var(--fs-h)}.row{font-size:var(--fs-b)}
+  .lm-row{padding:.8rem 1rem}
+}
+
+/* ---------- 3. pills / chips / status badges: one fixed size, never follow the neighbouring text ---------- */
+.pill,.status-badge,.stcell .pill,.stcell .status-badge,.unitp .pill,.sl-card .pill,.perm .pill,.fl .pill,.panel .fl .pill,.uh .status-badge,.pill.sm{
+  height:var(--pill-h);font-size:var(--fs-s);padding:0 1.1rem;line-height:1;display:inline-flex;align-items:center;white-space:nowrap}
+.fb,.stage.fl .fb{height:var(--pill-h);min-height:0;font-size:var(--fs-s)}
+.dsel,.dsel.sm,.numin.sm{height:var(--pill-h);min-height:0;font-size:var(--fs-s);line-height:1.2;padding-block:0;padding-inline-end:2.4rem}
+.dash .adm-tabs .pill{height:max(3.6rem,35px);font-size:max(1.5rem,14px)}   /* top dashboard tabs keep their own size */
+
+/* ---------- 4. buttons ---------- */
+.btn.sm,.btn{font-size:var(--fs-b)}
+.btn.sm{height:var(--btn-h)}
+.acc-side .logout{border-color:var(--btn-border);color:var(--text)}      /* no off-palette red/orange */
+.acc-side .logout:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.back svg{transform:scaleX(-1)}
+
+/* ---------- 5. theme: light ---------- */
+:root[data-theme=light] .home .sc{background:rgba(255,255,255,.62);backdrop-filter:blur(1.4rem) saturate(1.2);-webkit-backdrop-filter:blur(1.4rem) saturate(1.2);border-color:rgba(255,255,255,.7)}
+:root[data-theme=light] .home .sc b{color:#101728}
+:root[data-theme=light] .home .sc span{color:#26304a}
+
+/* ---------- 6. scroll direction lock: only scroll where the content needs it ---------- */
+.panel,.panel .swap,.slpop-body{overflow-x:hidden}
+.panel,.slpop-body{touch-action:pan-y}
+.unitp,.slp,.swap,.panel > *{min-width:0}
+.dt-wrap,.tbox{touch-action:pan-x pan-y}
+.adm-body{overflow-x:hidden;touch-action:pan-y}
+
+/* ---------- 7. calculator: sticky header is opaque and above the rows ---------- */
+.tbox{padding-top:0}
+.tbox .res-table th{position:sticky;top:0;z-index:4;background:var(--card);box-shadow:0 1px 0 var(--panel-border)}
+.tbox .res-table td{position:relative;z-index:0}
+table.dt th{background:var(--sa);z-index:4}
+
+/* ---------- 8. phone portrait ---------- */
+@media (orientation:portrait) and (max-width:599px){
+  /* calculator: label right, slider left; the chosen value on its own line under the slider, left aligned */
+  .panel .fl.sl{grid-template-columns:5rem minmax(0,1fr);grid-template-areas:'l s' '. v';row-gap:.2rem}
+  .panel .fl.sl > label{grid-area:l}.panel .fl.sl > :nth-child(2){grid-area:s}
+  .panel .fl.sl > .tiny{grid-area:v;text-align:left;direction:ltr;font-size:var(--fs-s);white-space:nowrap}
+  [dir=rtl] .panel .fl.sl > .tiny{justify-self:end}[dir=ltr] .panel .fl.sl > .tiny{justify-self:start}
+  /* dashboard: its area reaches down over the bottom tool row (those tools move into the user card) */
+  .app.is-acc .logo-s,.app.is-acc .btools{display:none}
+  .app.is-acc .bottom{grid-template-columns:1fr;row-gap:0}
+  .acc-tools{display:flex;gap:.8rem;justify-content:flex-start;flex-wrap:wrap;grid-column:1/-1}
+  .acc-side:not(.open) .acc-tools{display:none}
+  .acc-side .inst-entry-wrap{display:none!important}      /* the big download button is gone from the card on phones; the icon is in .acc-tools */
+  /* dashboard controls at chip size */
+  .pfilter .pill.sm,.pfilter .dsel{height:var(--pill-h);font-size:var(--fs-s);padding:0 .9rem}
+  .pfilter .pf-t{font-size:var(--fs-s)}
+}
+@media not all and (orientation:portrait) and (max-width:599px){.acc-tools{display:none}}
