@@ -26,6 +26,8 @@ function init(env) {
     // usage statistics for the super admin ("متابعة المشروع"): one small row per event (visit, install, login...), pruned after 400 days
     env.DB.prepare('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, tool TEXT NOT NULL, kind TEXT NOT NULL, ws TEXT NOT NULL DEFAULT \'r\', vid TEXT, src TEXT, country TEXT, city TEXT, dev TEXT, uid TEXT, lang TEXT)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS events_ts ON events (ts)'),
+    // project images (gallery photos + area map): one row per image (base64 text), served at /img/<id> and cached for a year; the document only holds that URL
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, ws TEXT NOT NULL DEFAULT \'r\', kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)'),
   ]).then(async r => {
     // older databases: add the client columns to `shares` (safe to run again: an existing column just raises and is ignored)
     for (const c of ['client_id TEXT', 'cname TEXT', 'cphone TEXT', 'ws TEXT NOT NULL DEFAULT \'r\'']) { try { await env.DB.prepare('ALTER TABLE shares ADD COLUMN ' + c).run(); } catch (e) {} }
@@ -99,6 +101,7 @@ async function authorize(env, actor, cur, inc) {
   const isAdmin = actor.role === 'admin';
   if (!Array.isArray(inc.users) || !inc.units || !inc.project) return 'badDoc';
   if (isAdmin) {
+    if ((inc.project.photos || []).length > IMG_MAX_PHOTOS) return 'photoLimit';
     if (!inc.users.some(u => u.role === 'admin' && u.active)) return 'lastAdmin';
     return null;
   }
@@ -141,12 +144,78 @@ async function persist(env, actor, cur, inc, rev, key = 'isales') {
   const pwSets = [];
   inc.users = inc.users.map(({ password, oldPassword, ...u }) => { if (typeof password === 'string' && password.length >= 4) pwSets.push([u.id, password]); return u; });
   inc.resets = {}; inc.pendingEmail = {}; delete inc.ws;
+  await externalize(env, inc, key === 'isales_t' ? 't' : 'r'); // an old app may still send embedded photos
   const next = await putKV(env, key, inc, rev);
   if (next == null) return null;
   for (const [uid, pw] of pwSets) await setPw(env, uid, pw);
   const keep = new Set(inc.users.map(u => u.id));
   for (const u of cur?.users || []) if (!keep.has(u.id)) await env.DB.prepare('DELETE FROM creds WHERE uid = ?').bind(u.id).run();
   return next;
+}
+
+
+/* ---------- project images (gallery photos + map): stored one per row, the document keeps only /img/<id> ---------- */
+const IMG_MAX_PHOTOS = 30, IMG_MAX_BYTES = 900 * 1024, IMG_MAX_TOTAL = 24 * 1024 * 1024, IMG_FRESH = 10 * 60 * 1000;
+const IMG_MIME = ['image/webp', 'image/jpeg', 'image/png'];
+const imgId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => ID_CHARS[b % ID_CHARS.length]).join('');
+const isData = v => typeof v === 'string' && v.startsWith('data:');
+const imgIdsOf = doc => { const P = doc?.project || {}, out = new Set(); for (const v of [...(P.photos || []).map(p => p.src), P.mapImage]) { const m = typeof v === 'string' && /^\/img\/([A-Za-z0-9_-]{8,40})$/.exec(v); if (m) out.add(m[1]); } return out; };
+async function storeImage(env, ws, kind, mime, b64, size) {
+  const id = imgId(); await env.DB.prepare('INSERT INTO images (id, ws, kind, mime, size, b64, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, ws, kind, mime, size, b64, Date.now()).run(); return id;
+}
+/** Turn any embedded data-URL image of the project (old documents, old cached apps) into image rows. Returns how many were moved. */
+async function externalize(env, doc, ws) {
+  const P = doc?.project; if (!P) return 0; let n = 0;
+  const conv = async (v, kind) => { const m = /^data:(image\/[a-z]+);base64,(.+)$/s.exec(v); if (!m || !IMG_MIME.includes(m[1])) return v; const size = Math.floor(m[2].length * 3 / 4); if (size > 2 * 1024 * 1024) return v; n++; return '/img/' + await storeImage(env, ws, kind, m[1], m[2], size); };
+  for (const p of P.photos || []) if (isData(p.src)) p.src = await conv(p.src, 'photo');
+  if (isData(P.mapImage)) P.mapImage = await conv(P.mapImage, 'map');
+  return n;
+}
+let imgMigrated = false;
+/** One-time safe move of images embedded in the stored documents (a safety copy of the real document is kept first). */
+async function migrateImages(env) {
+  if (imgMigrated) return; let clean = true;
+  for (const [k, ws] of [['isales', 'r'], ['isales_t', 't']]) {
+    const c = await getKV(env, k); if (!c) continue; const P = c.doc.project || {};
+    if (!(P.photos || []).some(p => isData(p.src)) && !isData(P.mapImage)) continue;
+    if (ws === 'r') await env.DB.prepare('INSERT OR REPLACE INTO kv (k, v, rev) VALUES (?, ?, 0)').bind('backup_before_images', JSON.stringify(c.doc)).run();
+    if (await externalize(env, c.doc, ws) && await putKV(env, k, c.doc, c.rev) == null) clean = false; // saved meanwhile: try again on the next request
+  }
+  imgMigrated = clean;
+}
+/** Delete images no document uses any more (kept 1 day so an upload that is still being saved is safe). */
+async function gcImages(env) {
+  const used = new Set(); for (const k of ['isales', 'isales_t']) { const c = await getKV(env, k); if (c) imgIdsOf(c.doc).forEach(i => used.add(i)); }
+  const { results } = await env.DB.prepare('SELECT id FROM images WHERE created < ?').bind(Date.now() - 864e5).all();
+  for (const r of results) if (!used.has(r.id)) await env.DB.prepare('DELETE FROM images WHERE id = ?').bind(r.id).run();
+}
+/** GET /img/<id>: public, immutable (an id never changes its picture), answered from the edge cache when possible. */
+async function imageGet(req, env, ctx, id) {
+  const H = { 'Cache-Control': 'public, max-age=31536000, immutable', 'ETag': '"' + id + '"' };
+  if (req.headers.get('If-None-Match') === H.ETag) return new Response(null, { status: 304, headers: H });
+  const ck = new Request(new URL('/img/' + id, req.url).toString()), cache = typeof caches !== 'undefined' ? caches.default : null;
+  const hit = cache && await cache.match(ck).catch(() => null); if (hit) return hit;
+  const r = await env.DB.prepare('SELECT mime, b64 FROM images WHERE id = ?').bind(id).first(); if (!r) return new Response('not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  const res = new Response(unb64(r.b64), { status: 200, headers: { ...H, 'Content-Type': r.mime } });
+  if (cache) ctx?.waitUntil(cache.put(ck, res.clone()).catch(() => {})); return res;
+}
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+/** POST /api/isales/img?kind=photo|map (admin only, raw image bytes): returns the URL to put in the document. */
+async function imageUpload(req, env, actor, ws, cur) {
+  if (actor.role !== 'admin') return json({ err: 'denied' }, 403);
+  const kind = new URL(req.url).searchParams.get('kind') === 'map' ? 'map' : 'photo', mime = (req.headers.get('Content-Type') || '').split(';')[0].trim();
+  if (!IMG_MIME.includes(mime)) return json({ err: 'badImage' }, 400);
+  const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length) return json({ err: 'badImage' }, 400); if (buf.length > IMG_MAX_BYTES) return json({ err: 'photoBig' }, 413);
+  if (kind === 'photo') {
+    // forget uploads nobody saved into a document (older than 10 min), then check the limits against what is really in use
+    const other = await liveDoc(env, ws === 't' ? 'r' : 't').catch(() => null), used = imgIdsOf(cur.doc); if (other) imgIdsOf(other.doc).forEach(i => used.add(i));
+    const { results } = await env.DB.prepare("SELECT id, size, created FROM images WHERE ws = ? AND kind = 'photo'").bind(ws).all(), keep = [];
+    for (const r of results) { if (!used.has(r.id) && r.created < Date.now() - IMG_FRESH) await env.DB.prepare('DELETE FROM images WHERE id = ?').bind(r.id).run(); else keep.push(r); }
+    if ((cur.doc.project.photos || []).length >= IMG_MAX_PHOTOS) return json({ err: 'photoLimit' }, 409);
+    if (keep.reduce((a, r) => a + r.size, 0) + buf.length > IMG_MAX_TOTAL) return json({ err: 'photoTotal' }, 409);
+  }
+  let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  const id = await storeImage(env, ws, kind, mime, btoa(bin), buf.length); return json({ ok: true, id, src: '/img/' + id });
 }
 
 /* ---------- client links (public page /s/<id>) ---------- */
@@ -535,6 +604,7 @@ async function isalesApi(req, env, path) {
     await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(uid, t.doc.pw[uid].hash, t.doc.pw[uid].salt).run(); return json({ ok: true });
   }
 
+  if (path === 'img' && req.method === 'POST') return imageUpload(req, env, actor, ws, cur);
   if (path === 'doc' && req.method === 'GET') {
     const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
     // `cs` = tiny fingerprint of clients + quotes, so devices re-download those lists only when something really changed
@@ -626,8 +696,9 @@ async function icatalogGet(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    { const im = /^\/img\/([A-Za-z0-9_-]{8,40})$/.exec(url.pathname); if (im && req.method === 'GET') { try { await init(env); return await imageGet(req, env, ctx, im[1]); } catch (e) { console.error(e); return json({ error: 'server' }, 500); } } }
     if (url.pathname === '/') return env.ASSETS.fetch(new Request(new URL('/index.html', url), req)); // html_handling is off so .html pages keep their names (the catalog's page navigation relies on them)
     const sm = /^\/s\/([A-Za-z0-9_-]{6,32})$/.exec(url.pathname);
     if (sm && req.method === 'GET') { try { await init(env); } catch (e) {} return sharePage(req, env, sm[1]); }
@@ -637,7 +708,7 @@ export default {
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
-      await init(env); await ensureWorkspaces(env);
+      await init(env); await ensureWorkspaces(env); await migrateImages(env);
       const p = url.pathname;
       if (p === '/api/data') return req.method === 'GET' ? icatalogGet(req, env) : json({ error: 'Edit data from the iSALES dashboard' }, 405);
       if (p.startsWith('/api/isales/')) return await isalesApi(req, env, p.slice('/api/isales/'.length));
@@ -647,6 +718,7 @@ export default {
   /** Cron trigger (top of every hour, set in wrangler.isales.jsonc): reset the test data to the super admin's reference data. */
   async scheduled(event, env) {
     await init(env); await ensureWorkspaces(env); await resetTest(env);
+    try { await gcImages(env); } catch (e) { console.error('image gc', e); }
     await env.DB.prepare('DELETE FROM events WHERE ts < ?').bind(Date.now() - 400 * 864e5).run();
   },
 };

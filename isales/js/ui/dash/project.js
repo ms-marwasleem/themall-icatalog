@@ -1,5 +1,6 @@
 import { h, s } from '../dom.js';
-import { db, autoCount, saveProject, isAdmin, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
+import { db, mode, PHOTO_MAX, autoCount, saveProject, isAdmin, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
+import { uploadImage } from '../../sync.js';
 import { geometry } from '../../data/units-geometry.js';
 import { compass } from '../compass.js';
 import { icon } from '../icons.js';
@@ -42,11 +43,27 @@ function iconPick(cur, onPick) {
   return btn;
 }
 
-/** Resize an uploaded image (max 3840px, never enlarged) and compress it to WebP (JPEG only if the browser can't encode WebP) before it is stored. */
-const MAX_SIDE = 3840; // 4K long edge: sharp on a wall display, still a small WebP file
-const shrink = file => new Promise((ok, no) => { const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = () => { const k = Math.min(1, MAX_SIDE / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const w = c.toDataURL('image/webp', .86); ok(w.startsWith('data:image/webp') ? w : c.toDataURL('image/jpeg', .8)); };
-  img.onerror = () => { URL.revokeObjectURL(url); no(); }; img.src = url; });
+/** Resize an uploaded image (max 3840px, never enlarged) and compress it to WebP (JPEG only if the browser can't encode WebP) before it is stored.
+ *  Tries the best quality first and steps down only until the file is about 350 KB, so every photo stays sharp but light (one row in the database, one download per visitor). */
+const MAX_SIDE = 3840, TARGET = 350 * 1024;
+const STEPS = [[3840, .86], [3840, .78], [3840, .72], [3000, .76], [2560, .76], [2048, .78], [1920, .72]];
+const loadImg = file => new Promise((ok, no) => { const img = new Image(), url = URL.createObjectURL(file); img.onload = () => { URL.revokeObjectURL(url); ok(img); }; img.onerror = () => { URL.revokeObjectURL(url); no(); }; img.src = url; });
+const toBlob = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
+const compress = async file => {
+  const img = await loadImg(file), long = Math.max(img.width, img.height); let best = null;
+  for (const [side, q] of STEPS) {
+    const k = Math.min(1, Math.min(side, MAX_SIDE) / long), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let b = await toBlob(c, 'image/webp', q); if (!b || b.type !== 'image/webp') b = await toBlob(c, 'image/jpeg', Math.min(q, .8));
+    if (!b) continue; if (!best || b.size < best.size) best = b; if (b.size <= TARGET) break;
+  }
+  if (!best) throw new Error('encode'); return best;
+};
+const blobUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+/** Compress, then store: on the server as an image row (returns its /img/<id> URL); without a server (local demo) as an embedded picture. */
+const shrink = async (file, kind = 'photo') => {
+  const b = await compress(file); if (!mode.server) return blobUrl(b);
+  const r = await uploadImage(b, kind); if (r.err) throw Object.assign(new Error(r.err), { code: r.err }); return r.src;
+};
 
 /** Project info that feeds the tool: name, currency, north direction, mall features, nearby places, photos. Admin only. */
 export function projectPage({ user, redraw }) {
@@ -79,11 +96,12 @@ export function projectPage({ user, redraw }) {
     h('i.mpin', { style: { left: pr.mapPin.x + '%', top: pr.mapPin.y + '%' } }), ...pr.landmarks.map(l => h('i.mdot' + (l.id === selPlace ? '.on' : ''), { title: nm(l), style: { left: l.x + '%', top: l.y + '%' } })));
 
   const mapFile = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const r = save({ mapImage: await shrink(f) }); r.err ? toast(errMsg(r.err), true) : toast(D.saved); redraw(); } catch (x) { toast(D.errors.badField, true); } } });
+    try { const r = save({ mapImage: await shrink(f, 'map') }); r.err ? toast(errMsg(r.err), true) : toast(D.saved); redraw(); } catch (x) { toast(errMsg(x.code || 'badField'), true); } } });
 
   /* ---- photos ---- */
   const fileIn = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' }, onchange: async e => { const files = [...e.target.files]; e.target.value = '';
-    for (const f of files) { try { const r = addPhoto(user, await shrink(f)); if (r.err) { toast(errMsg(r.err), true); break; } toast(D.saved); } catch (x) { toast(D.errors.badField, true); } } } });
+    for (const f of files) { if (pr.photos.length >= PHOTO_MAX) { toast(errMsg('photoLimit'), true); break; }
+      try { const r = addPhoto(user, await shrink(f)); if (r.err) { toast(errMsg(r.err), true); break; } toast(D.saved); } catch (x) { toast(errMsg(x.code || 'badField'), true); if (x.code === 'photoLimit' || x.code === 'photoTotal') break; } } } });
   const photo = p => h('div.phcard', {}, h('img', { src: p.src, alt: '', loading: 'lazy' }),
     h('button.star' + (p.home ? '.on' : ''), { title: p.home ? P.starOn : P.starOff, onclick: () => { const r = setPhotoHome(user, p.id, !p.home); r.err ? toast(errMsg(r.err), true) : null; } }, h('span', { html: icon('star') })),
     h('button.del', { onclick: async () => { if (!await ask(P.photoDel, P.photoDelMsg, D.delete)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
@@ -97,6 +115,6 @@ export function projectPage({ user, redraw }) {
       h('h4', {}, P.northT), h('div.sub.dim', {}, P.northHint), northSetter(pr, save, P)),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.feats), h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd)), h('div.sub.dim', {}, P.featHint), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }, P.icon), h('span', { style: { width: '15rem' } }, P.featNameAr), h('span', { style: { width: '15rem' } }, P.featNameEn), h('span', { style: { width: '9rem' } }, P.featCount)), pr.highlights.map(featRow)),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.places), h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd)), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }), ...[['14rem'], ['14rem'], ['12rem'], ['8rem'], ['8rem']].map(([w], i) => h('span', { style: { width: w } }, P.placeCols[i]))), pr.landmarks.map(placeRow), h('div.sub.dim', {}, P.mapUpHint), h('div', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
-    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.photos), h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn), h('div.sub.dim', {}, P.photosHint), h('div.phgrid', {}, pr.photos.map(photo))),
+    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.photos), h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn), h('div.sub.dim', {}, P.photosHint + ' ' + P.photoCount(pr.photos.length, PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
   );
 }

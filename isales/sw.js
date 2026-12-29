@@ -128,7 +128,7 @@ const FILES = [
 // Every deploy changes this file (VERSION = hash), which makes devices fetch the new shell once; the app then opens from the device.
 const SHELL = /^(\.\/|index\.html|updater\.js|manifest\.json|sw\.js|css\/|js\/|icons\/|setup\.html)/;
 const ASSETS = 'isales-assets-v1';
-const HEAVY = /(^|\/)(assets|vendor)\//;
+const HEAVY = /(^|\/)(assets|vendor|img)\//; // img/ = project photos uploaded from the dashboard (never change for a given id)
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
