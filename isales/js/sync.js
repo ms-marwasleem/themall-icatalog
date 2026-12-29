@@ -67,10 +67,16 @@ function startSync() {
 }
 let wired = false, lastCs = null;
 /** Something changed on the server for clients / quotes: refresh just those lists (and the timelines that changed). */
+let lightAt = 0, lightT = null;
+/** Refresh the lists at most once every 2 minutes per device (a burst of changes by the team becomes one refresh). */
+function lightSoon() {
+  clearTimeout(lightT);
+  lightT = setTimeout(() => { lightAt = Date.now(); light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); }, Math.max(0, 120000 - (Date.now() - lightAt)));
+}
 async function light() {
-  await Promise.all([call('/clients'), call('/shares'), call('/client/names')]);
-  const cl = (await call('/clients')).clients || [];
-  for (const c of cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 100)) { const r = await call0(`/client/${c.id}/events`); if (r.status === 200) { const { status, ...body } = r; ls.set(GC + `/client/${c.id}/events`, { at: Date.now(), body: { ...body, u: c.updated } }); } }
+  const [cr] = await Promise.all([call('/clients'), listShares(), call('/client/names')]);
+  const cl = (cr && cr.clients) || [];
+  for (const c of cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 30)) { const r = await call0(`/client/${c.id}/events`); if (r.status === 200) { const { status, ...body } = r; ls.set(GC + `/client/${c.id}/events`, { at: Date.now(), body: { ...body, u: c.updated } }); } }
 }
 /** Download everything the dashboard and the tool need into the device cache (once signed in and online, then on every reconnect / every few minutes). */
 let warmBusy = false, warmAt = 0;
@@ -115,7 +121,7 @@ async function poll() {
   if (!token || busy || dirty() || pendingPw()) return;
   const r = await call('/doc?rev=' + srvRev + '&c=' + encodeURIComponent(lastCs || '')); emit();
   if (r.status === 401) return onAuthLost();
-  if (r.cs && r.cs !== lastCs) { const first = lastCs == null; lastCs = r.cs; if (!first) { light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); } }
+  if (r.cs && r.cs !== lastCs) { const first = lastCs == null; lastCs = r.cs; if (!first) { lightSoon(); } }
   if (r.doc && !dirty()) { remember(r.doc); applyRemote(r.doc); }
 }
 function onAuthLost() { endSession(); syncState.error = 'auth'; emit(); window.dispatchEvent(new CustomEvent('isales:authlost')); }
@@ -150,4 +156,16 @@ export async function createShare(payload) { const r = await call('/share', { me
 export const api = (path, body, method) => call(path, body === undefined && !method ? {} : { method: method || 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 export const setShareChannel = (id, ch) => call(`/share/${id}/ch`, { method: 'POST', body: JSON.stringify({ ch }) });
 /** Link statistics (own links for an employee, everyone's for managers / admin). */
-export async function listShares() { const r = await call('/shares'); return r.shares ? { shares: r.shares } : { err: r.err || 'fail', status: r.status }; }
+export async function listShares() {
+  // The first call (and one every 6 hours) downloads the list; the others only ask for what changed since, and merge it into the copy kept on the device.
+  let have = null, at = +ls.get('isales.shares.at') || 0; try { have = JSON.parse(localStorage.getItem('isales.shares.v1')); } catch (e) {}
+  const delta = Array.isArray(have) && have.length && at && Date.now() - at < 6 * 3600e3 && !ls.get('isales.shares.full');
+  const r = await call(delta ? '/shares?since=' + (ls.get('isales.shares.since') || 0) : '/shares');
+  if (!r.shares) return { err: r.err || 'fail', status: r.status };
+  let list = r.shares;
+  if (r.delta) { const m = new Map(have.map(x => [x.id, x])); for (const x of r.shares) m.set(x.id, x); list = [...m.values()].sort((a, b) => b.created - a.created).slice(0, 4000); }
+  else ls.set('isales.shares.at', Date.now());
+  if (r.at && !r.stale) ls.set('isales.shares.since', r.at - 5000); // a little overlap so nothing falls between two calls
+  try { localStorage.setItem('isales.shares.v1', JSON.stringify(list)); } catch (e) {}
+  return { shares: list };
+}
