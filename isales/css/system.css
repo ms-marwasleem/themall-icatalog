@@ -77,7 +77,7 @@ table.dt th{background:var(--sa);z-index:4}
   .acc-side:not(.open) .acc-tools{display:none}
   .acc-side .inst-entry-wrap{display:none!important}      /* the big download button is gone from the card on phones; the icon is in .acc-tools */
   /* dashboard controls at chip size */
-  .pfilter .pill.sm,.pfilter .dsel{height:var(--pill-h);font-size:var(--fs-s);padding:0 .9rem}
+  .pfilter .pill.sm{height:var(--pill-h);font-size:var(--fs-s);padding:0 .9rem}.pfilter .dsel{height:var(--pill-h);font-size:var(--fs-s)}
   .pfilter .pf-t{font-size:var(--fs-s)}
 }
 @media not all and (orientation:portrait) and (max-width:599px){.acc-tools{display:none}}
