@@ -99,6 +99,6 @@ window.addEventListener('isales:conflict', ev => notice('تنبيه: تعارض 
 window.addEventListener('isales:authlost', () => { logout(); mounted = null; render(); });
 detectServer().finally(render); render();
 /* After the first screen is up, quietly fetch the heavy files other screens need so moving between pages feels instant. */
-const warm = () => { const g = data.geometry, files = ['assets/photos/map.webp', ...Object.keys(g).map(f => `assets/plan-bg/${f}.webp`), ...Object.values(data.units).map(u => `assets/plans/${u.code}.png`)]; files.forEach(f => { const i = new Image(); i.decoding = 'async'; i.src = f; }); };
+const warm = () => { const g = data.geometry, files = ['assets/photos/map.webp', ...Object.keys(g).map(f => `assets/plan-bg/${f}.webp`), ...Object.values(data.units).map(u => `assets/plans/${u.code}.png`), ...data.project.photos.map(p => p.src).filter(x => x.startsWith('/img/')), ...(String(data.project.mapImage || '').startsWith('/img/') ? [data.project.mapImage] : [])]; files.forEach(f => { const i = new Image(); i.decoding = 'async'; i.src = f; }); };
 if (data.user) (window.requestIdleCallback || (f => setTimeout(f, 1500)))(warm, { timeout: 4000 });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => (window.requestIdleCallback || (f => setTimeout(f, 3000)))(() => r.active?.postMessage('precache'), { timeout: 8000 })).catch(() => {});

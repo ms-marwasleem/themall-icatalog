@@ -391,9 +391,12 @@ export const ppmMissing = () => ppmRows().reduce((n, { f, l }) => n + db.project
 export const unitsIncomplete = () => Object.values(db.units).filter(u => !u.loc || !(listPriceOf(u) > 0)).length;
 
 /* ---------------- project photos (gallery; the starred ones also rotate on the home page) ---------------- */
+/** Most gallery photos one project may hold (the server enforces the same limit). */
+export const PHOTO_MAX = 30;
 export const homePhotos = () => { const l = db.project.photos.filter(p => p.home); return l.length ? l : db.project.photos.slice(0, 1); };
 export function addPhoto(actor, src) {
   if (!isAdmin(actor)) return err('denied'); const P = db.project, ph = { id: uid('ph'), src, home: false };
+  if (P.photos.length >= PHOTO_MAX) return err('photoLimit');
   P.photos.push(ph); if (!save()) { P.photos.pop(); return err('storage'); }
   log(actor, 'photo.add', ph.id); commit(); return ok({ photo: ph });
 }

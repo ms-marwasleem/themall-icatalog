@@ -57,6 +57,16 @@ export async function serverLogin(id, password) {
 }
 export function endSession() { token = null; ls.set(K.token, null); clearGetCache(); stopSync(); }
 export const hasToken = () => !!token;
+/** Upload one compressed image (admin) to the server's image table; returns { id, src: '/img/<id>' } or { err }. The document keeps only that URL. */
+export async function uploadImage(blob, kind = 'photo') {
+  if (!token) return { err: 'needOnline' };
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const r = await fetch(`${API}/img?kind=${kind}`, { method: 'POST', body: blob, signal: ctl.signal, cache: 'no-store', headers: { 'Content-Type': blob.type, Authorization: 'Bearer ' + token } });
+    const j = await r.json().catch(() => ({})); syncState.online = true;
+    return r.ok && j.src ? j : { err: j.err || 'badImage' };
+  } catch (e) { return { err: 'needOnline' }; } finally { clearTimeout(t); }
+}
 
 function startSync() {
   if (!commitHooks.has(onCommit)) commitHooks.add(onCommit);
@@ -87,6 +97,9 @@ export async function warmAll(force) {
   try {
     await Promise.all([call('/clients'), call('/shares'), call('/client/names'), call('/stats?days=30'), call('/test')]);
     if (!syncState.online) return;
+    { const P = db.project, urls = [...P.photos.map(p => p.src), P.mapImage].filter(u => typeof u === 'string' && u.startsWith('/img/')); // project photos: saved in the device cache (the service worker keeps them) so the gallery works offline
+      const cache = 'caches' in window ? await caches.open('isales-assets-v1').catch(() => null) : null; // same persistent cache the service worker uses for heavy files
+      for (let i = 0; i < urls.length && syncState.online; i += 4) await Promise.all(urls.slice(i, i + 4).map(async u => { try { if (cache && await cache.match(u)) return; const r = await fetch(u); if (r.ok && cache) await cache.put(u, r.clone()); } catch (e) {} })); }
     for (const d of [7, 90, 365]) await call('/stats?days=' + d);
     // every client's timeline (only the ones that changed since the last download)
     const cl = (await call('/clients')).clients || [], todo = cl.filter(c => (getCached(`/client/${c.id}/events`)?.body.u) !== c.updated).slice(0, 400);
