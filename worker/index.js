@@ -269,7 +269,8 @@ async function shareGet(req, env, id) {
   const units = {}, pre = new Set();
   for (const c of codes) { const u = live.doc.units[c]; if (u) { units[c] = { floor: u.floor, loc: u.loc, area: u.area, dims: u.dims, status: effSt(live.doc.project, u), acts: u.acts }; pre.add(u.floor + '|' + u.loc + '|'); } }
   const ppm = {}; for (const [k, v] of Object.entries(P.ppm || {})) if ([...pre].some(x => k.startsWith(x))) ppm[k] = v;
-  const project = { name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
+  const photoSrc = v => typeof v !== 'string' ? null : /^assets\/photos\/(cover|\d+)\.webp$/.test(v) ? (v.includes('cover') ? 'assets/images/MallCoverImage.webp' : v.replace('assets/photos/', 'assets/images/Mall_images/')) : /^\/img\//.test(v) ? v : null; // the built-in iSALES pictures are the same files iCATALOG already has
+  const project = { photos: (P.photos || []).map(x => photoSrc(x.src)).filter(Boolean), name: P.name, floors: (P.floors || []).map(f => ({ code: f.code, name: f.name })), currency: P.currency, plans: P.plans, defaultPlanId: P.defaultPlanId, frequencies: P.frequencies, maintenance: P.maintenance, customPlan: P.customPlan, locations: P.locations, plan: P.plan, ppm };
   return json({ share, now: { project, units }, rev: live.rev });
 }
 async function shareCreate(req, env, actor, cur, ws) {
@@ -713,7 +714,7 @@ function fromDashboard(base, sales, ws = 'r') {
   const LM_AR = { mosque: 'مسجد الرحمن', school: 'مدرسة التميز', metro: 'محطة المترو', hospital: 'مستشفى السلام', club: 'نادي الشمس' };
   const project = { name: P.name, mapImage: P.mapImage || null, mapPin: P.mapPin || { x: 50, y: 50 }, landmarks: (P.landmarks || []).map(l => l.name ? l : { ...l, name: { ar: LM_AR[l.id] || l.id } }),
     highlights: (P.highlights || []).map(x => x.id === 'units' && !x.manual ? { ...x, n: Object.keys(sales.doc.units).length } : x) };
-  return { ...base, project, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}` };
+  return { ...base, project, units, plans, positions, prices, maintenance: P.maintenance || { on: false }, frequencies: P.frequencies || { monthly: 12, quarterly: 4, semi: 2, yearly: 1 }, defaultPlanId: P.defaultPlanId || null, fromDashboard: true, categories: [...cats], _savedAt: `${base._savedAt || ''}|${ws === 't' ? 't' : 's'}${sales.rev}.p1` };
 }
 
 /* ---------- iCATALOG API (same contract as the old Netlify function) ---------- */
