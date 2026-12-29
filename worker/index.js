@@ -101,7 +101,9 @@ async function authorize(env, actor, cur, inc) {
     const { password, oldPassword, ...rest } = u;
     if (u.id !== actor.id) { if (password != null || !same(rest, old)) return 'denied'; continue; }
     for (const k of ['id', 'role', 'active', 'perms', 'createdAt']) if (!same(rest[k], old[k])) return 'denied';
-    if (rest.email !== old.email && old.email) return 'denied';
+    if (rest.name !== old.name) return 'denied'; // the display name is set by an admin only
+    if (rest.username !== old.username && cur.users.some(x => x.id !== u.id && x.username === rest.username)) return 'userTaken';
+    if (rest.email !== old.email && rest.email && cur.users.some(x => x.id !== u.id && x.email && String(x.email).toLowerCase() === String(rest.email).toLowerCase())) return 'emailTaken';
     if (password != null) {
       if (typeof password !== 'string' || password.length < 4) return 'pwShort';
       if (!old.mustChange && !(await checkPw(env, actor.id, oldPassword))) return 'oldWrong';

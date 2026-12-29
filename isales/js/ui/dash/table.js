@@ -8,12 +8,12 @@ import { norm, latinDigits } from '../../core/text.js';
  * cols: [{key,label,type:'ro'|'text'|'num'|'select'|'node', get(row), render(row), options(row), editable(row), sort(row), w}]
  * onEdit(row, col, value) -> {err}|{ok}|undefined   (an error reverts the cell and shows a message)
  */
-export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, count, filters = true }) {
+export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, count, filters = true, stickyLast = false }) {
   let sk = null, sd = 1; const cf = {};
   const D = dt(), head = h('thead'), hrow = h('tr'), body = h('tbody'), info = h('span.dt-n');
   const search = null;
   head.append(hrow);
-  const wrap = h('div.dt-wrap', {}, h('table.dt', {}, head, body));
+  const wrap = h('div.dt-wrap', {}, h('table.dt' + (stickyLast ? '.sl' : ''), {}, head, body));
   const root = h('div.dtable', {}, h('div.dt-bar', {}, search, info, toolbar || null), wrap);
   const val = (r, c) => c.get ? c.get(r) : r[c.key];
   const commit = async (r, c, v) => { const res = await onEdit(r, c, v); if (res?.err) toast(errMsg(res.err), true); else if (res?.ok && res.toast) toast(res.toast); draw(); };
