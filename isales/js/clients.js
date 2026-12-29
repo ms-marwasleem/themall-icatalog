@@ -48,7 +48,7 @@ const outbox = () => rd(OB, []);
 const setOut = o => { wr(OB, o); store.pending = o.length; };
 function local(path, body) {
   let m;
-  if (path === '/client') { store.list.unshift({ calls: 0, status: 'new', created: Date.now(), seen: 1, phones: [], emails: [], senders: [], ...body, id: 'tmp-' + Date.now().toString(36) }); }
+  if (path === '/client') { store.list.unshift({ calls: 0, status: 'new', created: Date.now(), seen: 1, origin: 'isales', phones: [], emails: [], senders: [], ...body, id: 'tmp-' + Date.now().toString(36) }); }
   else if ((m = path.match(/^\/client\/([^/]+)(?:\/(call|seen|delete|transfer))?$/))) {
     const c = store.list.find(x => x.id === m[1]); if (!c) return;
     if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else Object.assign(c, body);

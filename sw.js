@@ -35,6 +35,7 @@ const PRECACHE_ASSETS = [
     './1st-floor.html',
     './floor.css',
     './floor.js',
+    './inquiry.js',
     './1st-floor.css',
     './1st-floor.js',
     './data.json',

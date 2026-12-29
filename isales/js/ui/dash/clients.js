@@ -73,6 +73,7 @@ export function clientsPage({ user }) {
     { key: 'emails', label: C.emailsX, type: 'text', get: c => (c.emails || []).slice(1).join('، '), editable: canEdit, ph: C.listHint, dir: 'ltr', w: '18rem' },
     { key: 'ch', label: C.ch, type: 'ro', get: c => S.chs[c.last_ch || ''] || '—', fopts: () => ['wa', 'mail', 'other', 'copy'].filter(k => S.chs[k]).map(k => ({ value: k, label: S.chs[k] })), w: '9rem' },
     { key: 'meet', label: C.meet, type: 'select', get: c => c.meeting || '', editable: canEdit, options: meetOpts, w: '9rem' },
+    { key: 'origin', label: en ? 'Registered via' : 'قناة التسجيل', type: 'ro', get: c => c.origin === 'catalog' ? 'iCATALOG' : en ? 'iSALES (employee)' : 'iSALES (موظف)', fopts: () => [{ value: 'iCATALOG', label: 'iCATALOG' }, { value: en ? 'iSALES (employee)' : 'iSALES (موظف)', label: en ? 'iSALES (employee)' : 'iSALES (موظف)' }], w: '10rem' },
     { key: 'source', label: C.source, type: 'select', get: c => c.source || '', editable: canEdit, options: srcOpts, w: '10rem' },
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, ftext: c => c.unit || '', render: unitCell, w: '9rem' },
     { key: 'senders', label: C.senders, type: 'ro', get: c => (c.senders || []).map(nm).join('، ') || '—', w: '13rem' },
