@@ -1,5 +1,5 @@
 import { h, s } from '../dom.js';
-import { db, mode, PHOTO_MAX, autoCount, saveProject, isAdmin, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
+import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
 import { uploadImage } from '../../sync.js';
 import { geometry } from '../../data/units-geometry.js';
 import { compass } from '../compass.js';
@@ -100,11 +100,11 @@ export function projectPage({ user, redraw }) {
 
   /* ---- photos ---- */
   const fileIn = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' }, onchange: async e => { const files = [...e.target.files]; e.target.value = '';
-    for (const f of files) { if (pr.photos.length >= PHOTO_MAX) { toast(errMsg('photoLimit'), true); break; }
+    for (const f of files) { if (uploadedCount() >= PHOTO_MAX) { toast(errMsg('photoLimit'), true); break; }
       try { const r = addPhoto(user, await shrink(f)); if (r.err) { toast(errMsg(r.err), true); break; } toast(D.saved); } catch (x) { toast(errMsg(x.code || 'badField'), true); if (x.code === 'photoLimit' || x.code === 'photoTotal') break; } } } });
   const photo = p => h('div.phcard', {}, h('img', { src: p.src, alt: '', loading: 'lazy' }),
     h('button.star' + (p.home ? '.on' : ''), { title: p.home ? P.starOn : P.starOff, onclick: () => { const r = setPhotoHome(user, p.id, !p.home); r.err ? toast(errMsg(r.err), true) : null; } }, h('span', { html: icon('star') })),
-    h('button.del', { onclick: async () => { if (!await ask(P.photoDel, P.photoDelMsg, D.delete)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
+    isFixedPhoto(p) ? null : h('button.del', { onclick: async () => { if (!await ask(P.photoDel, P.photoDelMsg, D.delete)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
 
   return h('div.cpage', {},
     h('div.card2', {}, fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),
@@ -115,6 +115,6 @@ export function projectPage({ user, redraw }) {
       h('h4', {}, P.northT), h('div.sub.dim', {}, P.northHint), northSetter(pr, save, P)),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.feats), h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd)), h('div.sub.dim', {}, P.featHint), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }, P.icon), h('span', { style: { width: '15rem' } }, P.featNameAr), h('span', { style: { width: '15rem' } }, P.featNameEn), h('span', { style: { width: '9rem' } }, P.featCount)), pr.highlights.map(featRow)),
     h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.places), h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd)), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }), ...[['14rem'], ['14rem'], ['12rem'], ['8rem'], ['8rem']].map(([w], i) => h('span', { style: { width: w } }, P.placeCols[i]))), pr.landmarks.map(placeRow), h('div.sub.dim', {}, P.mapUpHint), h('div', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
-    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.photos), h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn), h('div.sub.dim', {}, P.photosHint + ' ' + P.photoCount(pr.photos.length, PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
+    h('div.card2', {}, h('div.dt-bar', {}, h('h4', {}, P.photos), h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn), h('div.sub.dim', {}, P.photosHint + ' ' + P.photoCount(uploadedCount(), PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
   );
 }
