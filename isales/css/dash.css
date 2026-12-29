@@ -354,3 +354,6 @@ input.dc,.fin{height:auto;min-height:max(3.8rem,34px);padding-block:.5rem}
 table.dt td{padding-block:.6rem;line-height:1.9}
 table.dt th{line-height:1.9}
 .rp-t td,.rp-t th,.fh-t{line-height:1.9}
+
+/* employees table: the actions column stays visible while the table scrolls sideways */
+table.dt.sl th:last-child,table.dt.sl td:last-child{position:sticky;inset-inline-end:0;background:#1b2440;box-shadow:0 0 .8rem rgba(0,0,0,.35)}table.dt.sl th:last-child{z-index:3}table.dt.sl td:last-child{z-index:1}

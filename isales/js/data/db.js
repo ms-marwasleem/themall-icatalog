@@ -188,9 +188,8 @@ export function completePasswordReset(email, code, newPw) {
 const emailTaken = (e, exceptId) => db.users.some(x => x.id !== exceptId && x.email && normE(x.email) === normE(e));
 /** Own email change: if an email exists, a confirmation code goes to the EXISTING email first. */
 export function requestEmailChange(user, newEmail) {
-  if (mode.server && user.email) return err('noEmailYet');
   const e = normE(newEmail); if (!emailOk(e)) return err('emailBad'); if (emailTaken(e, user.id)) return err('emailTaken');
-  if (!user.email) { user.email = e; log(user, 'email.set', user.username, { to: e }); commit(); return ok({ done: true }); }
+  if (mode.server || !user.email) { const had = user.email; user.email = e; log(user, had ? 'email.change' : 'email.set', user.username, { to: e }); commit(); return ok({ done: true }); }
   const code = num(); db.pendingEmail[user.id] = { email: e, code, exp: now() + 15 * 60 * 1000 }; commit(); return ok({ sentTo: user.email, demoCode: code });
 }
 export function confirmEmailChange(user, code) {
@@ -199,7 +198,7 @@ export function confirmEmailChange(user, code) {
 }
 export function updateProfile(user, { name, username }) {
   const patch = {};
-  if (name != null) { const n = String(name).trim(); if (!n) return err('nameEmpty'); patch.name = n; }
+  if (name != null) { if (!isAdmin(user)) return err('denied'); const n = String(name).trim(); if (!n) return err('nameEmpty'); patch.name = n; }
   if (username != null) { const k = normU(username); if (!/^[a-z0-9._-]{3,}$/.test(k)) return err('userBad'); if (db.users.some(x => x.id !== user.id && x.username === k)) return err('userTaken'); patch.username = k; }
   const from = { name: user.name, username: user.username }; Object.assign(user, patch); log(user, 'profile.update', user.username, { from, to: patch }); commit(); return ok();
 }
