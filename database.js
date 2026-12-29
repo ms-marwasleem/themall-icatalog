@@ -113,6 +113,7 @@ const ThaMallDB = (() => {
     /**
      * Silent, non-blocking background sync with the Netlify Blobs Cloud Storage
      */
+    let _etag = '';
     async function _backgroundSync(force) {
         if (_syncInProgress) return;
         
@@ -124,29 +125,33 @@ const ThaMallDB = (() => {
         _syncInProgress = true;
 
         try {
-            const realOnline = await ping();
-            _connChecked = true;
-            _notify('networkStatus', { online: realOnline, checked: true });
-            if (!realOnline) {
-                _syncInProgress = false;
-                return;
-            }
-
+            // One request per check (the old separate "ping" doubled the traffic): the data request itself tells us whether the server is reachable.
             let newData = null;
             let newSource = 'api';
 
             // Online: fetch latest data from API
             try {
-                const res = await fetch(`${API_URL}?_t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(API_URL, { cache: 'no-store', headers: _etag ? { 'If-None-Match': _etag } : {} });
+                if (res.status === 304) { // nothing changed since the last check
+                    _isOnline = true; _connChecked = true; _lastSyncTime = Date.now();
+                    try { localStorage.setItem(SYNC_TS_KEY, new Date().toISOString()); } catch(e) {}
+                    _notify('networkStatus', { online: true, checked: true });
+                    return;
+                }
                 if (!res.ok) throw new Error(`API ${res.status}`);
                 if (res.headers.get('X-From-SW-Cache') === 'true') {
                     throw new Error('SW Cache');
                 }
                 newData = await res.json();
+                _etag = res.headers.get('ETag') || '';
+                _isOnline = true; _connChecked = true;
+                _notify('networkStatus', { online: true, checked: true });
                 newSource = 'api';
             } catch (e) {
                 // Do NOT fall back to the old bundled data.json: it holds outdated demo statuses and would overwrite the last real dashboard data.
                 console.log('[ThaMallDB] BG sync fetch failed:', e.message);
+                _isOnline = false; _connChecked = true;
+                _notify('networkStatus', { online: false, checked: true });
             }
 
             if (newData) {
@@ -354,9 +359,10 @@ const ThaMallDB = (() => {
         };
     }
 
-    // ── LIVE UPDATES: poll the server every 5 s (+ on focus / tab visible / back online) so dashboard changes show without refresh
-    function _liveTick() { if (!document.hidden) _backgroundSync(true); }
-    setInterval(_liveTick, 5000);
+    // ── LIVE UPDATES: poll the server every 60 s (+ on focus / tab visible / back online) so dashboard changes show without refresh
+    // every 60 s (was 5 s): one conditional request that the server answers with "not modified" while nothing changed
+    function _liveTick() { if (!document.hidden) _backgroundSync(); }
+    setInterval(_liveTick, 60000);
     document.addEventListener('visibilitychange', _liveTick);
     window.addEventListener('focus', _liveTick);
     window.addEventListener('online', _liveTick);
