@@ -442,3 +442,8 @@ html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
 
 /* unit chips in the clients table: readable text in every theme, the status colour stays on the border */
 .uchips .uchip,.kmeta .uchip{color:var(--text)}
+
+/* interest level pill + per-number call/WhatsApp switches */
+.pill.tp{border-color:var(--sc);color:var(--text);gap:.5rem;display:inline-flex;align-items:center;white-space:nowrap}.pill.tp i{width:.9rem;height:.9rem;border-radius:50%;background:var(--sc)}
+.ibtn.off{opacity:.35;background:transparent;cursor:pointer;border:1px dashed currentColor}
+.ibtn.off:hover:not(:disabled){opacity:.9}

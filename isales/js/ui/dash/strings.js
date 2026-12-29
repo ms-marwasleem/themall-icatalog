@@ -3,6 +3,10 @@ import { getLang } from '../../i18n.js';
 const D = {
   ar: {
     cr: { tabTasks: 'المهام',
+      after: 'بعد', flagOff: 'هل تريد إلغاء تفعيل هذه الخاصية لهذا الرقم؟', flagOn: 'تفعيل',
+      tempCol: 'درجة الاهتمام', tempAll: 'كل الدرجات', temp: { hot: 'ساخن', warm: 'دافئ', cold: 'بارد' }, tempNone: '—',
+      tempIntro: 'تُحسب درجة الاهتمام تلقائيًا من تفاعل العميل: مرحلته، وفتحه للعروض (عددها وسرعتها وحداثتها)، وعدد العروض، ومرات الاتصال، وطول مدة الانقطاع. العملاء المتعاقدون والخاسرون بلا درجة.',
+      why: { reserved: 'حجز الوحدة', negotiating: 'يفاوض', viewing: 'في مرحلة المعاينة', contacted: 'تم التواصل معه', opened: 'فتح عرضًا', openedMany: 'فتح العروض أكثر من مرة', recentOpen: 'فتح عرضًا خلال يومين', weekOpen: 'فتح عرضًا هذا الأسبوع', fastOpen: 'فتح العرض خلال ساعة', notOpened: 'لم يفتح العروض منذ أكثر من يومين', called: 'تم الاتصال به', manyOffers: 'أُرسل له 3 عروض أو أكثر', stale: 'لا نشاط منذ أكثر من أسبوعين' },
       viewList: 'القائمة', viewBoard: 'لوحة المراحل', boardHint: 'اسحب البطاقة إلى مرحلة أخرى لتغيير مرحلة العميل. على الهاتف اختر المرحلة من القائمة داخل البطاقة.', moveTo: 'نقل إلى المرحلة', noCards: 'لا يوجد عملاء', stageN: n => `${n} عميل`,
       lostTitle: 'سبب خسارة العميل', lostFor: n => `اختر سبب خسارة العميل «${n}»، فهو يظهر في الإحصائيات.`, lostReason: 'السبب', lostNote: 'تفاصيل (اختياري)', lostCol: 'سبب الخسارة', lostPie: 'أسباب الخسارة', lostFix: 'تغيير السبب',
       lost: { price: 'السعر مرتفع', competitor: 'اختار مشروعًا منافسًا', postponed: 'أجّل قرار الشراء', location: 'الموقع لا يناسبه', payment: 'خطة السداد لا تناسبه', noanswer: 'لا يرد على الاتصال', other: 'سبب آخر' },
@@ -38,6 +42,10 @@ const D = {
   },
   en: {
     cr: { tabTasks: 'Tasks',
+      after: 'after', flagOff: 'Switch this feature off for this number?', flagOn: 'Turn on',
+      tempCol: 'Interest', tempAll: 'All levels', temp: { hot: 'Hot', warm: 'Warm', cold: 'Cold' }, tempNone: '—',
+      tempIntro: 'Interest is calculated automatically from what the client did: stage, quotes opened (how many, how fast, how recently), quotes sent, calls and how long he has been silent. Sold and lost clients have no level.',
+      why: { reserved: 'Reserved a unit', negotiating: 'Negotiating', viewing: 'At the viewing stage', contacted: 'Has been contacted', opened: 'Opened a quote', openedMany: 'Opened quotes several times', recentOpen: 'Opened a quote in the last 2 days', weekOpen: 'Opened a quote this week', fastOpen: 'Opened the quote within an hour', notOpened: 'Has not opened quotes for over 2 days', called: 'Was called', manyOffers: '3 or more quotes sent', stale: 'No activity for over 2 weeks' },
       viewList: 'List', viewBoard: 'Pipeline board', boardHint: 'Drag a card to another stage to change the client’s stage. On a phone pick the stage from the list inside the card.', moveTo: 'Move to stage', noCards: 'No clients', stageN: n => `${n} clients`,
       lostTitle: 'Why was the client lost?', lostFor: n => `Pick the reason client “${n}” was lost; it appears in the statistics.`, lostReason: 'Reason', lostNote: 'Details (optional)', lostCol: 'Loss reason', lostPie: 'Loss reasons', lostFix: 'Change reason',
       lost: { price: 'Price too high', competitor: 'Chose a competitor', postponed: 'Postponed the decision', location: 'Location does not suit', payment: 'Payment plan does not suit', noanswer: 'Does not answer', other: 'Other' },

@@ -53,7 +53,7 @@ function local(path, body) {
   if (path === '/client') { store.list.unshift({ calls: 0, status: 'new', created: Date.now(), seen: 1, origin: 'isales', phones: [], emails: [], senders: [], ...body, id: 'tmp-' + Date.now().toString(36) }); }
   else if ((m = path.match(/^\/client\/([^/]+)(?:\/(call|seen|delete|transfer))?$/))) {
     const c = store.list.find(x => x.id === m[1]); if (!c) return;
-    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else Object.assign(c, body);
+    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else { if (body.pfl) body = { ...body, pfl: { ...(c.pfl || {}), ...body.pfl } }; Object.assign(c, body); }
   }
   save();
 }
@@ -126,3 +126,17 @@ export const deleteTask = (user, t) => api('/task/' + t.id, { delete: true }).th
 const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d.getTime(); };
 /** Open tasks of this employee that are due today or earlier (what the tab badge counts). */
 export const dueTasks = user => tasks.list.filter(t => !t.done && t.uid === user.id && t.due <= endOfToday());
+
+/** Interest temperature from what the client did: hot / warm / cold (null for sold or lost clients). Returns { k, pts, why[] }. Rules are deliberately simple and explained in the dashboard. */
+export function temperature(c, now = Date.now()) {
+  if (c.status === 'sold' || c.status === 'notint') return null;
+  const D = 864e5, why = []; let pts = 0; const add = (n, w) => { pts += n; why.push(w); };
+  if (c.status === 'reserved') add(6, 'reserved'); else if (c.status === 'negotiating') add(3, 'negotiating'); else if (c.status === 'viewing') add(2, 'viewing'); else if (c.status === 'interested') add(1, 'contacted');
+  if (c.opens_n > 0) { add(2, 'opened'); if (c.opens_n >= 3) add(1, 'openedMany'); if (c.last_open && now - c.last_open <= 2 * D) add(2, 'recentOpen'); else if (c.last_open && now - c.last_open <= 7 * D) add(1, 'weekOpen'); if (c.gap != null && c.gap <= 36e5) add(1, 'fastOpen'); }
+  else if (c.last_sent && now - c.last_sent > 2 * D) add(-2, 'notOpened');
+  if ((c.calls || 0) >= 1) add(1, 'called');
+  if ((c.offers || 0) >= 3) add(1, 'manyOffers');
+  if (c.updated && now - c.updated > 14 * D) add(-2, 'stale');
+  return { k: pts >= 5 ? 'hot' : pts >= 2 ? 'warm' : 'cold', pts, why };
+}
+export const TEMPS = ['hot', 'warm', 'cold'], TEMP_COLOR = { hot: '#DE5454', warm: '#E2BC70', cold: '#5B9BE6' };

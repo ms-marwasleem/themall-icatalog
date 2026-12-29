@@ -47,3 +47,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 0;border
 @media(max-width:520px){.page{margin:0 auto;border-radius:0}.hd{border-radius:0}.hd{padding:16px}.body{padding:16px 14px 6px}.uhd h2{font-size:28px}.uhd .compass{width:62px;height:62px}.lrow{padding:11px 12px}}
 @media(min-width:1100px){.up{left:max(16px,calc(50% - 380px - 70px))}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* staff preview (?view=1): back-to-dashboard bar */
+.vbar{position:sticky;top:0;z-index:30;display:flex;padding:8px 12px;background:#141B2E;border-bottom:1px solid #E2BC7044}
+.vbar button{display:inline-flex;align-items:center;gap:8px;background:transparent;color:#E2BC70;border:1px solid #E2BC7066;border-radius:99px;padding:8px 16px;font:inherit;cursor:pointer}
+.vbar svg{width:18px;height:18px}

@@ -12,14 +12,14 @@ import { pie } from './pie.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
 import { multiCell, confirmChange } from './phonecell.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
-import { whatsappUrl, phoneValid, emailValid } from '../phone.js';
+import { whatsappUrl, phoneValid, emailValid, phoneKey } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
 import { readTable } from '../xlsxRead.js';
 import { taskDlg } from './tasks.js';
-import { importRows, LOST, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
+import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
-let fView = 'list', fTag = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const stColor = k => ({ reserved: '#E2BC70', sold: '#DE5454', available: '#48C484' }[k] || '#9CA2B2');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
@@ -43,7 +43,7 @@ export function clientsPage({ user }) {
     v => { if (!v.to) return D.errors.nameEmpty; transferClient(user, c, v.to).then(r => toastRes(r, C.transferOk)); }, { okLabel: C.transfer, note: C.transferNote });
   /** The client's dated history, oldest first: what each employee did (calls, notes, status changes, quotes sent), what the client did (opened a quote) and what happened by itself. */
   const history = r => { const E = C.ev, items = r.events.map(e => ({ at: e.at, by: e.by === 'iCATALOG' ? '' : e.by, text: ({ created: () => E.created, call: () => E.call(e.n), note: () => E.note + (e.text ? ': ' + e.text : ''), status: () => E.status(C.st[e.from] || e.from, C.st[e.to] || e.to) + (e.reason ? ' · ' + R.ev.lostWhy(R.lost[e.reason] || e.reason) + (e.text ? ' — ' + e.text : '') : ''), tags: () => R.ev.tags(e.text), import: () => R.ev.imp, task: () => R.ev.task(e.text), wa: () => R.ev.wa(e.text), auto: () => e.open ? E.autoOpen(C.st[e.to] || e.to) : E.auto(C.st[e.to] || e.to, e.unit), follow: () => E.follow + (e.at2 ? ' · ' + fmtDate(e.at2) : ''), transfer: () => E.transfer(e.from, e.to), meet: () => E.meet + ': ' + (C.meetT[e.to] || ''), unit: () => E.unit(e.code), inq: () => E.inq, unlink: () => E.unlink(e.code, e.from ? C.st[e.from] : '', e.to ? C.st[e.to] : '') })[e.t]?.() || e.t }));
-    for (const s of r.shares) { items.push({ at: s.created, by: nm(s.uid), id: s.id, text: E.quote(s.n, s.ch ? S.chs[s.ch] : '') + ' · ' + s.codes.map(k => k + (db.units[k] ? ' (' + stName(db.units[k].status) + ')' : '')).join(' ') }); if (s.first_open) items.push({ at: s.first_open, by: '', text: s.opens > 1 ? E.opened2(s.opens) : E.opened }); }
+    for (const s of r.shares) { items.push({ at: s.created, by: nm(s.uid), id: s.id, text: E.quote(s.n, s.ch ? S.chs[s.ch] : '') + ' · ' + s.codes.map(k => k + (db.units[k] ? ' (' + stName(db.units[k].status) + ')' : '')).join(' ') }); if (s.first_open) items.push({ at: s.first_open, by: '', text: (s.opens > 1 ? E.opened2(s.opens) : E.opened) + ' · ' + R.after + ' ' + dur(s.first_open - s.created) }); }
     return items.sort((a, b) => a.at - b.at); };
   const hcache = new Map(); // client id -> { stamp, r }: the history is fetched once per change, not on every redraw
   const loadHistory = async c => { const h0 = hcache.get(c.id); if (h0 && h0.stamp === c.updated) return h0.r; const r = await clientEvents(c.id); if (r.events) hcache.set(c.id, { stamp: c.updated, r }); return r; };
@@ -89,6 +89,7 @@ export function clientsPage({ user }) {
   const allTags = () => { const m = new Map(); for (const c of store.list) for (const t of c.tags || []) m.set(t, (m.get(t) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0]); };
   const tagsDlg = c => { const sug = [...new Set([...R.tagDefaults, ...allTags()])].slice(0, 16), box = h('div.tagpick', {}, h('small', {}, R.tagsPick), h('div.uchips', {}, ...sug.map(t => h('button.pill.sm', { type: 'button', onclick: e => { const inp = e.target.closest('.dlg').querySelector('input.numin'), cur = inp.value.split(/[,،;]+/).map(x => x.trim()).filter(Boolean); if (!cur.includes(t)) cur.push(t); inp.value = cur.join('، '); } }, t))));
     formDlg(R.tagsEdit, [{ key: 'tags', label: R.tags, type: 'text', value: (c.tags || []).join('، '), hint: R.tagsHint }, { key: 'x', type: 'info', label: '', value: box }], v => { edit(c, { tags: v.tags }).then(draw); }, { okLabel: D.save }); };
+  const tempPill = c => { const t = temperature(c); return t ? h('span.pill.sm.tp', { style: { '--sc': TEMP_COLOR[t.k] }, title: t.why.map(w => (R.why[w] || w)).join(' · ') + ' (' + t.pts + ')' }, h('i'), R.temp[t.k]) : h('span.dim', {}, R.tempNone); };
   const tagsCell = c => h('div.tagcell', {}, ...(c.tags || []).map(t => h('span.tag', {}, t)), canEdit(c) ? h('button.pill.sm', { onclick: () => tagsDlg(c) }, (c.tags || []).length ? '✎' : '+ ' + R.tags) : null);
   /** Ready follow-up WhatsApp messages (admin edits the list); placeholders are filled with the client, the employee, the project and the unit. */
   const fillTpl = (txt, c) => txt.replace(/\{name\}/g, c.name || '').replace(/\{employee\}/g, user.name || '').replace(/\{project\}/g, db.project.name || '').replace(/\{unit\}/g, c.unit || (c.sent_codes || [])[0] || '');
@@ -120,9 +121,9 @@ export function clientsPage({ user }) {
   const unitList = c => [...new Set([...(c.sent_codes || []), c.unit].filter(Boolean))];
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
-    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid,
+    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid, flags: c.pfl || {}, setFlag: (v, f) => edit(c, { pfl: { [phoneKey(v)]: f } }).then(draw),
       saveMain: async (v, bad) => { if (bad || (v && !phoneValid(v))) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; },
-      saveExtras: async list => { const r = await edit(c, { phones: list }); if (r.err) return false; } }) },
+      saveExtras: async list => { const fresh = list.filter(x => !(c.phones || []).includes(x)), pfl = Object.fromEntries(fresh.map(x => [phoneKey(x), 0])); const r = await edit(c, { phones: list, ...(fresh.length ? { pfl } : {}) }); if (r.err) return false; } }) },
     { key: 'email', label: C.email, type: 'node', sort: c => c.email || '', ftext: c => (c.emails || [c.email]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'email', id: c.id, main: c.email, extras: (c.emails || []).slice(1), editable: canEdit(c), open: openEm, adding: addEm, redraw: draw, valid: emailValid,
       saveMain: async (v, bad) => { if (bad) { toast(D.errors.emailBad, true); return false; } const r = await edit(c, { email: v }); if (r.err) return false; },
       saveExtras: async list => { const r = await edit(c, { emails: list }); if (r.err) return false; } }) },
@@ -138,6 +139,7 @@ export function clientsPage({ user }) {
     { key: 'calls', label: C.calls, type: 'node', sort: c => c.calls, ftext: c => String(c.calls), w: '12rem', render: c => h('div.ccell', {}, h('b.num', {}, String(c.calls)), canEdit(c) ? h('button.pill.sm', { onclick: () => callClient(user, c).then(r => toastRes(r)) }, C.callBtn) : null) },
     { key: 'tags', label: R.tags, type: 'node', sort: c => (c.tags || []).join(' '), ftext: c => (c.tags || []).join(' '), fopts: () => allTags().map(t => ({ value: t, label: t })), fmatch: (c, f) => (c.tags || []).includes(f), render: tagsCell, w: '16rem' },
     { key: 'lost', label: R.lostCol, type: 'node', sort: c => c.status === 'notint' ? c.lost : '', ftext: c => c.status === 'notint' ? R.lost[c.lost] || '' : '', fopts: () => LOST.map(k => ({ value: R.lost[k], label: R.lost[k] })), fmatch: (c, f) => c.status === 'notint' && R.lost[c.lost] === f, w: '13rem', render: c => c.status === 'notint' ? h('span', {}, R.lost[c.lost] || '—', canEdit(c) ? h('button.pill.sm', { onclick: () => lostDlg(c, v => edit(c, v).then(draw)) }, R.lostFix) : null) : h('span.dim', {}, '—') },
+    { key: 'temp', label: R.tempCol, type: 'node', sort: c => temperature(c)?.pts ?? -99, ftext: c => R.temp[temperature(c)?.k] || '', fopts: () => TEMPS.map(k => ({ value: R.temp[k], label: R.temp[k] })), fmatch: (c, f) => R.temp[temperature(c)?.k] === f, w: '9rem', render: c => tempPill(c) },
     { key: 'status', label: C.clientStatus, type: 'node', sort: c => STATUSES.indexOf(c.status), render: statusCell, fopts: () => STATUSES.map(k => ({ value: k, label: C.st[k] })), fval: c => c.status, ftext: c => C.st[c.status], w: '11rem' },
     { key: 'follow', label: C.follow, type: 'node', sort: c => c.follow || 1e15, ftext: c => c.follow ? fmtDate(c.follow) : '', render: followCell, w: '14rem' },
     { key: 'notes', label: C.notes, type: 'text', editable: canEdit, w: '22rem', ph: '—' },
@@ -149,12 +151,13 @@ export function clientsPage({ user }) {
   let table = null, lastSig = '';
   const inRange = c => { const [t0, t1] = bounds(CS); return c.created >= t0 && c.created <= t1; };
   const ranged = () => store.list.filter(inRange);
-  const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fTag || (c.tags || []).includes(fTag)) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
+  const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fTag || (c.tags || []).includes(fTag)) && (!fTemp || temperature(c)?.k === fTemp) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
     const mine = ranged(), moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
     const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus ? '.on' : ''), { onclick: () => { fStatus = ''; draw(); } }, C.all + ' ' + mine.length),
       ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
+      h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const sIn = h('input.numin.dt-s', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });
@@ -170,7 +173,7 @@ export function clientsPage({ user }) {
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...[h('div.sub', {}, C.intro), bar, trange, charts, alerts, tabs, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean));
+    root.replaceChildren(...[h('div.sub', {}, C.intro + ' ' + R.tempIntro), bar, trange, charts, alerts, tabs, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
@@ -178,7 +181,7 @@ export function clientsPage({ user }) {
   function board(rows) {
     const card = c => { const late = isOverdue(c), d = h('div.kcard' + (late ? '.late' : ''), { draggable: canEdit(c) ? 'true' : 'false', ondragstart: e => { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; d.classList.add('drag'); }, ondragend: () => d.classList.remove('drag') },
         h('b', {}, c.name || c.phone), c.phone ? h('small', { dir: 'ltr' }, c.phone) : null,
-        h('div.kmeta', {}, c.unit ? h('span.uchip.sm', { style: { '--sc': stColor(db.units[c.unit]?.status) } }, c.unit) : null, c.follow ? h('span.kfollow', {}, fmtDate(c.follow)) : null, c.status === 'notint' && c.lost ? h('span.tag', {}, R.lost[c.lost] || '') : null, ...(c.tags || []).map(t => h('span.tag', {}, t))),
+        h('div.kmeta', {}, c.unit ? h('span.uchip.sm', { style: { '--sc': stColor(db.units[c.unit]?.status) } }, c.unit) : null, c.follow ? h('span.kfollow', {}, fmtDate(c.follow)) : null, tempPill(c), c.status === 'notint' && c.lost ? h('span.tag', {}, R.lost[c.lost] || '') : null, ...(c.tags || []).map(t => h('span.tag', {}, t))),
         canEdit(c) ? h('select.dsel.sm.kmove', { 'aria-label': R.moveTo, onchange: e => changeStatus(c, e.target.value) }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k]))) : null,
         h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, h('button.pill.sm', { onclick: () => clientCard(c) }, C.timeline))); return d; };
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
