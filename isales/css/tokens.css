@@ -14,26 +14,14 @@
   --text-hi:#fff; --on-gold:#1a2034; --danger-text:#ff9a9a; --glow-a:rgba(84,112,186,.16); --map-f:saturate(.7) brightness(.55) contrast(1.1); --map-v:rgba(20,27,46,.35); --plan-sh:rgba(0,0,0,.5);
   color-scheme:dark; --mark:#9CC8F2;
   --unit-idle:.22; --unit-match:.5; --unit-selected:1;
+  /* the only three text sizes of the tool and the dashboard: small (hints, buttons), body (reading), heading */
+  --fs-s:max(1.3rem,12px); --fs-b:max(1.5rem,14px); --fs-h:max(1.9rem,17px);
   --r-panel:2rem; --r-btn:1.2rem; --r-nav:2.2rem;
   --font-ui:'Alexandria','Segoe UI',system-ui,sans-serif; --font-display:'Marcellus',serif;
   --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;
 }
 
-/* Theme 2: gold (warm brown glass + orange-gold accent, from the reference photos) */
-:root[data-theme=gold]{
-  --bg-top:#3B2A1B; --bg-bottom:#1F1510;
-  --panel:rgba(40,28,19,.93); --panel-solid:#2A1E14; --panel-border:rgba(255,226,180,.2);
-  --card:#35261A; --line:rgba(255,226,180,.16);
-  --btn:#3C2B1D; --btn-border:rgba(255,226,180,.32); --primary:#A8691C;
-  --nav-bg:rgba(32,22,15,.93); --nav-active:#4A3321;
-  --text:#F6ECDD; --text-2:#C3AE93; --text-3:#9B8870; --silver:#D4BFA0;
-  --gold:#F2A63B; --gold-dark:#C98622; --teal:#6FCDB4;
-  --ov:255,226,180; --chrome:32,22,15; --shd:6,3,0; --gold-rgb:242,166,59; --glass:46,31,20;
-  --sa:#3A2A1C; --sb:#33241A; --sc:#2D2016; --sd:#35261A; --se:#40301F; --sf:#2A1E14; --page:#1A110C;
-  --on-gold:#2A1A06; --danger-text:#FFA58F; --glow-a:rgba(242,166,59,.14);
-  --map-f:sepia(.35) saturate(.8) brightness(.58) contrast(1.1); --map-v:rgba(40,24,10,.35); --plan-sh:rgba(10,4,0,.55);
-}
-/* Theme 3: light (white) */
+/* Theme 2: light (white) */
 :root[data-theme=light]{
   --bg-top:#F6F7FB; --bg-bottom:#E6EAF2;
   --panel:rgba(255,255,255,.95); --panel-solid:#FFFFFF; --panel-border:rgba(25,35,70,.16);
@@ -55,3 +43,9 @@
 }
 
 :root[data-theme=light] .letters button{color:var(--text)}
+
+/* Light theme: the home-page feature cards stay light (not dark glass) */
+:root[data-theme=light] .home .sc{background:rgba(255,255,255,.86);border-color:rgba(25,35,70,.16);box-shadow:0 .6rem 1.8rem rgba(20,30,60,.18)}
+:root[data-theme=light] .home .sc b{color:#1B2236}
+:root[data-theme=light] .home .sc span{color:#4E5870}
+:root[data-theme=light] .home .sc .ic svg{color:#8F6410}

@@ -4,8 +4,8 @@ import { getLang } from '../i18n.js';
 import { THEMES, getTheme, setTheme } from '../theme.js';
 
 const L = {
-  ar: { btn: 'المظهر', title: 'اختر المظهر', dark: 'داكن', gold: 'ذهبي', light: 'أبيض' },
-  en: { btn: 'Theme', title: 'Choose a theme', dark: 'Dark', gold: 'Gold', light: 'White' },
+  ar: { btn: 'المظهر', title: 'اختر المظهر', dark: 'داكن', light: 'أبيض' },
+  en: { btn: 'Theme', title: 'Choose a theme', dark: 'Dark', light: 'White' },
 };
 /** Bottom-corner button that opens a small menu to switch the colour theme. */
 export function themeButton() {

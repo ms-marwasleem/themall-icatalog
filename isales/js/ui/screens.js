@@ -17,6 +17,18 @@ const legend = () => h('div.legend', {}, ['available', 'reserved', 'sold'].map(k
 const lettersEl = (active, onPick, enabled = FLOORS()) => h('div.letters', {}, ['R', ...(FLOORS().includes('2') ? [] : ['2']), ...[...FLOORS()].reverse(), 'P'].map(c =>
   h('button' + (active.includes(c) ? '.on' : ''), { disabled: !FLOORS().includes(c) || !enabled.includes(c), onclick: () => onPick(c) }, c)));
 
+/** Phone portrait: a grab bar at the top of the data panel. Drag up = the panel grows over the plan; drag down (or tap) = back to its place. */
+function panelGrab(panel, content) {
+  const grab = h('div.pgrab', { role: 'button', 'aria-label': t().panelGrow }, h('i'));
+  let y0 = null;
+  const setXp = on => { content.classList.toggle('xp', on); grab.setAttribute('aria-expanded', String(on)); };
+  grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointerup', e => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; setXp(Math.abs(d) < 8 ? !content.classList.contains('xp') : d < 0); });
+  grab.addEventListener('pointercancel', () => { y0 = null; });
+  const ensure = () => { if (panel.firstChild !== grab) panel.prepend(grab); };
+  new MutationObserver(ensure).observe(panel, { childList: true }); ensure();
+}
+
 /* ---------------- HOME ---------------- */
 export function home(content) {
   const T = t(), P = data.project; let i = 0;
@@ -60,7 +72,7 @@ const lmName = l => l.name?.[getLang()] || l.name?.ar || '';
 export function location(content) {
   const P = data.project, T = t(); let sel = null;
   const stage = h('div.loc'), panel = h('div.panel');
-  content.classList.add('with-panel', 'locscreen'); content.append(h('div.screen-wrap', {}, panel, h('div'), stage));
+  content.classList.add('with-panel', 'locscreen'); content.append(h('div.screen-wrap', {}, panel, h('div'), stage)); panelGrab(panel, content);
   content.children[0].children[1].className = 'letters'; content.children[0].children[1].style.visibility = 'hidden';
   function draw() {
     const pin = P.mapPin, lm = P.landmarks.find(l => l.id === sel);
@@ -87,7 +99,7 @@ export function floors(content) {
   content.classList.add('with-panel', 'floors');
   const plan = {}; let sig = '';
   const planWrap = h('div.plan-wrap'), filters = h('div.filters'), stage = h('div.stage.fl', {}, filters, planWrap), panel = h('div.panel'); let letters = h('div');
-  content.append(h('div.screen-wrap', {}, panel, letters, stage));
+  content.append(h('div.screen-wrap', {}, panel, letters, stage)); panelGrab(panel, content);
   const match = u => (!state.fstatus || effStatus(u) === state.fstatus) && (!state.fact || u.acts.includes(state.fact));
   const toggle = (k, v) => set({ [k]: state[k] === v ? null : v, selected: null, panel: 'floor' });
   function drawFilters(us) {
@@ -123,7 +135,7 @@ export function calc(content) {
   const stage = h('div.stage.cst'), panel = h('div.panel'), rail = h('div.rail'); const tilesEl = h('div.tiles'), tbox = h('div.tbox');
   let showTable = false;
   stage.append(tbox, tilesEl);
-  content.append(h('div.screen-wrap', {}, panel, rail, stage));
+  content.append(h('div.screen-wrap', {}, panel, rail, stage)); panelGrab(panel, content);
   const results = () => filterUnits(data.units, F, data.project.plans.filter(p => F.years == null || p.years === F.years));
   const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
   const fmtM = v => millions(v);

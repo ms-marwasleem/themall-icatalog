@@ -20,7 +20,7 @@ function shell() {
   const badge = h('span.badge', {}, String(state.shortlist.length));
   badge.hidden = !state.shortlist.length;
   const top = h('div.topbar', {}, h('div.brand', {}, h('div.proj', {}, data.project.name)),
-    h('div.tools', {}, h('button.tbtn.star' + (state.shortlist.length ? '.has' : ''), { onclick: openShortlist, html: icon('star') }, badge), h('button.tbtn' + (state.route === 'account' ? '.on' : ''), { onclick: () => go('account'), html: icon('user') })));
+    h('div.tools', {}, h('button.tbtn.star' + (state.shortlist.length ? '.has' : ''), { onclick: openShortlist, html: icon('star') }, badge), state.route === 'account' ? h('button.tbtn.back', { title: T.toolBack, 'aria-label': T.toolBack, onclick: () => go(prevRoute), html: icon('back') }) : h('button.tbtn', { onclick: () => go('account'), html: icon('user') })));
   const content = h('div.content');
   const nav = h('nav.nav', {}, NAV.map(([k, ic]) => h('button' + (state.route === k ? '.active' : ''), { onclick: () => go(k), html: icon(ic) + `<span>${T[k]}</span>` })));
   const foot = h('div.bottom', {}, h('a.logo-s', { href: '#', title: 'iSALES', html: '<i>i</i>SALES' }), nav,
@@ -35,7 +35,8 @@ function askReset() {
     h('div.btn-row', {}, h('button.btn', { onclick: close }, T.cancel), h('button.btn.primary', { onclick: () => { close(); resetSession(); mounted = null; render(); } }, T.resetOk))));
   document.body.append(bg);
 }
-function go(route) { slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
+let prevRoute = 'home';
+function go(route) { if (state.route !== 'account') prevRoute = state.route; slClose?.(); set({ route, showShortlist: false, selected: route === state.route ? state.selected : null, panel: 'floor' }); }
 let slClose = null;
 document.addEventListener('isales:editcustom', ev => { const u = data.units[ev.detail]; if (!u) return; slClose?.(); set({ route: 'floors', floor: u.floor, selected: ev.detail, panel: 'price', cpOpen: true, cpScroll: true, showShortlist: false, fstatus: null, fact: null }); });
 /** Portrait phone: the shortlist opens as a full-page popup (X or tap outside closes it). */
