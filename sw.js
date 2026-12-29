@@ -48,6 +48,8 @@ const PRECACHE_ASSETS = [
     './assets/images/DeveloperPageImage.webp',
     './assets/images/Developer-Icon-blue.webp',
     './assets/images/Mall-Location-Map.webp',
+    './assets/images/dash-map.webp',
+    './dash-pages.js',
     './assets/images/developer-location-map.webp',
     './assets/images/Mall_images/1.webp',
     './assets/images/Mall_images/2.webp',
