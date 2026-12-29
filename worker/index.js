@@ -721,15 +721,14 @@ function fromDashboard(base, sales, ws = 'r') {
 let icCache = { key: '', body: '', etag: '' };
 async function icatalogGet(req, env) {
   // Same answer for every visitor until the data changes: look only at the revisions (3 rows), rebuild only when one moved, and answer 304 when the page already has this version.
-  const { results: rv } = await env.DB.prepare("SELECT k, rev FROM kv WHERE k IN ('icatalog', 'isales', 'isales_t')").all();
-  const rev = Object.fromEntries(rv.map(r => [r.k, r.rev])), key = `${rev.icatalog ?? 'x'}|${rev.isales ?? 'x'}|${rev.isales_t ?? 'x'}`;
+  const { results: rv } = await env.DB.prepare("SELECT k, rev FROM kv WHERE k IN ('icatalog', 'isales')").all();
+  const rev = Object.fromEntries(rv.map(r => [r.k, r.rev])), key = `${rev.icatalog ?? 'x'}|${rev.isales ?? 'x'}`;
   if (icCache.key !== key) {
     let base = (await getKV(env, 'icatalog'))?.doc;
     if (!base) { const r = await env.ASSETS.fetch(new URL('/data.json', req.url)); if (!r.ok) return json({ error: 'No data found' }, 404); base = await r.json(); }
-    // the public catalog shows the TEST copy when there is one (what people trying the test accounts edit); otherwise the real data
-    const test = rev.isales_t != null ? await getKV(env, 'isales_t') : null;
-    const sales = test || await getKV(env, 'isales');
-    if (sales) base = fromDashboard(base, sales, test ? 't' : 'r');
+    // the public catalog always reads the company's REAL dashboard data (same document iSALES uses); the test workspace (demo accounts) is separate and never shown here
+    const sales = await getKV(env, 'isales');
+    if (sales) base = fromDashboard(base, sales, 'r');
     icCache = { key, body: JSON.stringify(base), etag: '"' + key + '"' };
   }
   const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'ETag': icCache.etag };
