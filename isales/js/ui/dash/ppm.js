@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { frame } from './layout.js';
 import { db, setPpm, can, ppmKey, ppmRows } from '../../data/db.js';
 import { dt } from './dt.js';
 import { dtable } from './table.js';
@@ -18,6 +19,5 @@ export function ppmPage({ user }) {
     ...P.plans.map(p => ({ key: 'p_' + p.id, label: title(p) + sub(p), type: 'num', unit: `${P.currency[lang === 'en' ? 'en' : 'ar']}/${lang === 'en' ? 'm²' : 'م²'}`, pid: p.id, w: '14rem', get: r => P.ppm[ppmKey(r.f, r.l.id, p.id)] ?? '', editable: () => true, cls: r => P.ppm[ppmKey(r.f, r.l.id, p.id)] ? '' : 'miss', sort: r => +P.ppm[ppmKey(r.f, r.l.id, p.id)] || 0 }))];
   const onEdit = (r, c, v) => { const x = setPpm(user, r.f, r.l.id, c.pid, isFinite(v) ? v : 0); return x.err ? x : { ok: true, toast: D.saved }; };
   const missing = rows().reduce((n, r) => n + P.plans.filter(p => !P.ppm[ppmKey(r.f, r.l.id, p.id)]).length, 0);
-  return h('div.cpage', {}, h('div.sub', {}, G.intro), missing ? h('div.warnline', {}, G.missing(missing)) : h('div.sub', {}, G.complete),
-    dtable({ cols, rows, searchKeys: ['label'], onEdit }));
+  return h('div.cpage', {}, ...frame(null, [h('div.sub', {}, G.intro), missing ? h('div.warnline', {}, G.missing(missing)) : h('div.sub', {}, G.complete)], [dtable({ cols, rows, searchKeys: ['label'], onEdit })]));
 }

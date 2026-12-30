@@ -501,6 +501,12 @@ html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
   .dash .adm-tabs>.pill{--tb-fs:max(1.3rem,12px);--tb-px:.9rem;gap:.4rem}
   .dash .adm-tabs,.dash .inner-tabs{gap:.3rem}
 }
+/* one page layout: title + filters outside, information inside one rectangle */
+.dsec>.sech,.cpage>.sech{margin:0}
+.dbox{gap:1.4rem}
+.dbox>.dt-bar:first-child{margin:0}
+.ibox{display:flex;flex-direction:column;gap:1.2rem}
+.kbox{display:flex;flex-direction:column}
 
 /* global search: magnifier at the end of the box, muted small placeholder */
 .gs-in{direction:inherit;text-align:start;padding-inline-end:3.8rem;-webkit-appearance:none;appearance:none}

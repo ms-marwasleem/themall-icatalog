@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { frame } from './layout.js';
 import { perm } from '../../core/permissions.js';
 import { isAdmin, userById, db } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
@@ -13,7 +14,7 @@ import { logClient } from '../../data/db.js';
 import { toast, notice } from '../dialog.js';
 import { phoneValid } from '../phone.js';
 import { phoneCell, confirmChange } from './phonecell.js';
-import { errMsg } from './dt.js';
+import { errMsg, dt } from './dt.js';
 import { whatsappUrl } from '../phone.js';
 
 const DAY = 864e5;
@@ -65,12 +66,12 @@ export function linksPage({ user }) {
     };
     const table = dtable({ cols, rows: () => rows, onEdit, count: n => String(n) });
     const pieOpt = { other: S.other, empty: S.empty };
-    root.replaceChildren(...[chips,
+    root.replaceChildren(...frame(dt().tabs.links, [chips], [
       h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, S.topSent), pie(top(sentU, 20), pieOpt)), h('div.card2', {}, h('h4', {}, S.topOpened), pie(top(openU, 20), pieOpt)),
         h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), pieOpt))),
       h('div.kpis', {}, cards.map(kpi)),
       all ? h('div.ctabs', {}, h('button.pill' + (fTab === 'quotes' ? '.on' : ''), { onclick: () => { fTab = 'quotes'; draw(cache); } }, S.quotes), h('button.pill' + (fTab === 'emps' ? '.on' : ''), { onclick: () => { fTab = 'emps'; draw(cache); } }, S.byEmp)) : h('h4.sech', {}, S.quotes),
-      ...(all && fTab === 'emps' ? [empTable] : [table, fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null]), h('div.sub.dim', {}, S.expiry)].filter(Boolean));
+      ...(all && fTab === 'emps' ? [empTable] : [table, fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null]), h('div.sub.dim', {}, S.expiry)].filter(Boolean)));
   };
   (async () => { if (cache) draw(cache); const r = await listShares(); if (r.shares) { cache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(cache)); } catch { /* full */ } draw(cache); } else if (!cache) root.replaceChildren(h('div.sub.dim', {}, S.fail)); })();
   return root;

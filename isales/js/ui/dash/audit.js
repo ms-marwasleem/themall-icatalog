@@ -30,18 +30,18 @@ const visibleTo = user => a => isAdmin(user) || a.by === user.id || userById(a.b
 const peopleFor = user => db.users.filter(u => !u.superAdmin || u.id === user.id).filter(u => isAdmin(user) || u.id === user.id || u.role === 'rep');
 
 /** Quote statistics (when quotes were sent, which unit types, locations, floors and units were requested most). Shown on the overview page. */
-const QS = mkPeriod('all');
-export function quoteStats({ user, redraw }) {
+export const QS = mkPeriod('all');
+export function quoteStats({ user, redraw, lead, title }) {
   const D = dt(), A = D.au, T = t(), en = getLang() === 'en', [since, until] = bounds(QS);
   const qs = db.audit.filter(a => visibleTo(user)(a) && a.at >= since && a.at <= until && (!QS.emp || a.by === QS.emp) && a.action === 'quote.send' && a.detail?.units), units = qs.flatMap(q => q.detail.units);
   const tally = fn => { const m = new Map(); for (const u of units) for (const k of fn(u)) if (k) m.set(k, (m.get(k) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
   const byDay = (() => { const m = new Map(); for (const q of qs) m.set(dayKey(q.at), (m.get(dayKey(q.at)) || 0) + 1); return [...m].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14).reverse(); })();
   const chips = periodFilter(QS, redraw, { emps: peopleFor(user) });
   const PO = { other: X().qt.other, empty: A.noQuotes }, dl = k => { const [y, m, d] = k.split('-').map(Number); return fmtDate(new Date(y, m - 1, d)); };
-  return h('div.cpage', {}, h('h4.sech', {}, A.stats), chips,
+  return h('div.cpage.dsec', {}, h('h4.sech', {}, title || A.stats), chips, h('div.card2.dbox', {}, lead || null,
     h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, A.byDay), pie(byDay.map(([k, n]) => [dl(k), n]), PO)), h('div.card2', {}, h('h4', {}, A.byAct), pie(tally(u => u.acts).map(([k, n]) => [T.actNames[k] || k, n]), PO)),
       h('div.card2', {}, h('h4', {}, A.byLoc), pie(tally(u => [en ? u.locEn : u.locAr]), PO)), h('div.card2', {}, h('h4', {}, A.byFloor), pie(tally(u => [u.floor]).map(([k, n]) => [T.floorNames[k] || k, n]), PO)),
-      h('div.card2', {}, h('h4', {}, A.topUnits), pie(tally(u => [u.code]), PO))));
+      h('div.card2', {}, h('h4', {}, A.topUnits), pie(tally(u => [u.code]), PO)))));
 }
 
 /** Employee log: one movement table with period + employee filters. Quote statistics live on the overview page. */

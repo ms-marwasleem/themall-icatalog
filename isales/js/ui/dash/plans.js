@@ -24,10 +24,10 @@ export function plansPage({ user, redraw }) {
   const card = (p, i, list) => {
     const isDef = db.project.defaultPlanId === p.id, restPct = p.kind === 'cash' ? 0 : Math.round((100 - p.down - planPayTotalPct(p)) * 100) / 100;
     return h('div.plcard' + (isDef ? '.on' : ''), {},
-      h('div.plh', {}, h('b', {}, title(p)), h('span.sub', {}, p.kind === 'cash' ? P.cash : P.inst), isDef ? h('span.pill.on.sm', {}, P.def + ' ✓') : null, h('span.grow'),
+      h('div.plh', {}, h('b', {}, title(p)), h('span.sub', {}, p.kind === 'cash' ? P.cash : P.inst), isDef ? h('span.pill.on.sm', {}, P.def + ' ✓') : null, h('div.acts.end.plact', {},
         h('button.pill.sm', { disabled: i === 0, onclick: () => { movePlan(user, p.id, -1); } }, '▲'), h('button.pill.sm', { disabled: i === list.length - 1, onclick: () => { movePlan(user, p.id, 1); } }, '▼'),
         admin && !isDef ? h('button.pill.sm', { onclick: () => { setDefaultPlan(user, p.id); toast(D.saved); } }, P.makeDef) : null,
-        h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg, D.delete)) return; const r = deletePlan(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, D.delete)),
+        h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg, D.delete)) return; const r = deletePlan(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, D.delete))),
       p.kind === 'cash' ? h('div.sub', {}, P.cashNote)
         : h('div.plbody', {}, fld(P.years, numIn(p.years, v => save(p, c => c.years = Math.round(v)))), fld(P.down, numIn(p.down, v => save(p, c => c.down = v), { suffix: '%' })),
           fld(P.freq, selIn(p.freq, FREQ.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.freq = v); redraw(); return r; }))),

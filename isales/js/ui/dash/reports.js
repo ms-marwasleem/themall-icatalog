@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { frame } from './layout.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, listPriceOf, locName } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
@@ -213,8 +214,8 @@ export function reportsPage({ user }) {
         else download(await toPdf(rep), `iSALES-report-${stamp}.pdf`);
       } catch (e) { console.error(e); toast(T.fail, true); }
     };
-    root.replaceChildren(h('div.sub', {}, T.intro), h('div.sub.dim', {}, all ? T.scopeAll : T.scopeOwn), h('div.card2', {}, periods), ...cards,
-      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), ...(perm(user, 'exportData') ? [h('button.btn', { onclick: () => go('pdf') }, T.pdf), h('button.btn', { onclick: () => go('xls') }, T.xls)] : [])), preview);
+    root.replaceChildren(...frame(dt().tabs.reports, [h('div.sub', {}, T.intro), h('div.sub.dim', {}, all ? T.scopeAll : T.scopeOwn), periods], [...cards,
+      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), ...(perm(user, 'exportData') ? [h('button.btn', { onclick: () => go('pdf') }, T.pdf), h('button.btn', { onclick: () => go('xls') }, T.xls)] : [])), preview]));
   };
   const renderPrev = rep => preview.replaceChildren(h('div.card2', {}, h('h4', {}, `${T.rTitle} · ${rep.meta.period}`), h('div.sub.dim', {}, `${T.emp}: ${rep.meta.who} · ${T.created}: ${fmtDate(rep.meta.at, true)}`)),
     ...rep.sections.map(s => h('div.card2', {}, h('h4', {}, s.title), ...s.blocks.map(b => h('div.rp-blk', {}, h('h5', {}, b.title, b.snap ? h('small.dim', {}, ' · ' + T.snapshot) : null),

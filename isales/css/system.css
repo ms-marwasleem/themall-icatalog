@@ -80,3 +80,14 @@ table.dt th{background:var(--sa);z-index:4}
   .pfilter .pf-t{font-size:var(--fs-s)}
 }
 @media not all and (orientation:portrait) and (max-width:599px){.acc-tools{display:none}}
+
+/* ---------- 9. toolbar row (mandatory alignment rule, see STYLE.md) ----------
+   Information, filters, dropdowns, search and the start of every sentence sit at the START of the row (right in Arabic);
+   every ACTION (.btn, .acts group) sits at the END of the row (left in Arabic), on the same line as the information when there is room. */
+.dt-bar,.dbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:1rem}
+.dt-bar.cbar,.dt-bar:has(>.sub){justify-content:flex-start}
+.dt-bar>.sub,.dbar>.sub{flex:1 1 14rem;min-width:0}
+.dt-bar>:is(.btn,.acts),.dbar>:is(.btn,.acts){order:90;flex:none;margin-inline-start:0}
+.dt-bar>:is(.btn,.acts):not(:is(.btn,.acts)~*),.dbar>:is(.btn,.acts):not(:is(.btn,.acts)~*){margin-inline-start:auto}
+.acts.end,.rp-go{justify-content:flex-end}   /* a stand-alone group of actions sits at the END of its row */
+.plh>.acts.end{margin-inline-start:auto;flex:0 1 auto}
