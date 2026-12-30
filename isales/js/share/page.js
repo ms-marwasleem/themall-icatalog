@@ -61,10 +61,10 @@ function thumbFor(u) {
 
 function planWrap(u) {
   const T = S(), side = now.project.plan?.frontSide || 'bottom', opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[side], vert = side === 'left' || side === 'right';
-  const front = h('span.tg', {}, arrowSvg(side), T.front), back = h('span.tg.bk', {}, arrowSvg(opp), T.back);
+  const back = h('span.tg.bk', {}, arrowSvg(opp), T.back); // the blue "mall front" pill was removed on request; only the grey back pill stays
   const img = h('img', { 'data-th': u.code, alt: u.code, src: thumbFor(u) || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
-  const first = side === 'top' || side === 'left' ? front : back, last = first === front ? back : front;
-  return h('div.pw' + (vert ? '.v' : ''), {}, first, img, last);
+  const frontFirst = side === 'top' || side === 'left', gap = () => h('span');
+  return h('div.pw' + (vert ? '.v' : ''), {}, ...(frontFirst ? (vert ? [gap()] : []) : [back]), img, ...(frontFirst ? [back] : (vert ? [gap()] : [])));
 }
 
 function render() {
