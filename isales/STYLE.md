@@ -31,3 +31,8 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 2. Scroll only where the content needs it: vertical panels use `overflow-x:hidden; touch-action:pan-y`; tables scroll in both directions.
 3. Sticky table headers must have an opaque background and a z-index above the rows.
 4. UI wording: formal Arabic (فصحى), addressed to a male user.
+
+## Dashboard structure (2026-12-30)
+- Four sections with inner tabs (max 5 each): نظرة عامة، CRM (العملاء، المهام، عروض الأسعار، طلبات الكتالوج، إحصائيات التحويل)، المشروع (الوحدات، مراحل الطرح، الخطط وأسعار المتر، مواقع الوحدات، المشروع)، الفريق والإدارة (الموظفون، التقارير، الإعدادات). Groups live in `js/ui/dash/index.js` (`GROUPS`); a section or tab the user has no permission for is hidden.
+- Table cells are never open boxes: a pen opens the editor with ✓ / ✗ (`penCell` in `dash/table.js`, `penField` in `dash/phonecell.js`). Sensitive changes ask «من X إلى Y» first; after saving a toast «تم الحفظ» with «تراجع» appears.
+- Message templates: defaults by the admin (Settings tab), personal copy per user (`user.tpl`, edited in «حسابي»); logic in `js/core/templates.js`.

@@ -10,6 +10,7 @@ import { createShare, setShareChannel, flush, api } from '../sync.js';
 import { choiceDlg, notice } from './dialog.js';
 import { norm } from '../core/text.js';
 import { effStatus } from '../data/db.js';
+import { quoteTpl, fillQuote } from '../core/templates.js';
 import { whatsappUrl, phoneValid, emailValid, digits, cleanPhoneInput, cleanEmailInput } from './phone.js';
 
 const rowsData = () => state.shortlist.map(it => { const u = data.units[it.code]; return { u, ents: orderedPicks(plansOf(it.code)).map(e => entryInfo(u, e)) }; });
@@ -86,15 +87,16 @@ export function openComparison() {
       else if (r.err) toast(T.linkFail);
       else {
         const body = T.shareMsg(name, rows.length, r.url, data.user?.name || ''), text = client.name ? T.cHello(client.name) + '\n' + body.split('\n').slice(1).join('\n') : body;
+        const cnt = rows.length + ' ' + (en ? (rows.length === 1 ? 'unit' : 'units') : (rows.length >= 3 && rows.length <= 10 ? 'وحدات' : 'وحدة')), cust = k => { const q = quoteTpl(data.user, k, getLang()); return q ? fillQuote(q, { name: client.name || '', project: name, count: cnt, link: r.url, employee: data.user?.name || '' }) : null; }, textWa = cust('wa') || text, textMail = cust('mail') || text;
         if (r.dup?.owner) notice(T.dupTitle, T.cDup(r.dup.name || '—', r.dup.owner));
         const done = ch => { setShareChannel(r.id, ch); logQuote(data.user, rows.map(x => x.u), ch === 'mail' ? 'mail' : 'share'); };
         choiceDlg(T.shareVia, [
           { label: 'WhatsApp', value: 'wa', cls: 'primary' }, { label: 'Email', value: 'mail' },
           ...(navigator.share ? [{ label: T.viaOther, value: 'other' }] : []), { label: T.copyLink, value: 'copy' }], v => {
           done(v);
-          if (v === 'wa') window.open(client.phone ? whatsappUrl(client.phone, text) : 'https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-          else if (v === 'mail') location.href = `mailto:${encodeURIComponent(client.email || '')}?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(text)}`;
-          else if (v === 'other') navigator.share({ title: msg, text }).catch(() => {});
+          if (v === 'wa') window.open(client.phone ? whatsappUrl(client.phone, textWa) : 'https://wa.me/?text=' + encodeURIComponent(textWa), '_blank');
+          else if (v === 'mail') location.href = `mailto:${encodeURIComponent(client.email || '')}?subject=${encodeURIComponent(msg)}&body=${encodeURIComponent(textMail)}`;
+          else if (v === 'other') navigator.share({ title: msg, text: textWa }).catch(() => {});
           else navigator.clipboard?.writeText(r.url).then(() => toast(T.linkCopied), () => prompt('', r.url));
         });
       }

@@ -2,6 +2,7 @@ import { h } from '../dom.js';
 import { updateProfile, isAdmin, requestEmailChange, confirmEmailChange, changePassword, requestPasswordReset, completePasswordReset } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { formDlg, notice, toast } from '../dialog.js';
+import { templatesCard } from './templates.js';
 
 /** Own account: username/name, email (confirmed on the CURRENT email), password (confirmed with the old one). Same page for admin and employees. */
 export function profile({ user, redraw }) {
@@ -25,5 +26,5 @@ export function profile({ user, redraw }) {
   return h('div.cpage', {}, h('div.card2', {}, h('h4', {}, F.title),
     row(F.name, user.name, isAdmin(user) ? h('button.pill.sm', { onclick: nameSave }, D.edit) : null), row(F.username, user.username, h('button.pill.sm', { onclick: infoSave }, D.edit)),
     row(F.email, user.email || F.emailNone, h('button.pill.sm', { onclick: emailFlow }, user.email ? F.changeEmail : F.addEmail)), h('div.sub.dim', {}, F.emailWhy)),
-    h('div.card2', {}, h('h4', {}, F.pw), h('button.pill', { onclick: pwFlow }, F.changePw)));
+    h('div.card2', {}, h('h4', {}, F.pw), h('button.pill', { onclick: pwFlow }, F.changePw)), templatesCard({ user, scope: 'mine', redraw }));
 }

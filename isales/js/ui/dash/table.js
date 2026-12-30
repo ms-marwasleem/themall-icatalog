@@ -1,6 +1,19 @@
 import { h } from '../dom.js';
 import { dt, errMsg } from './dt.js';
 import { toast } from '../dialog.js';
+
+/** Pencil icon: a cell is never an open box. The pencil opens the editor with ✓ (save) and ✗ (cancel); nothing is saved on blur. */
+export const PEN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+/**
+ * Builds a pen-edited cell: `view` is a list of nodes shown normally; `editor()` returns {node, get(), focus()}; `save(value)` is called by ✓.
+ */
+export function penCell(T, view, editor, save) {
+  const D = dt(), td = h(T);
+  const show = () => td.replaceChildren(h('div.pv', {}, h('span.pvv', {}, ...view), h('button.pen', { type: 'button', title: D.edit, 'aria-label': D.edit, html: PEN, onclick: start })));
+  const start = () => { const ed = editor(), ok = h('button.pe-ok', { type: 'button', title: D.save, 'aria-label': D.save, onclick: () => save(ed.get()) }, '✓'), no = h('button.pe-no', { type: 'button', title: D.cancel, 'aria-label': D.cancel, onclick: show }, '✗');
+    td.replaceChildren(h('div.pe', {}, ed.node, ok, no)); ed.onKey = e => { if (e.key === 'Escape') show(); }; ed.focus?.(); };
+  show(); return td;
+}
 import { norm, latinDigits } from '../../core/text.js';
 
 /**
@@ -8,7 +21,7 @@ import { norm, latinDigits } from '../../core/text.js';
  * cols: [{key,label,type:'ro'|'text'|'num'|'select'|'node', get(row), render(row), options(row), editable(row), sort(row), w}]
  * onEdit(row, col, value) -> {err}|{ok}|undefined   (an error reverts the cell and shows a message)
  */
-export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, count, filters = true, stickyLast = false }) {
+export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, count, filters = true, stickyLast = false, initial }) {
   let sk = null, sd = 1; const cf = {};
   const D = dt(), head = h('thead'), hrow = h('tr'), body = h('tbody'), info = h('span.dt-n');
   const search = null;
@@ -16,17 +29,19 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
   const wrap = h('div.dt-wrap', {}, h('table.dt' + (stickyLast ? '.sl' : ''), {}, head, body));
   const root = h('div.dtable', {}, h('div.dt-bar', {}, search, info, toolbar || null), wrap);
   const val = (r, c) => c.get ? c.get(r) : r[c.key];
-  const commit = async (r, c, v) => { const res = await onEdit(r, c, v); if (res?.err) toast(errMsg(res.err), true); else if (res?.ok && res.toast) toast(res.toast); draw(); };
+  const commit = async (r, c, v) => { const old = val(r, c), res = await onEdit(r, c, v);
+    if (res?.err) toast(errMsg(res.err), true); else if (res?.ok && res.toast) toast(res.toast);
+    else if (String(val(r, c) ?? '') === String(v ?? '') && String(old ?? '') !== String(v ?? '')) toast(D.saved, false, { label: D.undo, fn: async () => { const u = await onEdit(r, c, old); if (u?.err) toast(errMsg(u.err), true); draw(); } });
+    draw(); };
   function cell(r, c) {
     const edit = c.editable ? c.editable(r) : false, v = val(r, c), k = c.cls ? c.cls(r) : '', T = 'td' + (k ? '.' + k : '');
     if (c.type === 'node' || c.render) return h(T, {}, c.render(r));
     const uni = c.unit && v != null && v !== '' ? h('span.dunit', {}, c.unit) : null; // unit shown beside the number (م² for areas, م for lengths)
     if (!edit || c.type === 'ro') return h(T + '.ro', {}, v == null || v === '' ? '—' : String(v), uni, c.note?.(r) ? h('span.dnote', {}, c.note(r)) : null);
-    if (c.type === 'select') return h(T, {}, c.note?.(r) ? h('span.dnote.top', {}, c.note(r)) : null, h('select.dsel.dc', { onchange: e => commit(r, c, e.target.value) }, c.options(r).map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))));
-    const inp = h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.type === 'num' ? 'decimal' : null, value: v ?? '', placeholder: c.ph || '', autocomplete: 'off', dir: c.dir || null });
-    inp.addEventListener('change', () => commit(r, c, c.type === 'num' ? parseFloat(latinDigits(inp.value).replace(',', '.')) : inp.value));
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
-    return h(T, {}, uni ? h('div.dcu', {}, inp, h('span.dunit', {}, c.unit)) : inp);
+    if (c.type === 'select') { const opts = c.options(r), cur = opts.find(o => String(o.value) === String(v));
+      return penCell(T, [c.note?.(r) ? h('span.dnote.top', {}, c.note(r)) : null, h('span', {}, cur ? cur.label : '—')], () => { const sel = h('select.dsel.dc', {}, opts.map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))); return { node: sel, get: () => sel.value, focus: () => sel.focus() }; }, nv => commit(r, c, nv)); }
+    return penCell(T, [h('span', { dir: c.dir || null, class: 'pvt' }, v == null || v === '' ? '—' : String(v)), uni], () => { const inp = h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.type === 'num' ? 'decimal' : null, value: v ?? '', placeholder: c.ph || '', autocomplete: 'off', dir: c.dir || null }), get = () => c.type === 'num' ? parseFloat(latinDigits(inp.value).replace(',', '.')) : inp.value;
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(r, c, get()); } else if (e.key === 'Escape') draw(); }); return { node: uni ? h('div.dcu', {}, inp, h('span.dunit', {}, c.unit)) : inp, get, focus: () => { inp.focus(); inp.select(); } }; }, nv => commit(r, c, nv));
   }
   /** Text a column is filtered on (what the cell shows). */
   const ftext = (r, c) => { const v = c.ftext ? c.ftext(r) : c.get ? c.get(r) : c.type === 'node' ? '' : r[c.key]; return v == null ? '' : String(v); };
@@ -56,6 +71,7 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
     return h('th', { style: c.w ? { minWidth: c.w } : null }, h('div.fh', {}, box, sortBtn));
   }
   const raw = {};
+  if (initial) for (const [k, v] of Object.entries(initial)) { cf[k] = norm(v); raw[k] = v; }
   hrow.replaceChildren(...cols.map(headCell));
   function drawBody() {
     let list = rows();

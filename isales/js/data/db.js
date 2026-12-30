@@ -387,6 +387,23 @@ export function saveWaTemplates(actor, list) {
   for (const x of list) { const name = String(x.name || '').trim(), text = String(x.text || '').trim(); if (!name || !text) return err('nameEmpty'); out.push({ id: x.id || uid('w'), name: name.slice(0, 60), text: text.slice(0, 1000) }); }
   db.project.waTemplates = out; log(actor, 'client.templates', 'templates'); commit(); return ok();
 }
+/** Company default wording of the quote message sent by WhatsApp ('wa') or e-mail ('mail'), per language; empty = the built-in text. */
+export function saveQuoteTpl(actor, kind, val) {
+  if (!isAdmin(actor)) return err('denied'); if (!['wa', 'mail'].includes(kind)) return err('badField');
+  const q = { ...(db.project.quoteTpl || {}) }, v = { ar: String(val?.ar || '').trim().slice(0, 1500), en: String(val?.en || '').trim().slice(0, 1500) };
+  if (v.ar || v.en) q[kind] = v; else delete q[kind]; db.project.quoteTpl = q; log(actor, 'client.templates', 'quote.' + kind); commit(); return ok();
+}
+/** The signed-in user's own message templates ({follow:[…]} WhatsApp follow-ups, {wa:{ar,en}} / {mail:{ar,en}} quote wording). null removes the personal copy and brings back the company default. */
+export function saveMyTemplates(user, patch) {
+  const u = db.users.find(x => x.id === user.id); if (!u) return err('nf'); const t = { ...(u.tpl || {}) };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v == null) { delete t[k]; continue; }
+    if (k === 'follow' && Array.isArray(v)) { const out = []; for (const x of v) { const name = String(x.name || '').trim(), text = String(x.text || '').trim(); if (!name || !text) return err('nameEmpty'); out.push({ id: x.id || uid('w'), name: name.slice(0, 60), text: text.slice(0, 1000) }); } t.follow = out; }
+    else if (k === 'wa' || k === 'mail') t[k] = v;
+    else return err('badField');
+  }
+  u.tpl = t; log(u, 'profile.templates', u.username); commit(); return ok();
+}
 /** Which client fields are mandatory on the send screen (name / phone / source / meeting); everything else stays optional. */
 export function saveClientRules(actor, keys) {
   if (!isAdmin(actor)) return err('denied'); const out = {};

@@ -294,8 +294,9 @@ async function shareCreate(req, env, actor, cur, ws) {
   // only the shared page expires: its content is wiped, the row (who/when/units/opens) stays forever for reports
   await env.DB.prepare("UPDATE shares SET data = '' WHERE expires < ? AND data != ''").bind(at).run();
   const id = newId(), exp = at + SHARE_DAYS * 864e5;
-  const cl = await upsertClient(env, actor, b.client, at, ws);
+  const cl = await upsertClient(env, actor, b.client ? { ...b.client, status: 'quoted' } : b.client, at, ws);
   if (cl.dup?.err) return json({ err: cl.dup.err }, 400);
+  if (cl.id && cl.existed) { try { const c = await clientRow(env, cl.id); if (c && ['new', 'interested'].includes(c.status)) { addEv(c, actor, 'auto', { to: 'quoted' }); c.status = 'quoted'; await saveClient(env, c); } } catch (e) {} }
   await env.DB.prepare('INSERT INTO shares (id, created, expires, uid, n, codes, ch, data, client_id, cname, cphone, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, at, exp, actor.id, items.length, codes.join(','), null, data, cl.id || null, cl.name || null, cl.phone || null, ws).run();
   return json({ ok: true, id, url: new URL('/s/' + id, req.url).href, expires: exp, client: cl.id ? { id: cl.id, name: cl.name } : null, dup: cl.dup || null });
 }
@@ -327,7 +328,7 @@ async function shareList(env, actor, ws, since = 0, hide = new Set()) {
 
 
 /* ---------- clients (follow-up) ---------- */
-const CL_STATUS = ['new', 'interested', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'], LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'], MEETS = ['', 'office', 'phone'];
+const CL_STATUS = ['new', 'interested', 'quoted', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'], LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'], MEETS = ['', 'office', 'phone'];
 /** Phone as a comparison key: digits only, leading 00 / country code 20 / 0 removed, so 010..., +2010... and 2010... are the same number. */
 const phoneKey = p => { let d = String(p || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('20') && d.length === 12) d = d.slice(2); if (d.startsWith('0')) d = d.slice(1); return d; };
 const phoneOk = p => { const k = phoneKey(p); return k.length >= 7 && k.length <= 15; };
@@ -351,7 +352,7 @@ const saveClient = (env, c) => { normContacts(c); return env.DB.prepare('UPDATE 
   .bind(c.phones, c.emails, c.pkeys, c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.tags || '[]', c.lost || '', c.pfl || '{}', c.id).run(); };
 /** Find or create the client typed on the send screen. A client is matched by ANY of his numbers or e-mails, whoever added him; a new number / e-mail of an existing client is added to his lists. Name is required, plus a number or an e-mail. */
 async function upsertClient(env, actor, inp, at, ws) {
-  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), email = cleanEmail(inp?.email), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '', source = clean(inp?.source, 40), origin = inp?.origin === 'catalog' ? 'catalog' : 'isales';
+  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), email = cleanEmail(inp?.email), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '', source = clean(inp?.source, 40), origin = inp?.origin === 'catalog' ? 'catalog' : 'isales', stage = CL_STATUS.includes(inp?.status) && inp.status !== 'notint' ? inp.status : 'new';
   if (!name && !phone && !email) return {};
   if (!name) return { dup: { err: 'nameEmpty' } };
   if (!phone && !email) return { dup: { err: 'contactEmpty' } };
@@ -362,9 +363,9 @@ async function upsertClient(env, actor, inp, at, ws) {
   if (!row && email) row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE ws = ? AND (lower(email) = ? OR emails LIKE ?)`).bind(ws, email, '%"' + email.replace(/[%_"]/g, '') + '"%').first();
   if (row) { let ch = false; if (phone && !lj(row.phones).some(x => phoneKey(x) === phoneKey(phone)) && phoneKey(row.phone) !== phoneKey(phone)) { row.phones = JSON.stringify([...lj(row.phones), phone]); ch = true; } if (email && !lj(row.emails).includes(email) && row.email !== email) { row.emails = JSON.stringify([...lj(row.emails), email]); ch = true; }
     if (!row.name) { row.name = name; ch = true; } if (meeting && meeting !== row.meeting) { row.meeting = meeting; ch = true; addEv(row, actor, 'meet', { to: meeting }); } if (source && !row.source) { row.source = source; ch = true; } if (ch) await saveClient(env, row); return { id: row.id, name: row.name, phone: row.phone, email: row.email, uid: row.uid, existed: true }; }
-  const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email, phones: '[]', emails: '[]', meeting, source, status: 'new', follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
+  const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email, phones: '[]', emails: '[]', meeting, source, status: stage, follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
   addEv(c, actor, 'created'); normContacts(c);
-  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'new\', NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1, ?)').bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, meeting, source, c.events, at, at, ws).run();
+  await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1, ?)').bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, meeting, source, stage, c.events, at, at, ws).run();
   if (origin === 'catalog') await env.DB.prepare("UPDATE clients SET origin = 'catalog' WHERE id = ?").bind(id).run();
   return { id, name, phone: c.phone, email: c.email };
 }
@@ -394,7 +395,7 @@ async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
     }
     if (!['reserved', 'sold'].includes(u.status)) continue;
     for (const c of results) {
-      const open = ['new', 'interested', 'viewing', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
+      const open = ['new', 'interested', 'quoted', 'viewing', 'negotiating'].includes(c.status), upSold = u.status === 'sold' && !['sold', 'notint'].includes(c.status);
       if (!(u.status === 'reserved' ? open : upSold)) continue;
       addEv(c, null, 'auto', { to: u.status, unit: code }); c.status = u.status; if (u.status === 'sold') c.sold_at = Date.now(); await saveClient(env, c);
     }
@@ -442,11 +443,12 @@ async function inquiryApi(req, env, actor, path, ws, doc) {
 /** Rows read from an Excel / CSV file (at most 300 per request): a row whose number or e-mail already belongs to a client is MERGED into him (new numbers / e-mails / tags are added, empty fields filled, nothing is overwritten); the others become new clients owned by the importer. */
 async function importClients(req, env, actor, ws, doc, allowed) {
   if (!allowed) return json({ err: 'denied' }, 403);
-  const b = await req.json().catch(() => ({})), rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300), out = { added: 0, merged: 0, skipped: 0, bad: [] }, srcIds = new Set((doc.project.clientSources || []).map(x => x.id));
+  const b = await req.json().catch(() => ({})), rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300), dflt = CL_STATUS.includes(b.stage) && b.stage !== 'notint' ? b.stage : 'new', out = { added: 0, merged: 0, skipped: 0, bad: [] }, srcIds = new Set((doc.project.clientSources || []).map(x => x.id));
   const nameBySrc = new Map((doc.project.clientSources || []).flatMap(x => [[String(x.ar).trim(), x.id], [String(x.en).trim().toLowerCase(), x.id]]));
   let i = 0;
   for (const r of rows) { i++;
     const name = clean(r.name, 120), phones = splitList(r.phones ?? r.phone), emails = splitList(r.emails ?? r.email).map(x => x.toLowerCase()), tags = cleanTags(r.tags), notes = clean(r.notes, 2000);
+    const st = CL_STATUS.includes(r.status) && r.status !== 'notint' ? r.status : dflt;
     const src = srcIds.has(r.source) ? r.source : nameBySrc.get(clean(r.source, 40).toLowerCase()) || nameBySrc.get(clean(r.source, 40)) || '';
     if (!name || (!phones.length && !emails.length)) { out.skipped++; out.bad.push(i); continue; }
     if (phones.some(x => !phoneOk(x)) || emails.some(x => !emailOk(x))) { out.skipped++; out.bad.push(i); continue; }
@@ -458,9 +460,9 @@ async function importClients(req, env, actor, ws, doc, allowed) {
       if (!row.phone) row.phone = ''; if (!row.source && src) row.source = src; if (notes && !row.notes.includes(notes)) row.notes = (row.notes ? row.notes + '\n' : '') + notes; const t = cleanTags([...lj(row.tags), ...tags]); row.tags = JSON.stringify(t);
       addEv(row, actor, 'import', {}); await saveClient(env, row); out.merged++; continue;
     }
-    const id = 'c' + newId(), at = Date.now(), c = { id, uid: actor.id, name, phone: '', email: '', phones: JSON.stringify(phones), emails: JSON.stringify(emails), pkeys: '', meeting: '', source: src, status: 'new', follow: null, notes, calls: 0, unit: '', events: '[]', sold_at: null, seen: 1, tags: JSON.stringify(tags), lost: '' };
+    const id = 'c' + newId(), at = Date.now(), c = { id, uid: actor.id, name, phone: '', email: '', phones: JSON.stringify(phones), emails: JSON.stringify(emails), pkeys: '', meeting: '', source: src, status: st, follow: null, notes, calls: 0, unit: '', events: '[]', sold_at: null, seen: 1, tags: JSON.stringify(tags), lost: '', status: st };
     normContacts(c); addEv(c, actor, 'created', { imp: 1 });
-    await env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, tags, lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'new', NULL, ?, 0, '', ?, ?, ?, NULL, 1, ?, ?, '')").bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, src, notes, c.events, at, at, ws, c.tags).run();
+    await env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, tags, lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL, ?, 0, '', ?, ?, ?, NULL, 1, ?, ?, '')").bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, src, st, notes, c.events, at, at, ws, c.tags).run();
     out.added++;
   }
   await bumpCs(env, ws); return json({ ok: true, ...out });
@@ -506,7 +508,7 @@ async function clientApi(req, env, actor, path, ws) {
     return json(r ? { found: true, name: r.name, source: r.source, meeting: r.meeting, phones: lj(r.phones), emails: lj(r.emails), mine: true, owner: name(r.uid) } : { found: false });
   }
   if (path === 'client' && req.method === 'POST') {
-    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, email: b.email, meeting: b.meeting, source: b.source }, Date.now(), ws);
+    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, email: b.email, meeting: b.meeting, source: b.source, status: b.status }, Date.now(), ws);
     if (r.dup) return json({ err: r.dup.err || 'phoneDup', dup: r.dup }, 409); if (!r.id) return json({ err: 'nameEmpty' }, 400);
     const c = await clientRow(env, r.id); { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
     return json({ ok: true, id: r.id });

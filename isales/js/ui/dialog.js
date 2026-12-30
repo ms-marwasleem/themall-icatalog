@@ -23,9 +23,10 @@ export function choiceDlg(title, options, onPick) {
 }
 
 /** Small toast message (auto-hides). */
-export function toast(msg, bad) {
-  const el = h('div.toast' + (bad ? '.bad' : ''), {}, msg); document.body.append(el);
-  setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3000);
+export function toast(msg, bad, action) {
+  const el = h('div.toast' + (bad ? '.bad' : '') + (action ? '.act' : ''), {}, msg); document.body.append(el);
+  if (action) el.append(h('button.toast-undo', { type: 'button', onclick: () => { el.remove(); action.fn(); } }, action.label));
+  const life = action ? 6000 : 2600; setTimeout(() => el.classList.add('out'), life); setTimeout(() => el.remove(), life + 400);
 }
 /**
  * Generic form dialog. fields: [{key,label,type:'text'|'password'|'number'|'select'|'checks'|'area'|'info', options:[{value,label}], value, hint, placeholder}]

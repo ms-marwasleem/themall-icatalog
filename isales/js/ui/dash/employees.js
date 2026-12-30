@@ -1,3 +1,4 @@
+import { takePreset } from './dashnav.js';
 import { h } from '../dom.js';
 import { db, addUser, updateUser, deleteUser, adminResetPassword, isAdmin, isSuper } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
@@ -44,7 +45,7 @@ function employeesTable({ user }) {
     { key: 'role', label: E.role, type: 'select', value: 'rep', options: ['rep', 'manager', 'admin'].map(r => ({ value: r, label: D.role[r] })) },
     { key: 'password', label: E.tempPw, hint: E.tempPwHint, value: genPw(), dir: 'ltr' }
   ], v => { const r = addUser(user, v); if (r.err) return errMsg(r.err); toast(E.created); }, { okLabel: D.add }) }, '+ ' + E.add);
-  return tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], stickyLast: true, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
+  return tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], stickyLast: true, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, initial: takePreset('employees'), onEdit, toolbar: addBtn, count: E.count });
 }
 
 import { conflictsBlock } from './approvals.js';

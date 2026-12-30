@@ -3,15 +3,26 @@ import { icon } from '../icons.js';
 import { ask } from '../dialog.js';
 import { whatsappUrl, phoneKey } from '../phone.js';
 import { X } from './strings.js';
+import { dt } from './dt.js';
+import { PEN } from './table.js';
+
+/** A number / e-mail shown as text with a pen; the pen opens the field with ✓ (save) and ✗ (cancel). Nothing is saved on blur. `open` starts in edit mode (a new entry). */
+function penField({ value, editable, placeholder, inputmode, valid, onSave, onCancel, open }) {
+  const D = dt(), box = h('div.pfield');
+  const view = () => box.replaceChildren(h('div.pv', {}, h('span.pvv', { dir: 'ltr' }, h('span.pvt', {}, value || '—')), editable ? h('button.pen', { type: 'button', title: D.edit, 'aria-label': D.edit, html: PEN, onclick: edit }) : null));
+  const edit = () => { const inp = h('input.dc', { type: 'text', value: value || '', placeholder: placeholder || '—', dir: 'ltr', autocomplete: 'off', inputmode: inputmode || null });
+    const done = async () => { const x = inp.value.trim(); if (x === (value || '')) { onCancel ? onCancel() : view(); return; } if (x && valid && !valid(x)) { onSave(null, true); return; } const r = await onSave(x); if (r === false) inp.focus(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'Escape') { onCancel ? onCancel() : view(); } });
+    box.replaceChildren(h('div.pe', {}, inp, h('button.pe-ok', { type: 'button', title: D.save, 'aria-label': D.save, onclick: done }, '✓'), h('button.pe-no', { type: 'button', title: D.cancel, 'aria-label': D.cancel, onclick: () => onCancel ? onCancel() : view() }, '✗'))); setTimeout(() => inp.focus(), 30); };
+  if (open) edit(); else view(); return box;
+}
 
 /** Ask "from X to Y?" before a client's name or phone changes. Resolves true when the user confirms. */
 export const confirmChange = (kind, who, from, to) => { const C = X().cl; return ask(kind === 'name' ? C.confName : C.confPhone, C.confMsg(kind === 'name' ? C.wName : C.wPhone, who || from || to, from, to), C.confOk); };
 
 /** Phone cell: the number as an editable field with two small icons beside it (call, WhatsApp). save(newValue) runs after the change. */
 export function phoneCell(phone, editable, save) {
-  const C = X().cl, inp = h('input.dc', { type: 'text', value: phone || '', placeholder: '—', dir: 'ltr', disabled: !editable, autocomplete: 'off' });
-  inp.addEventListener('change', async () => { const v = inp.value.trim(); if (v === (phone || '')) return; const ok = await save(v); if (ok === false) inp.value = phone || ''; });
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  const C = X().cl, inp = penField({ value: phone || '', editable, inputmode: 'tel', onSave: async v => { if (v === null) return false; const ok = await save(v); return ok; } });
   const ic = (n, href, title, cls = '') => { const a = h('a.ibtn' + cls, { href: phone ? href : null, title, 'aria-label': title, target: n === 'whatsapp' ? '_blank' : null, rel: 'noopener' }); a.innerHTML = icon(n); if (!phone) a.setAttribute('aria-disabled', 'true'); return a; };
   return h('div.pcell', {}, inp, ic('phone', 'tel:' + phone, C.call), ic('whatsapp', whatsappUrl(phone || ''), C.wa, '.wa'));
 }
@@ -20,11 +31,7 @@ export function phoneCell(phone, editable, save) {
  *  A new entry is saved on Enter or when the field loses focus (an empty field is dropped). Every number has a call icon and a WhatsApp icon; every e-mail a mail icon. */
 export function multiCell({ kind, id, main, extras, editable, open, adding, redraw, saveMain, saveExtras, valid, flags = {}, setFlag }) {
   const C = X().cl, ph = kind === 'phone', ic = (n, href, title, cls = '', on = true) => { const a = h('a.ibtn' + cls, { href: on ? href : null, title, 'aria-label': title, target: n === 'whatsapp' ? '_blank' : null, rel: 'noopener' }); a.innerHTML = icon(n); if (!on) a.setAttribute('aria-disabled', 'true'); return a; };
-  const field = (v, save, fresh) => { const inp = h('input.dc', { type: 'text', value: v || '', placeholder: fresh ? (ph ? C.phone : C.email) : '—', dir: 'ltr', disabled: !editable, autocomplete: 'off', inputmode: ph ? 'tel' : 'email' });
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
-    inp.addEventListener('change', async () => { const x = inp.value.trim(); if (x === (v || '')) return; if (x && !valid(x)) { inp.value = v || ''; save(null, true); return; } const r = await save(x); if (r === false) inp.value = v || ''; });
-    if (fresh) { inp.addEventListener('blur', () => setTimeout(() => { if (!inp.value.trim()) { adding.delete(id); redraw(); } }, 120)); setTimeout(() => inp.focus(), 30); }
-    return inp; };
+  const field = (v, save, fresh) => penField({ value: v || '', editable, placeholder: fresh ? (ph ? C.phone : C.email) : '—', inputmode: ph ? 'tel' : 'email', valid, open: !!fresh, onSave: x => save(x, x === null), onCancel: fresh ? () => { adding.delete(id); redraw(); } : null });
   const flagOf = v => flags[phoneKey(v)] ?? 3; // 1 = calls, 2 = WhatsApp; a number with no stored flag keeps both
   /** A number's call / WhatsApp icons: lit = usable (tap to call / open WhatsApp), dim = off (tap to switch on). Press and hold (or right-click) a lit icon to switch it off. */
   const flagIcon = (v, n, bit, href, title, cls) => { const fl = flagOf(v), on = !!(fl & bit); if (!v) return ic(n, '', title, cls, false);
