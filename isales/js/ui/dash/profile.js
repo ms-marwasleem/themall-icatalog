@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { tipHead } from './layout.js';
 import { updateProfile, isAdmin, requestEmailChange, confirmEmailChange, changePassword, requestPasswordReset, completePasswordReset } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { formDlg, notice, toast } from '../dialog.js';
@@ -23,8 +24,8 @@ export function profile({ user, redraw }) {
   const pwFlow = () => formDlg(F.changePw, [{ key: 'o', label: F.oldPw, type: 'password' }, { key: 'n', label: F.newPw, type: 'password' }, { key: 'n2', label: F.newPw2, type: 'password' }, { type: 'link', label: F.forgotOld, onclick: forgotFlow }],
     v => { if (v.n !== v.n2) return D.errors.mismatch; const r = changePassword(user.id, v.o, v.n); if (r.err) return errMsg(r.err); toast(F.pwDone); }, { okLabel: F.changePw });
   const row = (l, v, btn) => h('div.prow2', {}, h('span.sub', {}, l), h('b', {}, v), btn);
-  return h('div.cpage', {}, h('div.card2', {}, h('h4', {}, F.title),
+  return h('div.cpage', {}, h('div.card2', {}, tipHead('h4', F.title, F.emailWhy),
     row(F.name, user.name, isAdmin(user) ? h('button.pill.sm', { onclick: nameSave }, D.edit) : null), row(F.username, user.username, h('button.pill.sm', { onclick: infoSave }, D.edit)),
-    row(F.email, user.email || F.emailNone, h('button.pill.sm', { onclick: emailFlow }, user.email ? F.changeEmail : F.addEmail)), h('div.sub.dim', {}, F.emailWhy)),
+    row(F.email, user.email || F.emailNone, h('button.pill.sm', { onclick: emailFlow }, user.email ? F.changeEmail : F.addEmail))),
     h('div.card2', {}, h('h4', {}, F.pw), h('button.pill', { onclick: pwFlow }, F.changePw)), templatesCard({ user, scope: 'mine', redraw }));
 }

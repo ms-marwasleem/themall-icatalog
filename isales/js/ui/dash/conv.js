@@ -23,9 +23,9 @@ export function convPage({ user }) {
     const stages = h('div.card2', {}, h('h4', {}, T.funnel), ...STATUSES.map(k => { const n = list.filter(c => c.status === k).length; return h('div.funrow', {}, h('span.pill.sm.stv', { style: { '--sc': STATUS_COLOR[k] } }, h('i'), C.st[k]), h('div.funbar', {}, h('i', { style: { width: (f.all ? n / f.all * 100 : 0) + '%', background: STATUS_COLOR[k] } })), h('b', {}, String(n))); }));
     const ids = [...new Set(list.map(c => c.uid))], rows = ids.map(id => { const m = list.filter(c => c.uid === id), g = funnelCounts(m); return { name: nm(id), all: g.all, lead: g.lead, opp: g.opp, sold: g.sold, lost: g.lost, rate: pct(g.sold, g.all) }; }).sort((a, b) => b.sold - a.sold || b.all - a.all);
     const table = ids.length > 1 ? h('div.card2', {}, h('h4', {}, T.byEmp), dtable({ cols: [{ key: 'name', label: T.emp, type: 'ro', w: '14rem' }, { key: 'all', label: T.all, type: 'ro', w: '8rem' }, { key: 'lead', label: T.lead, type: 'ro', w: '9rem' }, { key: 'opp', label: T.opp, type: 'ro', w: '9rem' }, { key: 'sold', label: T.sold, type: 'ro', w: '8rem' }, { key: 'lost', label: T.lost, type: 'ro', w: '8rem' }, { key: 'rate', label: T.rateSold, type: 'ro', w: '11rem' }], rows: () => rows, onEdit: () => {}, count: n => String(n) })) : null;
-    root.replaceChildren(...frame(N().tab.conv, [h('div.sub', {}, T.intro), periodFilter(CS, draw)], [
+    root.replaceChildren(...frame(N().tab.conv, [periodFilter(CS, draw)], [
       f.all ? h('div.kpis', {}, kpi(T.all, f.all), kpi(T.lead, f.lead, pct(f.lead, f.all)), kpi(T.opp, f.opp, pct(f.opp, f.all)), kpi(T.sold, f.sold, pct(f.sold, f.all)), kpi(T.lost, f.lost, pct(f.lost, f.all)), kpi(T.rateQuote, pct(f.sold, f.opp))) : h('div.empty', {}, T.empty),
-      f.all ? h('div.sgrid', {}, stages, h('div.card2', {}, h('h4', {}, T.pie), pie(STATUSES.map(k => [C.st[k], list.filter(c => c.status === k).length]), { empty: S.empty }))) : null, f.all ? table : null]));
+      f.all ? h('div.sgrid', {}, stages, h('div.card2', {}, h('h4', {}, T.pie), pie(STATUSES.map(k => [C.st[k], list.filter(c => c.status === k).length]), { empty: S.empty }))) : null, f.all ? table : null], T.intro));
   };
   draw(); if (!store.loaded) refresh();
   const off = onClients(() => { if (!document.contains(root)) { off(); return; } draw(); });

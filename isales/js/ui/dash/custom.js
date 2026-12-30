@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { tipHead } from './layout.js';
 import { db, saveCustomPlan, isAdmin } from '../../data/db.js';
 import { dt } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
@@ -13,13 +14,13 @@ export function customPage({ user, redraw }) {
   const checks = (all, on, label, set) => h('div.chips', {}, all.map(k => h('button.pill.sm' + (on.includes(k) ? '.on' : ''), { onclick: () => { const r = save(c => set(c, on.includes(k) ? on.filter(x => x !== k) : [...on, k])); done(r); redraw(); } }, label(k))));
   const kindLbl = k => ({ yearly: P.freqs.yearly, semi: P.freqs.semi, quarterly: P.freqs.quarterly })[k];
   const ex = []; for (let y = cfg.years.min; y <= Math.min(cfg.years.max, cfg.years.min + 9); y++) ex.push(y === 1 ? C.year1 : C.yearEx(y, Math.round(cfg.yearPct * (y - 1) * 100) / 100));
-  return h('div.cpage', {}, h('div.sub', {}, C.intro),
-    h('div.card2', {}, h('h4', {}, C.yearsT), h('div.sub.dim', {}, C.yearsHint),
+  return h('div.cpage', {},
+    h('div.card2', {}, tipHead('h4', C.yearsT, [C.intro, C.yearsHint]),
       h('div.plbody', {}, fld(C.yearsMin, numIn(cfg.years.min, v => save(c => c.years.min = Math.round(v)), { w: '8rem' })), fld(C.yearsMax, numIn(cfg.years.max, v => save(c => c.years.max = Math.round(v)), { w: '8rem' }))),
-      h('h4', {}, C.yearT), h('div.plbody', {}, fld(C.yearPct, numIn(cfg.yearPct, v => save(c => c.yearPct = v), { suffix: '%' }))), h('div.sub.dim', {}, C.yearHint), h('div.sub.dim', {}, ex.join('  ·  '))),
-    h('div.card2', {}, h('h4', {}, C.down), h('div.sub.dim', {}, C.downIntro), h('div.plbody', {}, fld(C.downMin, numIn(cfg.down.min, v => save(c => c.down.min = v), { suffix: '%' })), fld(C.downMax, numIn(cfg.down.max, v => save(c => c.down.max = v), { suffix: '%' })), fld(C.def, numIn(cfg.down.def, v => save(c => c.down.def = v), { suffix: '%' }))),
-      h('h4', {}, C.downDropT), h('div.plbody', {}, fld(C.downDropA, numIn(cfg.downDrop.perPct, v => save(c => c.downDrop.perPct = v), { suffix: '%' })), fld(C.downDropB, numIn(cfg.downDrop.dropPct, v => save(c => c.downDrop.dropPct = v), { suffix: '%' }))), h('div.sub.dim', {}, C.downDropHint)),
-    h('div.card2', {}, h('h4', {}, C.freq), h('div.sub.dim', {}, C.freqHint), checks(FREQ, cfg.frequencies, f => P.freqs[f], (c, v) => { c.frequencies = v; })),
+      tipHead('h4', C.yearT, C.yearHint), h('div.plbody', {}, fld(C.yearPct, numIn(cfg.yearPct, v => save(c => c.yearPct = v), { suffix: '%' }))), h('div.sub.dim', {}, ex.join('  ·  '))),
+    h('div.card2', {}, tipHead('h4', C.down, C.downIntro), h('div.plbody', {}, fld(C.downMin, numIn(cfg.down.min, v => save(c => c.down.min = v), { suffix: '%' })), fld(C.downMax, numIn(cfg.down.max, v => save(c => c.down.max = v), { suffix: '%' })), fld(C.def, numIn(cfg.down.def, v => save(c => c.down.def = v), { suffix: '%' }))),
+      tipHead('h4', C.downDropT, C.downDropHint), h('div.plbody', {}, fld(C.downDropA, numIn(cfg.downDrop.perPct, v => save(c => c.downDrop.perPct = v), { suffix: '%' })), fld(C.downDropB, numIn(cfg.downDrop.dropPct, v => save(c => c.downDrop.dropPct = v), { suffix: '%' })))),
+    h('div.card2', {}, tipHead('h4', C.freq, C.freqHint), checks(FREQ, cfg.frequencies, f => P.freqs[f], (c, v) => { c.frequencies = v; })),
     h('div.card2', {}, h('h4', {}, C.extras), checks(KINDS, cfg.extras.kinds, kindLbl, (c, v) => { c.extras.kinds = v; }))
 )
 }

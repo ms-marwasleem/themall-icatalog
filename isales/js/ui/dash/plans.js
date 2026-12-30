@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { tipBox, tipHead, goLink } from './layout.js';
 import { db, saveMaintenance, savePlan, deletePlan, movePlan, setDefaultPlan, isAdmin, can, planPayTotalPct } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
@@ -28,7 +29,7 @@ export function plansPage({ user, redraw }) {
         h('button.pill.sm', { disabled: i === 0, onclick: () => { movePlan(user, p.id, -1); } }, '▲'), h('button.pill.sm', { disabled: i === list.length - 1, onclick: () => { movePlan(user, p.id, 1); } }, '▼'),
         admin && !isDef ? h('button.pill.sm', { onclick: () => { setDefaultPlan(user, p.id); toast(D.saved); } }, P.makeDef) : null,
         h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg, D.delete)) return; const r = deletePlan(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, D.delete))),
-      p.kind === 'cash' ? h('div.sub', {}, P.cashNote)
+      p.kind === 'cash' ? h('div.estate', {}, h('span.sub', {}, P.cashNote), goLink('ppm'))
         : h('div.plbody', {}, fld(P.years, numIn(p.years, v => save(p, c => c.years = Math.round(v)))), fld(P.down, numIn(p.down, v => save(p, c => c.down = v), { suffix: '%' })),
           fld(P.freq, selIn(p.freq, FREQ.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.freq = v); redraw(); return r; }))),
       p.kind === 'cash' ? null : h('div.pays', {}, h('div.sub', {}, `${P.payments} · ${P.restPct(restPct)}`), p.freq === 'none' && Math.abs(restPct) > 0.01 ? h('div.warnline', {}, D.errors.plan100exact) : null,
@@ -43,10 +44,10 @@ export function plansPage({ user, redraw }) {
     const r = savePlan(user, plan); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add }) }, '+ ' + P.add);
   const C = D.cp, M = JSON.parse(JSON.stringify(P_.maintenance || { on: false, type: 'pct', pct: 5, amt: 0, due: '' })), cur = P_.currency[getLang()];
   const msave = mut => { mut(M); const r = saveMaintenance(user, M); if (r.err) { setTimeout(redraw, 0); return r; } return { msg: D.saved }; };
-  const maint = !admin ? null : h('div.card2', {}, h('h4', {}, C.maint), h('div.sub.dim', {}, C.maintHint),
+  const maint = !admin ? null : h('div.card2', {}, tipHead('h4', C.maint, C.maintHint),
     h('div.plbody', {}, fld(C.maintOn, selIn(M.on ? '1' : '0', [['1', C.on], ['0', C.off]], v => { const r = msave(c => c.on = v === '1'); redraw(); return r; })),
       M.on ? [fld(C.val, selIn(M.type, [['pct', C.byPct], ['amt', C.byAmt]], v => { const r = msave(c => { c.type = v; if (v === 'pct') c.pct ||= 5; else c.amt ||= 10000; }); redraw(); return r; })),
         fld(M.type === 'pct' ? '%' : cur, numIn(M.type === 'pct' ? M.pct : M.amt, v => msave(c => c[M.type] = v), { w: '10rem' })),
         fld(C.due, txtIn(M.due || '', v => msave(c => c.due = v.trim()), { w: '20rem', ph: C.duePh }))] : null));
-  return h('div.plans', {}, maint, h('div.dt-bar', {}, h('span.sub', {}, P.hint), addBtn), ...P_.plans.map(card));
+  return h('div.plans', {}, maint, h('div.dt-bar', {}, tipBox([P.hint, goLink('ppm')]), addBtn), ...P_.plans.map(card));
 }

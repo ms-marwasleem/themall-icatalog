@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { tipHead } from './layout.js';
 import { db, isAdmin, saveWaTemplates, saveQuoteTpl, saveMyTemplates } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { X } from './strings.js';
@@ -24,7 +25,7 @@ export function templatesCard({ user, scope, redraw }) {
     formDlg(kind === 'wa' ? T.quoteWa : T.quoteMail, [{ key: 'x', type: 'info', label: '', value: box }], () => { const val = { ar: tas.ar.value.trim(), en: tas.en.value.trim() }, r = mine ? saveMyTemplates(user, { [kind]: val.ar || val.en ? val : null }) : saveQuoteTpl(user, kind, val); if (r.err) return errMsg(r.err); savedMsg(r); }, { okLabel: D.save, note: T.quoteVars }); };
   const row = (label, on, btn) => h('div.prow2', {}, h('span', {}, label), on ? h('span.pill.sm.on', {}, T.custom) : h('span.dim', {}, T.original), btn);
   const quoteOn = k => !!(mine ? user.tpl?.[k] : db.project.quoteTpl?.[k]);
-  return h('div.card2', {}, h('h4', {}, mine ? T.mineTitle : T.defTitle), h('div.sub.dim', {}, mine ? T.mineIntro : T.defIntro),
+  return h('div.card2', {}, tipHead('h4', mine ? T.mineTitle : T.defTitle, mine ? T.mineIntro : T.defIntro),
     row(mine ? T.waMine : T.waDef, mine ? !!user.tpl?.follow : false, h('button.pill.sm', { onclick: listDlg }, D.edit)),
     row(T.quoteWa, quoteOn('wa'), h('button.pill.sm', { onclick: () => quoteDlg('wa') }, D.edit)),
     row(T.quoteMail, quoteOn('mail'), h('button.pill.sm', { onclick: () => quoteDlg('mail') }, D.edit)));

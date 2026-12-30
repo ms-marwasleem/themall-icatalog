@@ -1,3 +1,29 @@
 import { h } from '../dom.js';
-/** The one dashboard page layout: title and filters / intro / tabs sit OUTSIDE, everything else (cards, charts, tables) sits INSIDE one rectangle. Returns the children of the page root. */
-export const frame = (title, head, body) => [title ? h('h4.sech', {}, title) : null, ...head.flat(), h('div.card2.dbox', {}, ...body.flat())].filter(Boolean);
+/** infoTip: the ONE way to show an explanatory sentence. A small "i" button; its text slides open under the heading when pressed, and closes when pressed again or when the user taps outside.
+ *  tipHead(tag, title, text, ...extra) = heading + "i" (+ extra nodes after it); tipBox(text) = just the "i" and its text (use inside a toolbar row). Never use it for empty states or important warnings. */
+let wired = false;
+const closeAll = except => document.querySelectorAll('.itip.open').forEach(t => { if (t !== except) setOpen(t, false); });
+const setOpen = (t, on) => { t.classList.toggle('open', on); t.querySelector('.itip-btn')?.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+const parts = text => {
+  if (!wired) { wired = true; document.addEventListener('click', e => { if (!e.target.closest?.('.itip')) closeAll(); }, true); }
+  const btn = h('button.itip-btn', { type: 'button', 'aria-expanded': 'false', 'aria-label': 'i' }, 'i'), body = h('div.itip-body', {}, h('div.itip-in', {}, ...[].concat(text)));
+  return { btn, body };
+};
+export const tipHead = (tag, title, text, ...extra) => {
+  const { btn, body } = parts(text), wrap = h('div.ihead.itip', {}, h(tag, {}, title), btn, ...extra.flat().filter(Boolean), body);
+  btn.addEventListener('click', () => { const on = !wrap.classList.contains('open'); closeAll(wrap); setOpen(wrap, on); });
+  return wrap;
+};
+export const tipBox = text => {
+  const { btn, body } = parts(text), wrap = h('div.ihead.itip.bare', {}, btn, body);
+  btn.addEventListener('click', () => { const on = !wrap.classList.contains('open'); closeAll(wrap); setOpen(wrap, on); });
+  return wrap;
+};
+/** The one dashboard page layout: title and filters / tabs sit OUTSIDE, everything else (cards, charts, tables) sits INSIDE one rectangle. The optional `tip` (the page's explanation) becomes the "i" next to the title. Returns the children of the page root. */
+export const frame = (title, head, body, tip) => [title ? (tip ? tipHead('h4.sech', title, tip) : h('h4.sech', {}, title)) : (tip ? tipBox(tip) : null), ...head.flat(), h('div.card2.dbox', {}, ...body.flat())].filter(Boolean);
+import { nav } from './dashnav.js';
+import { N } from './strings2.js';
+/** goLink(tab): a small button that opens the dashboard page where `tab` is edited (same navigation as the global search). Null when the user may not open that page, so only the explanation remains. */
+export const goLink = (tab, label) => nav.go && nav.can(tab) ? h('button.btn.sm.golink', { type: 'button', onclick: () => nav.go(tab) }, label || N().go[tab] || tab) : null;
+/** emptyState(text, tab): the explanation of an empty list or statistic, with the shortcut at the END (left in Arabic) when the user may edit the source. */
+export const emptyState = (text, tab, label) => h('div.empty.estate', {}, h('span.sub', {}, text), goLink(tab, label));

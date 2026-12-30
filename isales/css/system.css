@@ -91,3 +91,27 @@ table.dt th{background:var(--sa);z-index:4}
 .dt-bar>:is(.btn,.acts):not(:is(.btn,.acts)~*),.dbar>:is(.btn,.acts):not(:is(.btn,.acts)~*){margin-inline-start:auto}
 .acts.end,.rp-go{justify-content:flex-end}   /* a stand-alone group of actions sits at the END of its row */
 .plh>.acts.end{margin-inline-start:auto;flex:0 1 auto}
+
+/* ---------- 10. infoTip: explanation behind a small "i" (js/ui/dash/layout.js tipHead / tipBox) ----------
+   The heading row keeps the "i" at its start side (right in Arabic); the text slides open on its own line under it and takes no room while closed. */
+.ihead{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;min-width:0}
+.ihead>h3,.ihead>h4,.ihead>h5{margin:0;min-width:0}
+.ihead.bare{display:contents}
+.itip-btn{flex:none;display:inline-grid;place-items:center;width:2.4rem;height:2.4rem;min-width:24px;min-height:24px;padding:0;border-radius:50%;border:1px solid var(--panel-border);background:rgba(var(--ov),.06);color:var(--text-2);font:italic 600 var(--fs-s)/1 'Marcellus',serif;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.itip-btn:hover,.itip.open>.itip-btn{color:var(--gold);border-color:var(--gold);background:rgba(var(--gold-rgb),.12)}
+.itip-body{flex:1 1 100%;order:95;display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s ease,opacity .2s ease}
+.itip.open>.itip-body{grid-template-rows:1fr;opacity:1}
+.itip-in{overflow:hidden;min-height:0;font-size:var(--fs-s);line-height:1.8;color:var(--text-2)}
+.itip-in>*+*{margin-top:.4rem}
+.itip.open>.itip-body>.itip-in{padding:.2rem 0 .4rem}
+.dt-bar>.itip-btn{order:0}
+@media (prefers-reduced-motion:reduce){.itip-body{transition:none}}
+
+/* ---------- 11. shortcuts (goLink / emptyState, layout.js) ---------- */
+.estate{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
+.estate>.sub{flex:1 1 14rem;min-width:0}
+.estate>.golink,.golink{margin-inline-start:auto;flex:none}
+.dt-bar>.acts{flex-wrap:wrap;max-width:100%;min-width:0}
+/* cards in grids may shrink below their content (charts, long labels) instead of spilling past the panel */
+.sgrid>*,.perf-c>*,.chks>*,.ch-card{min-width:0;max-width:100%}
+.chks{max-width:100%}

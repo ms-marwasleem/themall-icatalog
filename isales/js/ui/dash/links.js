@@ -71,7 +71,7 @@ export function linksPage({ user }) {
         h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), pieOpt))),
       h('div.kpis', {}, cards.map(kpi)),
       all ? h('div.ctabs', {}, h('button.pill' + (fTab === 'quotes' ? '.on' : ''), { onclick: () => { fTab = 'quotes'; draw(cache); } }, S.quotes), h('button.pill' + (fTab === 'emps' ? '.on' : ''), { onclick: () => { fTab = 'emps'; draw(cache); } }, S.byEmp)) : h('h4.sech', {}, S.quotes),
-      ...(all && fTab === 'emps' ? [empTable] : [table, fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null]), h('div.sub.dim', {}, S.expiry)].filter(Boolean)));
+      ...(all && fTab === 'emps' ? [empTable] : [table, fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null])].filter(Boolean), S.expiry));
   };
   (async () => { if (cache) draw(cache); const r = await listShares(); if (r.shares) { cache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(cache)); } catch { /* full */ } draw(cache); } else if (!cache) root.replaceChildren(h('div.sub.dim', {}, S.fail)); })();
   return root;
