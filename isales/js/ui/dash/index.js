@@ -72,7 +72,8 @@ export function dashboard(user, { nav } = {}) {
       return h('button.snav' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), 'aria-current': cur === g.id ? 'page' : null }, h('i', { html: icon(g.id === 'overview' ? 'overview' : g.id === 'crm' ? 'clients' : g.id === 'project' ? 'project' : 'employees') }), h('span', {}, N_()[g.id]), n ? h('b.dot', {}, String(n)) : null); }));
     const label = k => D.tabs[k] || N().tab[k] || k;
     inner.replaceChildren(...(g0 && g0.tabs.length > 1 ? g0.tabs.map(k => { const n = badge(k, user); return h('button.pill.sm' + (tab === k ? '.on' : ''), { onclick: () => open(k) }, label(k), n ? h('b.dot', {}, String(n)) : null); }) : []));
-    inner.hidden = !inner.childNodes.length; };
+    inner.hidden = !inner.childNodes.length;
+    requestAnimationFrame(() => [bar, inner].forEach(r => r.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))); };
   const draw = () => { drawBar();
     const page = PAGES[tab]({ user, go: k => { tab = lastTab = k; draw(); }, redraw: draw });
     body.replaceChildren(page);
@@ -85,7 +86,7 @@ export function dashboard(user, { nav } = {}) {
   const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } drawBar(); });
   const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),
     h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open iCATALOG' : 'افتح iCATALOG')) : null;
-  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title), globalSearch({ user, go: k => { tab = lastTab = k; draw(); }, can })), demo, bar, inner, body);
+  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title), globalSearch({ user, go: k => { tab = lastTab = k; draw(); }, can })), demo, bar, h('div.tpanel', {}, inner, body));
   root.openProfile = () => { tab = lastTab = 'profile'; draw(); };
   return root;
 }
