@@ -6,7 +6,7 @@ import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
 import { dt, errMsg } from './dt.js';
 import { listShares } from '../../sync.js';
 import { X } from './strings.js';
-import { dtable } from './table.js';
+import { dtable, penCell } from './table.js';
 import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
@@ -16,16 +16,21 @@ import { whatsappUrl, phoneValid, emailValid, phoneKey } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
 import { readTable } from '../xlsxRead.js';
 import { taskDlg } from './tasks.js';
+import { waList } from '../../core/templates.js';
+import { takePreset } from './dashnav.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
-let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const stColor = k => ({ reserved: '#E2BC70', sold: '#DE5454', available: '#48C484' }[k] || '#9CA2B2');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
 const allAllowed = u => perm(u, 'viewClients');
 
 /** Clients: follow-up table for the employee (his own clients; managers and the admin see everyone's; a rep may be allowed to see others'). */
+const STAGE_KEYS = STATUSES.filter(k => k !== 'new' && k !== 'notint');
+/** محتملون = لم يصلهم عرض سعر بعد؛ فعليون (فرص بيع) = وصل إلى عرض سعر أو ما بعده. */
+const LEAD = ['new', 'interested'], OPP = ['quoted', 'viewing', 'negotiating', 'reserved', 'sold'];
 export function clientsPage({ user }) {
   const D = dt(), C = X().cl, R = X().cr, S = X().qt, en = getLang() === 'en', root = h('div.cpage', {}, h('div.sub.dim', {}, C.load));
   const manager = isAdmin(user) || user.role === 'manager', all = perm(user, 'viewClients');
@@ -37,7 +42,7 @@ export function clientsPage({ user }) {
   /* ---- dialogs ---- */
   const srcOpts = () => [{ value: '', label: C.none }, ...(db.project.clientSources || []).map(s => ({ value: s.id, label: s[en ? 'en' : 'ar'] || s.ar }))];
   const meetOpts = () => ['', 'office', 'phone'].map(v => ({ value: v, label: C.meetT[v] }));
-  const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'email', label: C.email, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }],
+  const addDlg = () => formDlg(C.newTitle, [{ key: 'name', label: C.name, type: 'text', value: '' }, { key: 'phone', label: C.phone, type: 'text', value: '', dir: 'ltr' }, { key: 'email', label: C.email, type: 'text', value: '', dir: 'ltr' }, { key: 'source', label: C.source, type: 'select', options: srcOpts(), value: '' }, { key: 'meeting', label: C.meet, type: 'select', options: meetOpts(), value: '' }, { key: 'status', label: R.addStage, type: 'select', options: STAGE_KEYS.map(k => ({ value: k, label: C.st[k] })), value: 'interested' }],
     v => { if (!v.name.trim()) return D.errors.nameEmpty; if (!v.phone.trim() && !v.email.trim()) return D.errors.contactEmpty; if (v.phone.trim() && !phoneValid(v.phone)) return D.errors.phoneBad; if (v.email.trim() && !emailValid(v.email.trim())) return D.errors.emailBad; addClient(user, v).then(r => toastRes(r, C.newOk)); }, { okLabel: D.add });
   const transferDlg = c => formDlg(C.transferTitle, [{ key: 'to', label: C.transferTo, type: 'select', options: db.users.filter(u => u.active && !u.superAdmin && u.id !== c.uid).map(u => ({ value: u.id, label: u.name })), value: '' }],
     v => { if (!v.to) return D.errors.nameEmpty; transferClient(user, c, v.to).then(r => toastRes(r, C.transferOk)); }, { okLabel: C.transfer, note: C.transferNote });
@@ -77,7 +82,8 @@ export function clientsPage({ user }) {
     download(xlsx([head, ...data], C.exportName, !en), `clients-${toInputDate(Date.now())}.xlsx`); logClient(user, 'client.export', String(rows.length)); };
 
   /* ---- table ---- */
-  const statusCell = c => h('select.dsel.dc.stsel', { disabled: !canEdit(c), style: { '--sc': STATUS_COLOR[c.status] }, onchange: e => { const to = e.target.value; if (to === 'notint') e.target.value = c.status; changeStatus(c, to); } }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k])));
+  const statusView = c => h('span.pill.sm.stv', { style: { '--sc': STATUS_COLOR[c.status] } }, h('i'), C.st[c.status]);
+  const statusCell = c => { if (!canEdit(c)) return statusView(c); return penCell('div', [statusView(c)], () => { const sel = h('select.dsel.dc.stsel', { style: { '--sc': STATUS_COLOR[c.status] } }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k]))); return { node: sel, get: () => sel.value, focus: () => sel.focus() }; }, to => changeStatus(c, to)); };
   /** Move a client to another pipeline stage. A lost client always needs a reason, asked first. */
   function changeStatus(c, to) {
     if (to === c.status) { draw(); return; }
@@ -93,7 +99,7 @@ export function clientsPage({ user }) {
   const tagsCell = c => h('div.tagcell', {}, ...(c.tags || []).map(t => h('span.tag', {}, t)), canEdit(c) ? h('button.pill.sm', { onclick: () => tagsDlg(c) }, (c.tags || []).length ? '✎' : '+ ' + R.tags) : null);
   /** Ready follow-up WhatsApp messages (admin edits the list); placeholders are filled with the client, the employee, the project and the unit. */
   const fillTpl = (txt, c) => txt.replace(/\{name\}/g, c.name || '').replace(/\{employee\}/g, user.name || '').replace(/\{project\}/g, db.project.name || '').replace(/\{unit\}/g, c.unit || (c.sent_codes || [])[0] || '');
-  const waDlg = c => { const list = db.project.waTemplates || []; if (!c.phone) { toast(R.waNoPhone, true); return; } if (!list.length) { toast(D.none, true); return; }
+  const waDlg = c => { const list = waList(db.users.find(x => x.id === user.id) || user); if (!c.phone) { toast(R.waNoPhone, true); return; } if (!list.length) { toast(D.none, true); return; }
     const ta = h('textarea.numin.ta', { rows: 6 }), sel = h('select.dsel', { onchange: () => { ta.value = fillTpl(list.find(x => x.id === sel.value)?.text || '', c); } }, list.map(x => h('option', { value: x.id }, x.name))); ta.value = fillTpl(list[0].text, c);
     formDlg(R.wa, [{ key: 'a', type: 'info', label: R.waPick, value: sel }, { key: 'b', type: 'info', label: R.waPreview, value: ta }], () => { const txt = ta.value.trim(); if (!txt) return D.errors.nameEmpty; window.open(whatsappUrl(c.phone, txt), '_blank', 'noopener');
       write_wa(c, list.find(x => x.id === sel.value)?.name || ''); }, { okLabel: R.waSend, noFocus: true }); };
@@ -102,15 +108,18 @@ export function clientsPage({ user }) {
     formDlg(R.waEdit, [{ key: 'x', type: 'info', label: '', value: box }], () => { const m = import('../../data/db.js').then(m => { const r = m.saveWaTemplates(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: R.waIntro + ' ' + R.waVars }); };
   /** Import clients from an Excel / CSV file: pick the file, match its columns, the server merges duplicates by number / e-mail. */
   const importDlg = () => { const box = h('div.imp', {}), maps = {}; let table = null, fileRows = [];
-    const KEYS = ['name', 'phone', 'email', 'source', 'notes', 'tags'], RE = { name: /(اسم|name|عميل|client)/, phone: /(هاتف|تليفون|موبايل|جوال|محمول|رقم|phone|mobile|tel|cell)/, email: /(بريد|ايميل|email|mail)/, source: /(مصدر|source)/, notes: /(ملاحظ|note|تعليق|comment)/, tags: /(وسم|وسوم|اوسم|تصنيف|tag|label)/ };
+    const KEYS = ['name', 'phone', 'email', 'source', 'notes', 'tags', 'status'], RE = { status: /(مرحله|حاله|status|stage)/, name: /(اسم|name|عميل|client)/, phone: /(هاتف|تليفون|موبايل|جوال|محمول|رقم|phone|mobile|tel|cell)/, email: /(بريد|ايميل|email|mail)/, source: /(مصدر|source)/, notes: /(ملاحظ|note|تعليق|comment)/, tags: /(وسم|وسوم|اوسم|تصنيف|tag|label)/ };
+    const stageSel = h('select.dsel', { onchange: () => preview() }, STAGE_KEYS.map(k => h('option', { value: k, selected: k === 'interested' }, C.st[k]))), prev = h('div.imp-prev', {});
+    const stageKey = v => { const x = norm(String(v ?? '')); if (!x) return ''; const hit = STAGE_KEYS.find(k => norm(C.st[k]) === x || norm(({ interested: 'contacted', quoted: 'quote', viewing: 'viewing', negotiating: 'negotiation', reserved: 'reserved', sold: 'contract' })[k]) === x || norm(k) === x); return hit || (/تواصل|contact/.test(x) ? 'interested' : /عرض|quote/.test(x) ? 'quoted' : /معاين|view/.test(x) ? 'viewing' : /تفاوض|negoti/.test(x) ? 'negotiating' : /حجز|reserv/.test(x) ? 'reserved' : /تعاقد|عقد|sold|contract/.test(x) ? 'sold' : ''); };
+    const preview = () => { if (fileRows.length < 2) return; const i = maps.status?.value === '' || !maps.status ? -1 : +maps.status.value, cnt = {}; for (const r of fileRows.slice(1)) { const k = (i >= 0 && stageKey(r[i])) || stageSel.value; cnt[k] = (cnt[k] || 0) + 1; } prev.replaceChildren(h('b', {}, R.importPrev), h('div.uchips', {}, ...STAGE_KEYS.filter(k => cnt[k]).map(k => h('span.uchip', { style: { '--sc': STATUS_COLOR[k] } }, `${C.st[k]} · ${cnt[k]}`)))); };
     const pick = h('input', { type: 'file', accept: '.xlsx,.csv,.txt,text/csv', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { fileRows = await readTable(f); if (fileRows.length < 2) throw new Error('empty'); } catch { fileRows = []; box.replaceChildren(pick, h('div.lerr', {}, R.importBad)); return; } mapUi(); } });
     const mapUi = () => { const head = fileRows[0], opts = [h('option', { value: '' }, R.importSkip), ...head.map((x, i) => h('option', { value: String(i) }, x || (i + 1)))], used = new Set();
-      box.replaceChildren(pick, h('div.sub.dim', {}, R.importRows(fileRows.length - 1)), h('p', {}, R.importMap), ...KEYS.map(k => { const i = head.findIndex((x, j) => !used.has(j) && RE[k].test(norm(String(x)))); if (i >= 0) used.add(i); const sel = maps[k] = h('select.dsel', {}, ...opts.map(o => o.cloneNode(true))); sel.value = i >= 0 ? String(i) : ''; return h('div.prow2', {}, h('span', {}, R.importCols[k]), sel); }), h('small.dim', {}, R.importNote)); };
+      box.replaceChildren(pick, h('div.sub.dim', {}, R.importRows(fileRows.length - 1)), h('p', {}, R.importMap), ...KEYS.map(k => { const i = head.findIndex((x, j) => !used.has(j) && RE[k].test(norm(String(x)))); if (i >= 0) used.add(i); const sel = maps[k] = h('select.dsel', { onchange: () => preview() }, ...opts.map(o => o.cloneNode(true))); sel.value = i >= 0 ? String(i) : ''; return h('div.prow2', {}, h('span', {}, R.importCols[k]), sel); }), h('div.prow2', {}, h('span', {}, R.importStage), stageSel), h('small.dim', {}, R.importStageHint), prev, h('small.dim', {}, R.importNote)); preview(); };
     box.append(pick);
     formDlg(R.importTitle, [{ key: 'x', type: 'info', label: R.importPick, value: box }], () => { if (fileRows.length < 2) return R.importBad; const ix = Object.fromEntries(KEYS.map(k => [k, maps[k]?.value === '' || !maps[k] ? -1 : +maps[k].value])); if (ix.name < 0 || (ix.phone < 0 && ix.email < 0)) return R.importPhoneReq;
-      const fixPh = v => String(v || '').split(/[\/,،;\n]+/).map(x => x.trim()).map(x => /^1\d{9}$/.test(x) ? '0' + x : x).filter(Boolean).join(','), rows = fileRows.slice(1).map(r => ({ name: r[ix.name] || '', phones: ix.phone >= 0 ? fixPh(r[ix.phone]) : '', emails: ix.email >= 0 ? (r[ix.email] || '') : '', source: ix.source >= 0 ? r[ix.source] : '', notes: ix.notes >= 0 ? r[ix.notes] : '', tags: ix.tags >= 0 ? r[ix.tags] : '' }));
+      const fixPh = v => String(v || '').split(/[\/,،;\n]+/).map(x => x.trim()).map(x => /^1\d{9}$/.test(x) ? '0' + x : x).filter(Boolean).join(','), rows = fileRows.slice(1).map(r => ({ name: r[ix.name] || '', phones: ix.phone >= 0 ? fixPh(r[ix.phone]) : '', emails: ix.email >= 0 ? (r[ix.email] || '') : '', source: ix.source >= 0 ? r[ix.source] : '', notes: ix.notes >= 0 ? r[ix.notes] : '', tags: ix.tags >= 0 ? r[ix.tags] : '', status: ix.status >= 0 ? stageKey(r[ix.status]) : '' }));
       const w = h('div.toast', {}, R.importBusy); document.body.append(w);
-      importRows(user, rows).then(r => { w.remove(); if (r.err) notice(R.importTitle, R.importFail); else { CS.range = 'all'; notice(R.importTitle, R.importDone(r.added, r.merged, r.skipped)); draw(); } }); }, { okLabel: R.importRun, noFocus: true }); };
+      importRows(user, rows, undefined, stageSel.value || 'interested').then(r => { w.remove(); if (r.err) notice(R.importTitle, R.importFail); else { CS.range = 'all'; notice(R.importTitle, R.importDone(r.added, r.merged, r.skipped)); draw(); } }); }, { okLabel: R.importRun, noFocus: true }); };
 
   const unitCell = c => h('select.dsel.dc', { disabled: !canEdit(c), onchange: e => edit(c, { unit: e.target.value }).then(r => !r.err && e.target.value && toast(C.unitHint)) },
     h('option', { value: '' }, C.noUnit), ...(c.sent_codes.length ? [h('optgroup', { label: C.interest }, c.sent_codes.filter(k => db.units[k]).map(k => h('option', { value: k, selected: k === c.unit }, k)))] : []),
@@ -151,12 +160,14 @@ export function clientsPage({ user }) {
   let table = null, lastSig = '';
   const inRange = c => { const [t0, t1] = bounds(CS); return c.created >= t0 && c.created <= t1; };
   const ranged = () => store.list.filter(inRange);
-  const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fTag || (c.tags || []).includes(fTag)) && (!fTemp || temperature(c)?.k === fTemp) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
+  const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fKind || (fKind === 'lead' ? LEAD : OPP).includes(c.status)) && (!fTag || (c.tags || []).includes(fTag)) && (!fTemp || temperature(c)?.k === fTemp) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
     const mine = ranged(), moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
-    const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus ? '.on' : ''), { onclick: () => { fStatus = ''; draw(); } }, C.all + ' ' + mine.length),
-      ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
+    const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus && !fKind ? '.on' : ''), { onclick: () => { fStatus = ''; fKind = ''; draw(); } }, C.all + ' ' + mine.length),
+      h('button.pill.sm' + (fKind === 'lead' ? '.on' : ''), { onclick: () => { fKind = fKind === 'lead' ? '' : 'lead'; fStatus = ''; draw(); } }, R.kLead + ' ' + mine.filter(c => LEAD.includes(c.status)).length),
+      h('button.pill.sm' + (fKind === 'opp' ? '.on' : ''), { onclick: () => { fKind = fKind === 'opp' ? '' : 'opp'; fStatus = ''; draw(); } }, R.kOpp + ' ' + mine.filter(c => OPP.includes(c.status)).length),
+      ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; fKind = ''; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
@@ -166,7 +177,7 @@ export function clientsPage({ user }) {
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, C.overdue(late.length)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
-    if (!table) table = dtable({ cols, rows: visible, onEdit, count: C.count }); else table.refresh();
+    if (!table) table = dtable({ cols, rows: visible, onEdit, count: C.count, initial: takePreset('clients') }); else table.refresh();
     const lostN = mine.filter(c => c.status === 'notint'), charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), lostN.length ? h('div.card2', {}, h('h4', {}, R.lostPie), pie(LOST.map(k => [R.lost[k], lostN.filter(c => c.lost === k).length]), { empty: S.empty })) : null, h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;
     const wrap = table.querySelector('.dt-wrap'), sl = wrap?.scrollLeft || 0, stp = wrap?.scrollTop || 0, sc = root.closest('.adm-body'), ot = sc?.scrollTop || 0;
     const trange = periodFilter(CS, draw);

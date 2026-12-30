@@ -48,6 +48,7 @@ const D = {
   }
 };
 for (const l of ['ar', 'en']) { Object.assign(D[l].errors, XD[l].errors); Object.assign(D[l].au.acts, XD[l].au); D[l].tabs.phases = XD[l].ph.tab; Object.assign(D[l].emp, XD[l].emp); }
+Object.assign(D.ar, { edit: 'تعديل', undo: 'تراجع' }); Object.assign(D.en, { edit: 'Edit', undo: 'Undo' });
 export const dt = () => D[getLang()];
 Object.assign(D.ar.errors, { lostReason: 'اختر سبب خسارة العميل', taskLimit: 'وصلت إلى الحد الأقصى للمهام المفتوحة (300). أنجز بعضها أو احذفها.' }); Object.assign(D.en.errors, { lostReason: 'Pick the reason the client was lost', taskLimit: 'Open task limit reached (300). Complete or delete some.' });
 export const errMsg = code => dt().errors[code] || code;

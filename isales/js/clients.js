@@ -4,9 +4,9 @@ import { api } from './sync.js';
 import { mode, db, logClient } from './data/db.js';
 
 /** The sales pipeline, in order: new -> contact (interested) -> viewing -> negotiation -> reservation -> contract (sold); notint = lost (always with a reason). */
-export const STATUSES = ['new', 'interested', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'];
+export const STATUSES = ['new', 'interested', 'quoted', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'];
 export const LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'];
-export const STATUS_COLOR = { new: '#5B9BE6', interested: '#E2BC70', viewing: '#B58AE0', negotiating: '#E8894A', reserved: '#9CA2B2', sold: '#48C484', notint: '#DE5454' };
+export const STATUS_COLOR = { new: '#5B9BE6', interested: '#E2BC70', quoted: '#3FB5C9', viewing: '#B58AE0', negotiating: '#E8894A', reserved: '#9CA2B2', sold: '#48C484', notint: '#DE5454' };
 const LS = 'isales.clients.v1', OB = 'isales.clients.outbox.v1';
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
@@ -103,9 +103,9 @@ export function stopPolling() { timer = null; removeEventListener('isales:cs', o
 const onCs = () => { if (mode.server) { refresh(); refreshTasks(); } };
 
 /** Import rows read from a file (the server merges the ones that already exist by number / e-mail). Sent in batches of 300. */
-export async function importRows(user, rows, onProgress) {
+export async function importRows(user, rows, onProgress, stage = 'new') {
   const tot = { added: 0, merged: 0, skipped: 0, bad: [] };
-  for (let i = 0; i < rows.length; i += 300) { const r = await api('/clients/import', { rows: rows.slice(i, i + 300) }); if (r.err || r.status !== 200) return { err: r.err || 'fail', ...tot };
+  for (let i = 0; i < rows.length; i += 300) { const r = await api('/clients/import', { rows: rows.slice(i, i + 300), stage }); if (r.err || r.status !== 200) return { err: r.err || 'fail', ...tot };
     tot.added += r.added; tot.merged += r.merged; tot.skipped += r.skipped; tot.bad.push(...(r.bad || []).map(n => n + i)); onProgress?.(Math.min(rows.length, i + 300)); }
   logClient(user, 'client.import', String(rows.length), { added: tot.added, merged: tot.merged }); await refresh(); return tot;
 }
@@ -131,7 +131,7 @@ export const dueTasks = user => tasks.list.filter(t => !t.done && t.uid === user
 export function temperature(c, now = Date.now()) {
   if (c.status === 'sold' || c.status === 'notint') return null;
   const D = 864e5, why = []; let pts = 0; const add = (n, w) => { pts += n; why.push(w); };
-  if (c.status === 'reserved') add(6, 'reserved'); else if (c.status === 'negotiating') add(3, 'negotiating'); else if (c.status === 'viewing') add(2, 'viewing'); else if (c.status === 'interested') add(1, 'contacted');
+  if (c.status === 'reserved') add(6, 'reserved'); else if (c.status === 'negotiating') add(3, 'negotiating'); else if (c.status === 'viewing') add(2, 'viewing'); else if (c.status === 'quoted') add(1, 'quoted'); else if (c.status === 'interested') add(1, 'contacted');
   if (c.opens_n > 0) { add(2, 'opened'); if (c.opens_n >= 3) add(1, 'openedMany'); if (c.last_open && now - c.last_open <= 2 * D) add(2, 'recentOpen'); else if (c.last_open && now - c.last_open <= 7 * D) add(1, 'weekOpen'); if (c.gap != null && c.gap <= 36e5) add(1, 'fastOpen'); }
   else if (c.last_sent && now - c.last_sent > 2 * D) add(-2, 'notOpened');
   if ((c.calls || 0) >= 1) add(1, 'called');

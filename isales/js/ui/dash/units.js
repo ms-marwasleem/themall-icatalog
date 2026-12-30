@@ -6,6 +6,7 @@ import { dtable } from './table.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
 import { t, getLang } from '../../i18n.js';
 import { X } from './strings.js';
+import { takePreset } from './dashnav.js';
 
 const STAT = ['available', 'reserved', 'sold'], ACTS = ['shop', 'restaurant', 'office', 'clothes', 'homeware', 'electronics', 'mobiles'];
 const nf = n => Math.round(n).toLocaleString('en-US');
@@ -36,6 +37,6 @@ export function unitsPage({ user }) {
     if (c.key === 'phase') return commit(u, { phase: v });
     return commit(u, { [c.key]: v });
   };
-  const tbl = dtable({ cols, rows: () => Object.values(db.units), searchKeys: ['code'], searchPh: U.searchUnits, onEdit, count: U.cnt });
+  const tbl = dtable({ cols, rows: () => Object.values(db.units), searchKeys: ['code'], searchPh: U.searchUnits, onEdit, count: U.cnt, initial: takePreset('units') });
   return h('div.ued', {}, tbl);
 }

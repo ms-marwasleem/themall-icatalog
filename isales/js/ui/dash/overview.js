@@ -12,7 +12,7 @@ import { ST, kpiData, chartCards } from './salescharts.js';
 const nf = n => Math.round(n).toLocaleString('en-US');
 const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : nf(n);
 let selFloor = null, selPhase = '';
-export function overview({ user, go, redraw }) {
+export function companyOverview({ user, go, redraw }) {
   const D = dt(), T = t(), PH = X().ph, phs = [...db.project.phases.filter(p => p.open), ...db.project.phases.filter(p => !p.open)];
   if (selPhase && !phs.some(p => p.id === selPhase)) selPhase = '';
   const units = Object.values(db.units).filter(u => !selPhase || u.phase === selPhase), cur = db.project.currency[document.documentElement.lang === 'en' ? 'en' : 'ar'];
