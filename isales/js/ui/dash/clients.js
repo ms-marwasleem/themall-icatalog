@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { frame } from './layout.js';
+import { frame, tipBox } from './layout.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, logClient } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
@@ -184,7 +184,7 @@ export function clientsPage({ user }) {
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...frame(D.tabs.clients, [h('div.sub', {}, C.intro + ' ' + R.tempIntro), bar, trange, tabs].filter(Boolean), [charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean)));
+    root.replaceChildren(...frame(D.tabs.clients, [bar, trange, tabs].filter(Boolean), [charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
@@ -198,7 +198,7 @@ export function clientsPage({ user }) {
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
         ondrop: e => { e.preventDefault(); col.classList.remove('over'); const c = store.list.find(x => x.id === e.dataTransfer.getData('text/plain')); if (c && canEdit(c)) changeStatus(c, k); } },
         h('div.khead', {}, h('i'), h('b', {}, C.st[k]), h('span.dim', {}, String(list.length))), h('div.kbody', {}, ...(list.length ? list.slice(0, MAXCARD).map(card) : [h('div.sub.dim', {}, R.noCards)]), list.length > MAXCARD ? h('div.sub.dim', {}, '+' + (list.length - MAXCARD)) : null)); return col; });
-    return h('div.kboard-wrap', {}, h('div.sub.dim', {}, R.boardHint), h('div.kboard', {}, ...cols));
+    return h('div.kboard-wrap', {}, tipBox(R.boardHint), h('div.kboard', {}, ...cols));
   }
   /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */
   function unitCard(code) {

@@ -6,6 +6,7 @@ import { convPage } from './conv.js';
 import { settingsPage } from './settings.js';
 import { globalSearch } from './gsearch.js';
 import { N } from './strings2.js';
+import { setNav } from './dashnav.js';
 import { employees } from './employees.js';
 import { unitsPage } from './units.js';
 import { plansPage } from './plans.js';
@@ -79,6 +80,8 @@ export function dashboard(user, { nav } = {}) {
     body.replaceChildren(page);
   };
   const can = k => tabs.includes(k);
+  const real = k => PRICING.includes(k) ? 'pricing' : k;
+  setNav(k => open(real(k)), k => can(real(k)));
   const off = onChange(() => { if (!document.contains(body)) return off(); if (body.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; draw(); });
   draw();
   startPolling(); startInquiries(); const offI = onInquiries(() => { if (!document.contains(body)) { offI(); stopInquiries(); return; } drawBar(); });

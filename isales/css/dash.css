@@ -33,7 +33,7 @@ td .dsel.dc{background-color:transparent;border-color:transparent}td .dsel.dc:ho
 .card2{border:1px solid var(--panel-border);border-radius:1.6rem;background:var(--card);padding:1.6rem;display:flex;flex-direction:column;gap:1.1rem}
 .card2 h4,.apprs h4{font-size:var(--d-h);font-weight:400;color:var(--gold)}
 .ovw,.cpage,.plans,.apprs{display:flex;flex-direction:column;gap:1.4rem}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:1rem}
 .kpi{border:1px solid var(--panel-border);border-radius:1.4rem;background:var(--card);padding:1.2rem 1.4rem;border-inline-start:.4rem solid var(--c,var(--primary))}
 .kl{color:var(--text-2);font-size:var(--d-s)}.kv{font-size:var(--d-kpi);font-weight:300}.ks{color:var(--text-3);font-size:var(--d-s)}
 .fbar{display:grid;grid-template-columns:12rem minmax(0,1fr) 4rem;align-items:center;gap:1rem;font-size:var(--d-s)}
@@ -90,7 +90,7 @@ table.dt td.miss{background:rgba(222,84,84,.08)}table.dt td.miss input.dc{border
 table.dt td,table.dt th{text-align:start}input.dc,input.dc.n,.numin.sm{direction:inherit;text-align:start}
 /* log statistics */
 .sech{font-size:var(--d-h);font-weight:400;color:var(--gold)}
-.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(30rem,1fr));gap:1.2rem}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(30rem,100%),1fr));gap:1.2rem}
 .sbars{display:flex;flex-direction:column;gap:.8rem}.sbar{display:grid;grid-template-columns:9rem minmax(0,1fr) 3.4rem;gap:1rem;align-items:center;font-size:var(--d-s)}
 .sbar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}.sbar .sb{height:1.1rem;border-radius:1rem;background:rgba(var(--ov),.07);overflow:hidden}.sbar .sb i{display:block;height:100%;border-radius:1rem;background:linear-gradient(90deg,var(--teal),var(--gold))}
 .sbar b{font-weight:400;text-align:end}
@@ -105,7 +105,7 @@ table.dt td,table.dt th{text-align:start}input.dc,input.dc.n,.numin.sm{direction
 .mapbox{position:relative;width:min(60rem,100%);aspect-ratio:16/10;border-radius:1.4rem;overflow:hidden;border:1px solid var(--panel-border);cursor:crosshair}
 .mapimg2{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(.7) brightness(.7)}
 .mdot,.mpin{position:absolute;width:1.6rem;height:1.6rem;margin:-.8rem 0 0 -.8rem;border-radius:50%;background:var(--gold);border:2px solid #0b1220;pointer-events:none}.mpin{background:#fff;width:2rem;height:2rem;margin:-1rem 0 0 -1rem}.mdot.on{background:var(--st-available);width:2.2rem;height:2.2rem;margin:-1.1rem 0 0 -1.1rem}
-.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:1rem}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16rem,100%),1fr));gap:1rem}
 .phcard{position:relative;aspect-ratio:4/3;border-radius:1.2rem;overflow:hidden;border:1px solid var(--panel-border)}.phcard img{width:100%;height:100%;object-fit:cover;display:block}
 .phcard button{position:absolute;top:.6rem;width:3.4rem;height:3.4rem;border-radius:50%;background:rgba(8,14,28,.75);border:1px solid rgba(var(--ov),.3);color:#fff;display:grid;place-items:center;padding:0}.phcard button span{width:2rem;height:2rem;display:block}.phcard button span svg{width:100%;height:100%}
 .phcard .star{inset-inline-start:.6rem}.phcard .del{inset-inline-end:.6rem}.phcard .star.on{background:var(--gold);color:#0b1220;border-color:var(--gold)}.phcard .star.on svg{fill:currentColor}
@@ -185,7 +185,7 @@ table.dt th{padding:.6rem .7rem}
 
 .ftabs-wrap{display:flex;flex-direction:column}
 .fsum{margin-bottom:12px}
-.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:8px}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(11rem,100%),1fr));gap:8px}
 .ugrid .uchip{display:flex;flex-direction:column;gap:2px;padding:.8rem 1.2rem;border-radius:10px;border:1.5px solid var(--c);font-size:var(--fs-s)}
 .ugrid .uchip b{font-weight:600}.ugrid .uchip span{opacity:.75}
 /* "My account" sits right above logout, same size/font */
@@ -224,7 +224,7 @@ table.dt th{padding:.6rem .7rem}
   .acc-main,.account{zoom:1}
 }
 /* ---------- reports page ---------- */
-.reports .rp-sec .chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(30rem,1fr));gap:.8rem 2rem}
+.reports .rp-sec .chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30rem,100%),1fr));gap:.8rem 2rem}
 .rp-sh{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap}.rp-sh h4{margin:0}
 .reports .chk span small{opacity:.6}
 .rp-go{gap:1rem}.rp-go .btn{min-width:16rem}
@@ -245,7 +245,7 @@ table.dt th{padding:.6rem .7rem}
 /* sales performance (overview + reports) */
 .perfc{display:flex;flex-direction:column;gap:1.2rem}.perf{display:flex;flex-direction:column;gap:1.2rem}.pbar{align-items:center}
 .perf-k .kv small.ku{font-size:var(--d-s);color:var(--text-3)}
-.perf-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(32rem,1fr));gap:1.2rem}
+.perf-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(32rem,100%),1fr));gap:1.2rem}
 .ch-card{display:flex;flex-direction:column;gap:.8rem;min-width:0}.ch-card h4{margin:0}
 .bars{display:flex;flex-direction:column;gap:.9rem}.bar-r{display:grid;grid-template-columns:9rem 1fr;gap:1rem;align-items:center}
 .bar-n{font-size:var(--d-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -514,3 +514,11 @@ html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
 .gs-ic{position:absolute;inset-inline-end:1.1rem;top:50%;transform:translateY(-50%);display:flex;pointer-events:none;color:var(--text-3)}
 .gs-ic svg{width:1.8rem;height:1.8rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .gs:focus-within .gs-ic{color:var(--gold)}
+
+/* main tabs join their panel exactly like the inner tabs (the flex gap of .dash used to leave a visible strip between them) */
+.dash .adm-tabs{margin-bottom:calc(-1px - 1.4rem)}
+/* page scroll: the panel fills what is left of the screen and only .adm-body scrolls (the old chain let tpanel grow past the screen while .acc-main was overflow:hidden) */
+.dash{min-height:0;overflow:hidden}
+.dash .tpanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.dash .tpanel>.inner-tabs{flex:none}
+.dash .tpanel>.adm-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}

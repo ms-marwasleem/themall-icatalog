@@ -1,4 +1,5 @@
 import { h, s } from '../dom.js';
+import { tipHead } from './layout.js';
 import { getLang } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
 import { api } from '../../sync.js';
@@ -80,15 +81,15 @@ export function statsPage({ user }) {
       h('div.card2', {}, h('h4', {}, S.country), pie([...ctry].map(([c, n]) => [countryName(c), n]), po)),
       h('div.card2', {}, h('h4', {}, S.city), pie(cityRows, { ...po, max: 8 })),
       h('div.card2', {}, h('h4', {}, S.lang), pie(r.lang.map(x => [S.langN[x.lang] || x.lang || '—', x.n]), po)));
-    root.replaceChildren(h('div.sub', {}, S.intro), chips, kpis, h('div.card2', {}, h('h4', {}, S.daily), r.daily.length ? lineChart(r.daily, S) : h('div.sub.dim', {}, S.empty)), pies,
-      r.since ? h('div.sub.dim', {}, S.since(fmtDate(r.since))) : null, h('div.sub.dim', {}, S.note), testCard());
+    root.replaceChildren(chips, kpis, h('div.card2', {}, tipHead('h4', S.daily, [S.intro, S.note]), r.daily.length ? lineChart(r.daily, S) : h('div.sub.dim', {}, S.empty)), pies,
+      r.since ? h('div.sub.dim', {}, S.since(fmtDate(r.since))) : null, testCard());
   };
   const load = async () => { const r = await api('/stats?days=' + range, undefined, 'GET'); if (r.tot) { cache = r; draw(r); } else if (!cache) root.replaceChildren(h('div.sub.dim', {}, S.fail)); };
   const testBox = h('div.card2'), testCard = () => testBox;
   const loadTest = async () => {
     const r = await api('/test', undefined, 'GET'); if (!r.users) return;
     const when = at => at ? fmtDate(at, true) : '—';
-    testBox.replaceChildren(h('h4', {}, S.demo), h('div.sub', {}, S.demoIntro),
+    testBox.replaceChildren(tipHead('h4', S.demo, S.demoIntro),
       ...r.users.map(u => h('div.rec', {}, h('b', {}, u.username), h('span', {}, `${u.name} · ${S.roleN[u.role] || u.role}`),
         h('button.pill.sm', { onclick: () => formDlg(S.pwTitle(u.username), [{ key: 'pw', label: S.newPw, type: 'text', value: '' }], v => { if (String(v.pw || '').length < 4) return S.pwShort; api('/test/pw', { uid: u.id, password: v.pw }).then(x => toast(x.ok ? S.pwDone : S.pwShort, !x.ok)); }, { okLabel: S.save }) }, S.pw))),
       h('div.sub', {}, `${S.last}: ${when(r.lastReset)} · ${S.next}: ${when(r.next)}`),

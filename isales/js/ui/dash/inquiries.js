@@ -42,9 +42,9 @@ export function inquiriesPage({ user }) {
         h('a.btn.sm', { href: 'tel:' + x.phone }, T.call), h('a.btn.sm', { href: whatsappUrl(x.phone, ''), target: '_blank', rel: 'noopener' }, T.wa)));
     const table = () => h('div.dt-wrap', {}, h('table.dt', {}, h('thead', {}, h('tr', {}, [T.date, T.unit, T.client, T.phone, T.msg, T.status].map(c => h('th', {}, c)))),
       h('tbody', {}, rows.map(x => h('tr', {}, h('td', {}, fmtDate(x.created, true)), h('td', {}, unitCell(x)), h('td', {}, x.name), h('td', { dir: 'ltr' }, x.phone), h('td', {}, x.msg || '—'), h('td', {}, stateCell(x)))))));
-    root.replaceChildren(...frame(T.title, [h('div.sub.dim', {}, rep ? T.hintRep : T.hintMgr), h('div.chips', {}, chip('all', T.all, all.length), chip('new', T.new, nNew), chip('done', T.done, nDone))], [
+    root.replaceChildren(...frame(T.title, [h('div.chips', {}, chip('all', T.all, all.length), chip('new', T.new, nNew), chip('done', T.done, nDone))], [
       ...(rep ? [] : [h('div.chips', {}, h('span.pill.sm', {}, `${T.total}: ${all.length}`), h('span.pill.sm', {}, `${T.pending}: ${nNew}`), h('span.pill.sm', {}, `${T.answered}: ${nDone}`), h('button.pill.sm', { onclick: exportXlsx }, T.export))]),
-      !inq.loaded && !all.length ? h('div.sub.dim', {}, inq.error ? T.needServer : T.load) : !rows.length ? h('div.sub.dim', {}, T.empty) : rep ? h('div.apprs', {}, rows.slice(0, 200).map(card)) : table()]));
+      !inq.loaded && !all.length ? h('div.sub.dim', {}, inq.error ? T.needServer : T.load) : !rows.length ? h('div.sub.dim', {}, T.empty) : rep ? h('div.apprs', {}, rows.slice(0, 200).map(card)) : table()], rep ? T.hintRep : T.hintMgr));
   };
   const off = onInquiries(() => { if (!document.contains(root)) return off(); draw(); });
   draw(); refreshInquiries();

@@ -14,7 +14,7 @@ import { dtable } from './table.js';
 import { periodBar, periodBad, collect, canSeeTeam, PL, bounds, DAY } from './period.js';
 import { kpiData, chartCards } from './salescharts.js';
 import { quoteStats, QS } from './audit.js';
-import { frame } from './layout.js';
+import { frame, emptyState } from './layout.js';
 import { perm } from '../../core/permissions.js';
 
 /** One layout for every dashboard page: title and period filter sit OUTSIDE, all the information (cards, charts, tables) sits INSIDE one rectangle. */
@@ -52,15 +52,15 @@ export function unitsStatsPage({ redraw }) {
   const all = Object.values(db.units), freeN = all.filter(u => !u.phase).length;
   const items = mode === 'floors' ? floors.map(f => ({ id: f.code, name: T.floorNames[f.code] || f.code, pick: u => u.floor === f.code }))
     : [...phs.map(p => ({ id: p.id, name: p.name, note: p.open ? PH.open : PH.closed, pick: u => u.phase === p.id })), ...(freeN && phs.length ? [{ id: '_none', name: S.noPhase, pick: u => !u.phase }] : [])];
-  const keys = ['', ...items.map(i => i.id)], sel = mode === 'floors' ? selFloor : selPhase, id = keys.includes(sel) ? sel : '';
-  const cur_ = items.find(i => i.id === id), us = cur_ ? all.filter(cur_.pick) : all;
-  const by = s => us.filter(u => effStatus(u) === s), sum = l => l.reduce((a, u) => a + listPriceOf(u), 0), pc = n => us.length ? Math.round(n / us.length * 100) + '%' : '—';
-  const cards = h('div.kpis', {}, kpiCard(D.ov.units, us.length), ['available', 'reserved', 'sold'].map(s => kpiCard(D.st[s], by(s).length, `${compact(sum(by(s)))} ${cur} · ${pc(by(s).length)}`, 'st-' + s)));
-  const set = (k, v) => { if (mode === 'floors') selFloor = v; else selPhase = v; redraw(); };
+  const keys = items.map(i => i.id), sel = mode === 'floors' ? selFloor : selPhase, id = keys.includes(sel) ? sel : keys[0] ?? '';
+  const stats = us => { const by = s => us.filter(u => effStatus(u) === s), sum = l => l.reduce((a, u) => a + listPriceOf(u), 0), pc = n => us.length ? Math.round(n / us.length * 100) + '%' : '—';
+    return h('div.kpis', {}, kpiCard(D.ov.units, us.length), ['available', 'reserved', 'sold'].map(s => kpiCard(D.st[s], by(s).length, `${compact(sum(by(s)))} ${cur} · ${pc(by(s).length)}`, 'st-' + s))); };
+  const cur_ = items.find(i => i.id === id), set = v => { if (mode === 'floors') selFloor = v; else selPhase = v; redraw(); };
   const modes = h('div.ctabs', {}, ...['floors', 'phases'].map(m => h('button.pill' + (mode === m ? '.on' : ''), { onclick: () => { mode = m; redraw(); } }, S[m])));
-  const tabs = h('div.ftabs', { role: 'tablist' }, ...[{ id: '', name: S.all }, ...items].map(i => h('button.ftab' + (id === i.id ? '.on' : ''), { role: 'tab', 'aria-selected': String(id === i.id), onclick: () => set(mode, i.id) }, i.name, i.note ? h('small', {}, ' · ' + i.note) : null)));
-  const empty = mode === 'phases' && !phs.length ? h('div.sub.dim', {}, PH.none) : null;
-  return h('div.cpage.dsec', {}, h('h4.sech', {}, N().tab.sunits), modes, h('div.ibox', {}, tabs, h('div.ftabbody', {}, empty || cards)));
+  const tabs = h('div.ftabs', { role: 'tablist' }, ...items.map(i => h('button.ftab' + (id === i.id ? '.on' : ''), { role: 'tab', 'aria-selected': String(id === i.id), onclick: () => set(i.id) }, i.name, i.note ? h('small', {}, ' · ' + i.note) : null)));
+  const empty = !items.length ? (mode === 'phases' ? emptyState(PH.none, 'phases') : h('div.empty', {}, S.noFloors)) : null;
+  // whole project on top (no «all» tab below), then by floors | by phases with one tab per floor / phase
+  return h('div.cpage.dsec', {}, h('div.card2.dbox', {}, stats(all)), modes, empty ? h('div.ibox', {}, empty) : h('div.ibox', {}, tabs, h('div.ftabbody', {}, stats(all.filter(cur_.pick)))));
 }
 
 /** Third inner tab: quote statistics (sent, opened, open rate, … from the shared quotes, then which units / floors / activities were quoted most). */

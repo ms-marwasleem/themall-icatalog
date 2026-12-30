@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { tipBox, tipHead } from './layout.js';
 import { db, addLocation, renameLocation, deleteLocation, unitsAt, isAdmin, updateUnit } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { dtable } from './table.js';
@@ -20,7 +21,7 @@ export function locationsPage({ user, redraw }) {
   const T = t(), assign = dtable({ cols: [{ key: 'code', label: D.un.code, type: 'ro', w: '9rem' }, { key: 'floor', label: D.un.floor, type: 'ro', get: u => T.floorNames[u.floor], sort: u => u.floor, w: '13rem' },
     { key: 'loc', label: D.un.pos, type: 'select', get: u => u.loc || '', editable: () => true, options: () => [{ value: '', label: D.un.noLoc, disabled: true }, ...db.project.locations.map(l => ({ value: l.id, label: l[getLang()] || l.ar }))], w: '16rem' }],
     rows: () => Object.values(db.units), searchKeys: ['code'], searchPh: D.un.searchUnits, onEdit: (u, c, v) => updateUnit(user, u.code, { loc: v }), count: D.un.cnt });
-  return h('div.cpage', {}, h('div.dt-bar', {}, h('span.sub', {}, L.intro), addBtn),
+  return h('div.cpage', {}, h('div.dt-bar', {}, tipBox(L.intro), addBtn),
     h('div.dt-wrap', {}, h('table.dt', {}, h('thead', {}, h('tr', {}, [L.nameAr, L.nameEn, L.units, ''].map(x => h('th', {}, x)))), h('tbody', {}, rows.length ? rows : h('tr', {}, h('td.empty-row', { colspan: 4 }, L.none))))),
-    h('h4.sech', {}, L.assignT), h('div.sub', {}, L.assignHint), assign);
+    tipHead('h4.sech', L.assignT, L.assignHint), assign);
 }

@@ -43,3 +43,9 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 - Four sections with inner tabs (max 5 each): إحصائيات (أداء المبيعات، الوحدات، عروض الأسعار، العملاء)، CRM (العملاء، المهام، عروض الأسعار، طلبات الكتالوج، إحصائيات التحويل)، المشروع (الوحدات، مراحل الطرح، الخطط وأسعار المتر، مواقع الوحدات، المشروع)، الفريق والإدارة (الموظفون، التقارير، الإعدادات). Groups live in `js/ui/dash/index.js` (`GROUPS`); a section or tab the user has no permission for is hidden.
 - Table cells are never open boxes: a pen opens the editor with ✓ / ✗ (`penCell` in `dash/table.js`, `penField` in `dash/phonecell.js`). Sensitive changes ask «من X إلى Y» first; after saving a toast «تم الحفظ» with «تراجع» appears.
 - Message templates: defaults by the admin (Settings tab), personal copy per user (`user.tpl`, edited in «حسابي»); logic in `js/core/templates.js`.
+
+## Explanations and shortcuts (2026-12-30)
+- **infoTip** (`dash/layout.js` `tipHead` / `tipBox`, css system.css §10): every explanatory sentence of a dashboard page sits behind a small «i» next to its heading; the text slides open under it and closes on a second tap or a tap outside. Never use it for empty states or important warnings.
+- **goLink / emptyState** (`layout.js`, css §11): when a list/statistic is empty (or a note says "set it in another tab") because the data is edited on another page, show the explanation plus a shortcut button at the END of the row. It uses the same navigation as global search (`dashnav.js` `setNav`) and only appears if the user may open that page.
+- Tabs that show a total above them have no «الكل» tab (units statistics).
+- Scrolling: only `.adm-body` scrolls vertically (the `.tpanel` fills the remaining height); grids use `minmax(min(Nrem,100%),1fr)` so cards never spill past the panel.
