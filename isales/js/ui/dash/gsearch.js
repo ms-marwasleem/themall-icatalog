@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { icon } from '../icons.js';
 import { db, isAdmin } from '../../data/db.js';
 import { store } from '../../clients.js';
 import { norm } from '../../core/text.js';
@@ -19,7 +20,14 @@ export function globalSearch({ user, go, can }) {
     if (can('employees')) { const m = db.users.filter(u => !u.superAdmin && norm([u.name, u.username, u.email].join(' ')).includes(q)).slice(0, 5); out.push(group(T.staff, m.map(u => item(u.name, u.username, 'employees', 'name', u.name)))); }
     const g = out.filter(Boolean); box.hidden = false; box.replaceChildren(...(g.length ? g : [h('div.gs-n', {}, T.none)]));
   }
-  const root = h('div.gs', {}, input, box);
-  document.addEventListener('pointerdown', e => { if (!document.contains(root)) return; if (!root.contains(e.target)) box.hidden = true; }, true);
+  const mag = h('span.gs-ic', { html: icon('search') });
+  const root = h('div.gs', {}, input, mag, box);
+  // Anything outside the box closes the results and drops focus (so the keyboard closes on phones/tablets)
+  const close = () => { box.hidden = true; if (document.activeElement === input) input.blur(); };
+  const outside = e => { if (!document.contains(root)) return; if (!root.contains(e.target)) close(); };
+  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('touchstart', outside, { capture: true, passive: true });
+  document.addEventListener('scroll', e => { if (document.contains(root) && !root.contains(e.target) && document.activeElement === input) close(); }, true);
+  document.addEventListener('isales:dashtab', close);
   return root;
 }
