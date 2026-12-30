@@ -152,7 +152,7 @@ function merge3(base, local, server) {
     for (const k of ['status', 'area', 'dims', 'loc', 'acts']) if (!same(l[k], b[k])) { patch[k] = l[k]; from[k] = s[k]; }
     if (Object.keys(patch).length) created.push(code), out.conflicts.unshift({ id: 'c' + Math.random().toString(36).slice(2, 9), at: Date.now(), code, by: l.updatedBy, byName: nameOf(l.updatedBy), byRole: roleOf(l.updatedBy) || 'rep', patch, from, state: 'open' });
   }
-  for (const k of ['project', 'users', 'discounts']) if (!same(local[k], base[k])) out[k] = local[k];
+  for (const k of ['project', 'users', 'discounts', 'titles']) if (!same(local[k], base[k])) out[k] = local[k];
   for (const k of ['audit', 'conflicts']) {
     const ids = new Set((out[k] || []).map(x => x.id)), bm = new Map((base[k] || []).map(x => [x.id, x]));
     for (const x of local[k] || []) { if (!ids.has(x.id)) (out[k] ||= []).push(x); else if (!same(x, bm.get(x.id))) out[k] = out[k].map(y => y.id === x.id ? x : y); }

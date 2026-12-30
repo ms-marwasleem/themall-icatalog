@@ -1,7 +1,8 @@
 import { h } from './dom.js';
 import { t } from '../i18n.js';
 import { data } from '../store.js';
-import { dt } from './dash/dt.js';
+import { dt, jobName } from './dash/dt.js';
+import { db } from '../data/db.js';
 import { installEntry, installButton } from './install.js';
 import { themeButton } from './themePicker.js';
 import { icon } from './icons.js';
@@ -13,7 +14,7 @@ export function account(content, { onLogout } = {}) {
   const T = t(), D = dt(), user = data.user, admin = user.role === 'admin', p = user.perms;
   const row = (l, v) => h('div.row', {}, h('span', {}, l), h('b', {}, v));
   const nav = h('nav.side-nav', { 'aria-label': D.title });
-  const profile = h('div.panel.acc-side', {}, h('div.acc-id', {}, h('div.avatar', {}, user.name.slice(0, 1)), h('h2', {}, user.name), h('div.sub', {}, (user.superAdmin ? T.roleName.sys : T.roleName[user.role]) || user.role), h('div.sub.em', {}, user.email || D.emp.noEmail),
+  const profile = h('div.panel.acc-side', {}, h('div.acc-id', {}, h('div.avatar', {}, user.name.slice(0, 1)), h('h2', {}, user.name), h('div.sub', {}, user.superAdmin ? T.roleName.sys : jobName(user, db.titles)), h('div.sub.em', {}, user.email || D.emp.noEmail),
       h('button.acc-tog', { 'aria-label': T.accMore, 'aria-expanded': 'false', onclick: e => { const o = profile.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); } }, h('i.chev'))),
     admin ? null : h('div.rows', {},
       row(T.statusPerm, p.statuses.length ? p.statuses.map(s => T.fst[s]).join(' · ') : T.no), row(T.areaPerm, p.editArea ? T.yes : T.no), row(T.customPerm, p.customPlan ? T.yes : T.no), row(T.maxDisc, p.maxDiscountPct + '%')),
