@@ -4,7 +4,7 @@
 import { units as seedUnits } from './themall.units.js';
 import { project as seedProject, users as seedUsers } from './themall.project.js';
 import { payCount, PAY_FREQS } from '../core/plan.js';
-import { effPerms } from '../core/permissions.js';
+import { effPerms, rankOf, outranks, jobPerms, grantsAbove, levelRole, GM_ID, TITLE_LEVELS, PERM_KEYS } from '../core/permissions.js';
 
 const KEY = 'isales.db.v2';
 const subs = new Set();
@@ -14,12 +14,13 @@ const uid = p => p + Math.random().toString(36).slice(2, 9);
 const num = () => String(Math.floor(100000 + Math.random() * 900000));
 
 /** Live documents. Identity of these objects never changes (reload merges in place) so the UI can hold references. */
-export const db = { rev: 0, ws: 'r', units: {}, project: {}, users: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} };
+export const db = { rev: 0, ws: 'r', units: {}, project: {}, users: [], titles: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} };
 
 const HL_NAMES = { floors: { ar: 'أدوار', en: 'Floors' }, units: { ar: 'وحدة تجارية', en: 'Retail units' }, wc: { ar: 'دورة مياه', en: 'Restrooms' }, escalators: { ar: 'سلالم كهربائية', en: 'Escalators' }, games: { ar: 'منطقة ألعاب', en: 'Play area' }, prayer: { ar: 'مصلى', en: 'Prayer room' }, garage: { ar: 'جراج سيارات', en: 'Car garage' }, fountain: { ar: 'نافورة راقصة', en: 'Dancing fountain' } };
 const LM_NAMES = { mosque: { ar: 'مسجد الرحمن', en: 'Al-Rahman Mosque' }, school: { ar: 'مدرسة التميز', en: 'Excellence School' }, metro: { ar: 'محطة المترو', en: 'Metro station' }, hospital: { ar: 'مستشفى السلام', en: 'Salam Hospital' }, club: { ar: 'نادي الشمس', en: 'Sun Club' } };
 /** Bring any stored/seed document to the current shape (older builds: price per unit, front/back flag, % only payments). */
 function migrate(doc) {
+  doc.titles ||= [];
   const P = doc.project, us = Object.values(doc.units);
   if (!P.locations) P.locations = [{ id: 'front', ar: 'أمامي', en: 'Front' }, { id: 'back', ar: 'خلفي', en: 'Back' }];
   if (!P.plan) P.plan = { frontSide: 'bottom', northDeg: 0 };
@@ -71,7 +72,7 @@ function migrate(doc) {
   }
   return doc;
 }
-const fresh = () => ({ rev: 0, units: Object.fromEntries(Object.entries(clone(seedUnits)).map(([k, u]) => [k, { ...u, rev: 0 }])), project: clone(seedProject), users: clone(seedUsers), audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} });
+const fresh = () => ({ rev: 0, units: Object.fromEntries(Object.entries(clone(seedUnits)).map(([k, u]) => [k, { ...u, rev: 0 }])), project: clone(seedProject), users: clone(seedUsers), titles: [], audit: [], discounts: [], conflicts: [], resets: {}, pendingEmail: {} });
 const freshDoc = () => migrate(fresh());
 function fill(dst, src) {
   if (Array.isArray(dst)) { dst.length = 0; dst.push(...src); return; }
@@ -87,6 +88,7 @@ function apply(doc) {
   const next = doc.users.map(u => { u = { ...u, perms: effPerms(u) }; const cur = old.get(u.id); if (!cur) return u; fill(cur, u); return cur; });
   fill(db.users, next);
   for (const k of ['audit', 'discounts', 'conflicts']) fill(db[k], doc[k]);
+  fill(db.titles, doc.titles || []);
   fill(db.resets, doc.resets); fill(db.pendingEmail, doc.pendingEmail);
 }
 function read() {
@@ -178,7 +180,7 @@ export function changePassword(userId, oldPw, newPw) {
 }
 /** Admin sets a temporary password; the user must change it at next sign-in. */
 export function adminResetPassword(actor, userId) {
-  if (!isAdmin(actor)) return err('denied'); const u = userById(userId); if (!u) return err('nf');
+  if (!isAdmin(actor)) return err('denied'); const u = userById(userId); if (!u) return err('nf'); if (userId !== actor.id && !outranks(actor, u, db.titles)) return err('levelDenied');
   const temp = 'T' + num() + 'x'; u.password = temp; u.mustChange = true; log(actor, 'pw.reset', u.username); commit(); return ok({ temp });
 }
 /** Forgot password: a code goes to the user's email (demo returns it so the UI can show it; a server will only email it). */
@@ -212,33 +214,67 @@ export function updateProfile(user, { name, username }) {
 }
 
 /* ---------------- users (admin) ---------------- */
-export function addUser(actor, { name, username, email, role, password }) {
-  if (!isAdmin(actor)) return err('denied');
+/** May `actor` create or edit an account that has this role / title? (never his own level or above; project admins only by the hidden super admin; one general manager) */
+function levelErr(actor, role, title, exceptId) {
+  const to = { role, title }; if (!outranks(actor, to, db.titles)) return role === 'admin' ? 'adminDenied' : 'roleDenied';
+  if (title === GM_ID && db.users.some(u => u.title === GM_ID && u.id !== exceptId)) return 'gmOnce';
+  if (title && title !== GM_ID && !db.titles.some(t => t.id === title)) return 'badTitle';
+  return null;
+}
+export function addUser(actor, { name, username, email, role, title, password, perms }) {
   const un = normU(username), em = normE(email);
+  const e0 = levelErr(actor, role, title); if (e0) return err(e0);
   if (!String(name || '').trim()) return err('nameEmpty'); if (!/^[a-z0-9._-]{3,}$/.test(un)) return err('userBad'); if (db.users.some(x => x.username === un)) return err('userTaken');
   if (em && !emailOk(em)) return err('emailBad'); if (em && emailTaken(em)) return err('emailTaken');
   if (role === 'admin' && !em) return err('adminEmail'); if (!pwOk(password)) return err('pwShort');
-  const perms = effPerms({ role, perms: {} });
-  const u = { id: uid('u'), username: un, password, name: String(name).trim(), email: em, role, active: true, mustChange: true, perms, createdAt: now() };
-  db.users.push(u); log(actor, 'user.add', un, { role }); commit(); return ok({ user: u });
+  const pm = effPerms({ role, perms: { ...(perms || {}), v: 2 } }); if (grantsAbove(actor, null, pm)) return err('permDenied');
+  const u = { id: uid('u'), username: un, password, name: String(name).trim(), email: em, role, ...(title ? { title } : {}), active: true, mustChange: true, perms: pm, createdAt: now() };
+  db.users.push(u); log(actor, 'user.add', un, { role, title }); commit(); return ok({ user: u });
 }
 const activeAdmins = () => db.users.filter(u => u.role === 'admin' && u.active);
 export function updateUser(actor, id, patch) {
-  if (!isAdmin(actor)) return err('denied'); const u = userById(id); if (!u) return err('nf');
+  const u = userById(id); if (!u) return err('nf');
+  if (id !== actor.id && !outranks(actor, u, db.titles)) return err('levelDenied');
+  if (id === actor.id && !isAdmin(actor)) return err('denied');
   const from = {}, to = {};
-  const set = (k, v) => { from[k] = u[k]; to[k] = v; u[k] = v; };
+  const set = (k, v) => { from[k] = u[k]; to[k] = v; if (v === undefined) delete u[k]; else u[k] = v; };
   if ('name' in patch) { const n = String(patch.name).trim(); if (!n) return err('nameEmpty'); set('name', n); }
   if ('username' in patch) { const k = normU(patch.username); if (!/^[a-z0-9._-]{3,}$/.test(k)) return err('userBad'); if (db.users.some(x => x.id !== id && x.username === k)) return err('userTaken'); set('username', k); }
   if ('email' in patch) { const e = normE(patch.email); if (e && !emailOk(e)) return err('emailBad'); if (e && emailTaken(e, id)) return err('emailTaken'); if (!e && u.role === 'admin') return err('adminEmail'); set('email', e); }
-  if ('role' in patch && patch.role !== u.role) { if (u.role === 'admin' && activeAdmins().length < 2) return err('lastAdmin'); if (patch.role === 'admin' && !u.email) return err('adminEmail'); set('role', patch.role); }
+  if ('role' in patch && (patch.role !== u.role || (patch.title || '') !== (u.title || ''))) {
+    if (id !== actor.id) { const e0 = levelErr(actor, patch.role, patch.title, id); if (e0) return err(e0); }
+    if (u.role === 'admin' && patch.role !== 'admin' && activeAdmins().length < 2) return err('lastAdmin'); if (patch.role === 'admin' && !u.email) return err('adminEmail');
+    set('role', patch.role); set('title', patch.title || undefined);
+  }
   if ('active' in patch && patch.active !== u.active) { if (!patch.active && (u.id === actor.id || (u.role === 'admin' && activeAdmins().length < 2))) return err('lastAdmin'); set('active', patch.active); }
-  if ('perms' in patch) { const p = patch.perms; p.maxDiscountPct = Math.max(0, Math.min(100, +p.maxDiscountPct || 0)); set('perms', { ...effPerms(u), ...p, v: 2 }); }
+  if ('perms' in patch) { const p = patch.perms; p.maxDiscountPct = Math.max(0, Math.min(100, +p.maxDiscountPct || 0)); const np = { ...effPerms(u), ...p, v: 2 }; if (grantsAbove(actor, effPerms(u), np)) return err('permDenied'); set('perms', np); }
   log(actor, 'user.update', u.username, { from, to }); commit(); return ok();
 }
 export function deleteUser(actor, id) {
   if (!isAdmin(actor)) return err('denied'); const u = userById(id); if (!u) return err('nf');
-  if (u.id === actor.id) return err('selfDelete'); if (u.role === 'admin' && activeAdmins().length < 2) return err('lastAdmin');
+  if (u.id === actor.id) return err('selfDelete'); if (!outranks(actor, u, db.titles)) return err('levelDenied'); if (u.role === 'admin' && activeAdmins().length < 2) return err('lastAdmin');
   db.users.splice(db.users.indexOf(u), 1); delete db.resets[id]; delete db.pendingEmail[id]; log(actor, 'user.delete', u.username); commit(); return ok();
+}
+
+/* ---------------- job titles (added by the project admin; the four built-in jobs are fixed) ---------------- */
+const titleErr = (name, level, exceptId) => { const n = String(name || '').trim(); if (!n || n.length > 40) return 'nameEmpty'; if (!TITLE_LEVELS.includes(level)) return 'badTitle';
+  if (db.titles.some(t => t.id !== exceptId && t.name === n)) return 'titleTaken'; return null; };
+export function addTitle(actor, { name, level, perms }) {
+  if (!isAdmin(actor)) return err('denied'); const e0 = titleErr(name, level); if (e0) return err(e0); if (db.titles.length >= 40) return err('badTitle');
+  const t = { id: uid('t'), name: String(name).trim(), level, perms: { ...effPerms({ role: levelRole(level), perms: perms || {} }), v: 2 } };
+  db.titles.push(t); log(actor, 'title.add', t.name, { level }); commit(); return ok({ title: t });
+}
+export function updateTitle(actor, id, patch) {
+  if (!isAdmin(actor)) return err('denied'); const t = db.titles.find(x => x.id === id); if (!t) return err('nf');
+  const name = 'name' in patch ? patch.name : t.name, level = 'level' in patch ? patch.level : t.level, e0 = titleErr(name, level, id); if (e0) return err(e0);
+  if (level !== t.level) { if (levelRole(level) !== levelRole(t.level) && db.users.some(u => u.title === id)) return err('titleInUse'); t.level = level; }
+  t.name = String(name).trim(); if ('perms' in patch) t.perms = { ...effPerms({ role: levelRole(t.level), perms: patch.perms }), v: 2 };
+  log(actor, 'title.update', t.name); commit(); return ok();
+}
+export function deleteTitle(actor, id) {
+  if (!isAdmin(actor)) return err('denied'); const t = db.titles.find(x => x.id === id); if (!t) return err('nf');
+  if (db.users.some(u => u.title === id)) return err('titleInUse');
+  db.titles.splice(db.titles.indexOf(t), 1); log(actor, 'title.delete', t.name); commit(); return ok();
 }
 
 /* ---------------- units ---------------- */

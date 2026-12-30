@@ -23,3 +23,36 @@ export function effPerms(u) {
   o.v = 2; return o;
 }
 export const perm = (u, k) => !!u && (u.role === 'admin' || effPerms(u)[k] === true);
+
+/* ---------------- job hierarchy (mirrored on the server in worker/hierarchy.js, which is what really enforces it) ----------------
+   hidden super admin > project admin (role 'admin') > general manager (title 'gm') > custom titles at their level > sales manager > sales rep */
+const RANK = { rep: 10, manager: 20, admin: 40 }, LEVEL = { rep: 10, manager: 20, upper: 30 }, GM = 35;
+export const GM_ID = 'gm', TITLE_LEVELS = ['upper', 'manager', 'rep'];
+/** The base role an account of a title level really has (what the rest of the tool sees). */
+export const levelRole = l => l === 'rep' ? 'rep' : 'manager';
+export const rankOf = (u, titles = []) => { if (u?.superAdmin === true) return 50; if (u?.title === GM_ID && u.role === 'manager') return GM; const t = u?.title && titles.find(x => x.id === u.title); return t ? LEVEL[t.level] || 0 : RANK[u?.role] || 0; };
+/** May `actor` add or edit an account of this role / title? Never the actor's own level or above. */
+export const outranks = (actor, target, titles = []) => rankOf(actor, titles) > rankOf(target, titles);
+/** The jobs `actor` may give, highest first: [{ id, role, title, rank, name? }]. «admin» is offered to the hidden super admin only, the general manager only while the post is empty. */
+export function jobChoices(actor, titles = [], users = []) {
+  const ar = rankOf(actor, titles), all = [
+    { id: 'admin', role: 'admin', rank: RANK.admin }, { id: GM_ID, role: 'manager', title: GM_ID, rank: GM },
+    ...titles.map(t => ({ id: t.id, role: levelRole(t.level), title: t.id, rank: LEVEL[t.level], name: t.name })),
+    { id: 'manager', role: 'manager', rank: RANK.manager }, { id: 'rep', role: 'rep', rank: RANK.rep }];
+  return all.filter(j => j.rank < ar && !(j.id === GM_ID && users.some(u => u.title === GM_ID))).sort((a, b) => b.rank - a.rank);
+}
+/** Does `eff` give anything that the actor lacks and `old` did not already have? Only the project admin may give everything. */
+export function grantsAbove(actor, old, eff) {
+  if (actor?.role === 'admin') return false;
+  const a = effPerms(actor);
+  for (const k of PERM_KEYS) if (eff[k] === true && old?.[k] !== true && a[k] !== true) return true;
+  for (const s of eff.statuses || []) if (!(old?.statuses || []).includes(s) && !(a.statuses || []).includes(s)) return true;
+  return (+eff.maxDiscountPct || 0) > Math.max(+old?.maxDiscountPct || 0, +a.maxDiscountPct || 0);
+}
+/** Default permissions of a job (role defaults, or the title's own), cut down to what `actor` may give. */
+export function jobPerms(actor, job, titles = []) {
+  const t = job.title && job.title !== GM_ID && titles.find(x => x.id === job.title), o = effPerms({ role: job.role, perms: t ? t.perms : {} });
+  if (actor?.role === 'admin') return o;
+  const a = effPerms(actor); for (const k of PERM_KEYS) if (!a[k]) o[k] = false;
+  o.statuses = (o.statuses || []).filter(s => a.statuses.includes(s)); o.maxDiscountPct = Math.min(+o.maxDiscountPct || 0, a.maxDiscountPct || 0); return o;
+}

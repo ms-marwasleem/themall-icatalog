@@ -2,6 +2,9 @@
 // that share ONE D1 database: iCATALOG serves its site + GET /api/data, iSALES serves its site + /api/isales/*.
 // Secrets to set in Cloudflare: ADMIN_PASSWORD (required).
 
+import { effPerms } from './perms.js';
+import { usersErr, titlesErr } from './hierarchy.js';
+
 const enc = new TextEncoder();
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...h } });
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -98,18 +101,6 @@ async function readToken(env, req) {
 /** Status shown to clients: an available unit of a CLOSED launch phase is shown as reserved. */
 const effSt = (P, u) => { const ph = u.phase && (P.phases || []).find(x => x.id === u.phase); return ph && !ph.open && u.status === 'available' ? 'reserved' : u.status; };
 /* ---------- employee permissions (same defaults as isales/js/core/permissions.js) ---------- */
-const PERM_KEYS = ['editArea', 'managePhases', 'editPrice', 'managePlans', 'customPlan', 'viewOverview', 'viewReports', 'viewTeamStats', 'exportData', 'sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients', 'importClients'];
-const PERM_ON = Object.fromEntries(PERM_KEYS.map(k => [k, true]));
-const PERM_DEF = {
-  rep: { statuses: [], maxDiscountPct: 0, ...PERM_ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, importClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
-  manager: { statuses: [], maxDiscountPct: 0, ...PERM_ON, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false }
-};
-function effPerms(u) {
-  if (u?.role === 'admin') return { ...u.perms, statuses: ['available', 'reserved', 'sold'], ...PERM_ON, maxDiscountPct: 100, v: 2 };
-  const p = u?.perms || {}, o = { ...(PERM_DEF[u?.role] || PERM_DEF.rep), ...p };
-  if (u?.role === 'manager' && !p.v) o.viewClients = true; // before v2 a manager always saw every client
-  o.v = 2; return o;
-}
 const normDoc = doc => { for (const u of doc.users || []) u.perms = effPerms(u); return doc; };
 const canDo = (a, k) => a.role === 'admin' || effPerms(a)[k] === true;
 /** The document sent to one user. Without the "team stats" permission the activity log (who sold / reserved what) only holds his own entries. */
@@ -125,7 +116,7 @@ function publicDoc(doc, rev, ws = 'r', actor = null) {
 }
 
 /* ---------- permission check for a save ---------- */
-async function authorize(env, actor, cur, inc) {
+export async function authorize(env, actor, cur, inc) {
   const isAdmin = actor.role === 'admin';
   if (!Array.isArray(inc.users) || !inc.units || !inc.project) return 'badDoc';
   if (isAdmin) {
@@ -133,16 +124,20 @@ async function authorize(env, actor, cur, inc) {
       if (ph.filter(x => !fx(x)).length > IMG_MAX_PHOTOS) return 'photoLimit';
       const have = new Set(ph.map(x => x.id)); if ((cur.project.photos || []).some(x => fx(x) && !have.has(x.id))) return 'fixedPhoto'; }
     if (!inc.users.some(u => u.role === 'admin' && u.active)) return 'lastAdmin';
-    return null;
+    if (!same(inc.titles || [], cur.titles || [])) { const t = titlesErr(inc.titles || [], inc.users); if (t) return t; } // job titles: the project admin only (the general manager and everyone else are refused below)
+    else { const t = titlesErr(inc.titles || [], inc.users); if (t) return t; }
+    return usersErr(actor, cur.users, inc.users, inc.titles || []);
   }
+  if (!same(inc.titles || [], cur.titles || [])) return 'denied';
+  { const t = titlesErr(inc.titles || [], inc.users); if (t) return t; }
   { const { phases: pa, ...pi } = inc.project, { phases: pb, ...pc } = cur.project; if (!same(pi, pc)) return 'denied'; if (!same(pa || [], pb || []) && !(actor.perms || {}).managePhases) return 'denied'; }
   const byId = new Map(cur.users.map(u => [u.id, u]));
-  if (inc.users.length !== cur.users.length) return 'denied';
+  { const bad = usersErr(actor, cur.users, inc.users, inc.titles || []); if (bad) return bad; } // adding / editing people of a lower level (sales manager -> reps)
   for (const u of inc.users) {
-    const old = byId.get(u.id); if (!old) return 'denied';
+    const old = byId.get(u.id); if (!old) continue; // a new account was checked above
     const { password, oldPassword, ...rest } = u;
-    if (u.id !== actor.id) { if (password != null || !same(rest, old)) return 'denied'; continue; }
-    for (const k of ['id', 'role', 'active', 'perms', 'createdAt']) if (!same(rest[k], old[k])) return 'denied';
+    if (u.id !== actor.id) continue;
+    for (const k of ['id', 'role', 'title', 'active', 'perms', 'createdAt']) if (!same(rest[k], old[k])) return 'denied';
     if (rest.name !== old.name) return 'denied'; // the display name is set by an admin only
     if (rest.username !== old.username && cur.users.some(x => x.id !== u.id && x.username === rest.username)) return 'userTaken';
     if (rest.email !== old.email && rest.email && cur.users.some(x => x.id !== u.id && x.email && String(x.email).toLowerCase() === String(rest.email).toLowerCase())) return 'emailTaken';
@@ -773,6 +768,7 @@ async function isalesApi(req, env, path) {
       if (hide.size) { doc.audit = [...(doc.audit || []), ...(cur.doc.audit || []).filter(a => hide.has(a.by))].sort((a, b) => atMs(b) - atMs(a)); doc.conflicts = [...(doc.conflicts || []), ...(cur.doc.conflicts || []).filter(c => hide.has(c.by))]; doc.discounts = [...(doc.discounts || []), ...(cur.doc.discounts || []).filter(x => hide.has(x.by))]; } }
     // a non-admin's copy of the activity log may be partial (colleagues' entries hidden): keep the stored log and add only his own new entries
     if (actor.role !== 'admin' && Array.isArray(doc?.users)) { const have = new Set((cur.doc.audit || []).map(a => a.id)), cut = Date.now() - 365 * 864e5; doc.audit = [...(doc.audit || []).filter(a => a && !have.has(a.id) && (a.by === actor.id || a.by == null)), ...(cur.doc.audit || [])].filter(a => Date.parse(a.at) >= cut).slice(0, 1000); }
+    if (Array.isArray(doc?.users) && !Array.isArray(doc.titles)) doc.titles = cur.doc.titles || []; // an older app does not know job titles
     const bad = await authorize(env, actor, cur.doc, doc); if (bad) return json({ err: bad }, 403);
     const next = await persist(env, actor, cur.doc, doc, cur.rev, key);
     if (next == null) { const c2 = await getKV(env, key); return json({ err: 'stale', rev: c2.rev, doc: publicDoc(c2.doc, c2.rev, ws, actor) }, 409); }

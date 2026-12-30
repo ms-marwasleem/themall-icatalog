@@ -30,6 +30,7 @@ export function toast(msg, bad, action) {
 }
 /**
  * Generic form dialog. fields: [{key,label,type:'text'|'password'|'number'|'select'|'checks'|'area'|'info', options:[{value,label}], value, hint, placeholder}]
+ * A select may have onchange(value, set) where set(key, value) refills another field.
  * onSubmit(values) returns an error message string to show inline, or nothing to close the dialog.
  */
 export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } = {}) {
@@ -40,10 +41,11 @@ export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } 
     if (f.type === 'link') return h('div.fld', {}, h('button.linkbtn', { type: 'button', onclick: f.onclick }, f.label));
     if (f.type === 'info') return h('div.fld.info', {}, f.label ? h('label', {}, f.label) : null, h('div.infoval', {}, f.value));
     if (f.type === 'select') el = h('select.dsel', {}, f.options.map(o => h('option', { value: o.value, selected: String(o.value) === String(f.value) }, o.label)));
-    else if (f.type === 'checks') { const boxes = f.options.map(o => h('label.chk', {}, h('input', { type: 'checkbox', value: o.value, checked: (f.value || []).includes(o.value) }), h('span', {}, o.label))); el = h('div.chks', {}, boxes); el.get = () => boxes.map(b => b.firstChild).filter(i => i.checked).map(i => i.value); }
+    else if (f.type === 'checks') { const boxes = f.options.map(o => h('label.chk', {}, h('input', { type: 'checkbox', value: o.value, checked: (f.value || []).includes(o.value) }), h('span', {}, o.label))); el = h('div.chks', {}, boxes); el.get = () => boxes.map(b => b.firstChild).filter(i => i.checked).map(i => i.value); el.set = vs => boxes.forEach(b => { b.firstChild.checked = (vs || []).includes(b.firstChild.value); }); }
     else if (f.type === 'area') el = h('textarea.numin.ta', { placeholder: f.placeholder || '' }, f.value || '');
     else el = h('input.numin', { type: f.type === 'password' ? 'password' : 'text', inputmode: f.type === 'number' ? 'decimal' : null, placeholder: f.placeholder || '', value: f.value ?? '', autocomplete: 'off', dir: f.dir || 'auto' });
     inputs[f.key] = el; el.f = f;
+    if (f.onchange) el.addEventListener('change', () => f.onchange(el.value, (k, v) => { const t = inputs[k]; if (!t) return; if (t.set) t.set(v); else t.value = v ?? ''; })); // lets a select refill other fields (e.g. a job's default permissions)
     return h('div.fld', {}, h('label', {}, f.label), f.type === 'password' ? pwWrap(el) : el, f.hint ? h('small', {}, f.hint) : null);
   });
   const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(latinDigits(el.value).replace(',', '.')) : el.value]; }));
