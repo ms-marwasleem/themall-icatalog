@@ -507,6 +507,7 @@ html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
 .dbox>.dt-bar:first-child{margin:0}
 .ibox{display:flex;flex-direction:column;gap:1.2rem}
 .kbox{display:flex;flex-direction:column}
+
 /* global search: magnifier at the end of the box, muted small placeholder */
 .gs-in{direction:inherit;text-align:start;padding-inline-end:3.8rem;-webkit-appearance:none;appearance:none}
 .gs-in::-webkit-search-cancel-button,.gs-in::-webkit-search-decoration{-webkit-appearance:none;display:none}
