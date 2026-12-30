@@ -481,3 +481,10 @@ html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
 .pvv{flex-wrap:nowrap;white-space:nowrap}.pvv:has(.dnote){flex-wrap:wrap;white-space:normal}.pvv .pvt{overflow:hidden;text-overflow:ellipsis}
 .dash .ph h2{white-space:nowrap}.gs{flex:0 1 26rem}
 @media (orientation:portrait) and (max-width:599px){.inner-tabs{flex-wrap:wrap;overflow:visible}}
+/* global search: magnifier at the end of the box, muted small placeholder */
+.gs-in{direction:inherit;text-align:start;padding-inline-end:3.8rem;-webkit-appearance:none;appearance:none}
+.gs-in::-webkit-search-cancel-button,.gs-in::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.gs-in::placeholder{font-size:var(--fs-s);color:var(--text-3);opacity:.7}
+.gs-ic{position:absolute;inset-inline-end:1.1rem;top:50%;transform:translateY(-50%);display:flex;pointer-events:none;color:var(--text-3)}
+.gs-ic svg{width:1.8rem;height:1.8rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gs:focus-within .gs-ic{color:var(--gold)}
