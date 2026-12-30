@@ -26,6 +26,13 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 - **Card / panel**: radius `--r-panel` (panels) or `--card-r` (cards), padding `--card-pad`.
 - **Colours**: one palette per theme (dark / light). `--accent` (= `--gold`) is the only accent, in both themes. Semantic colours only for status: available `--st-available`, reserved `--st-reserved`, sold `--st-sold`. Buttons such as logout are neutral (no orange/red).
 
+## Alignment (mandatory, every page of the dashboard, the tool and the client page)
+- **Information goes to the START (right in Arabic):** titles, sentences, dropdowns, filters, search, chips, labels.
+- **Actions go to the END (left in Arabic):** «+ إضافة…», «+ مهمة جديدة», تصدير، استيراد، حذف، اجعلها افتراضية. They sit on the same row as the information when there is room.
+- One component does it: put the row in `.dbar` (or `.dt-bar`) and give the actions the classes `.btn` or wrap several in `.acts`; `system.css` §9 places them. Never position an action with ad-hoc margins or `flex-end`.
+- Page frame: title and filters / intro / tabs OUTSIDE the rectangle, all information (cards, charts, tables) INSIDE one `.card2.dbox` (`frame()` in `dash/layout.js`).
+- Check: `node scripts/check-align.mjs` walks every dashboard tab at phone, tablet and desktop sizes and reports any action button that is not at the END of its row.
+
 ## Rules
 1. Add new sizes/colours as tokens first, then use them.
 2. Scroll only where the content needs it: vertical panels use `overflow-x:hidden; touch-action:pan-y`; tables scroll in both directions.
@@ -33,6 +40,6 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 4. UI wording: formal Arabic (فصحى), addressed to a male user.
 
 ## Dashboard structure (2026-12-30)
-- Four sections with inner tabs (max 5 each): نظرة عامة، CRM (العملاء، المهام، عروض الأسعار، طلبات الكتالوج، إحصائيات التحويل)، المشروع (الوحدات، مراحل الطرح، الخطط وأسعار المتر، مواقع الوحدات، المشروع)، الفريق والإدارة (الموظفون، التقارير، الإعدادات). Groups live in `js/ui/dash/index.js` (`GROUPS`); a section or tab the user has no permission for is hidden.
+- Four sections with inner tabs (max 5 each): إحصائيات (أداء المبيعات، الوحدات، عروض الأسعار، العملاء)، CRM (العملاء، المهام، عروض الأسعار، طلبات الكتالوج، إحصائيات التحويل)، المشروع (الوحدات، مراحل الطرح، الخطط وأسعار المتر، مواقع الوحدات، المشروع)، الفريق والإدارة (الموظفون، التقارير، الإعدادات). Groups live in `js/ui/dash/index.js` (`GROUPS`); a section or tab the user has no permission for is hidden.
 - Table cells are never open boxes: a pen opens the editor with ✓ / ✗ (`penCell` in `dash/table.js`, `penField` in `dash/phonecell.js`). Sensitive changes ask «من X إلى Y» first; after saving a toast «تم الحفظ» with «تراجع» appears.
 - Message templates: defaults by the admin (Settings tab), personal copy per user (`user.tpl`, edited in «حسابي»); logic in `js/core/templates.js`.

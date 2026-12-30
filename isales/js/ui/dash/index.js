@@ -1,7 +1,7 @@
 import { h } from '../dom.js';
 import { db, onChange, isAdmin, isSuper, isTestSpace } from '../../data/db.js';
 import { dt } from './dt.js';
-import { overview } from './ovroles.js';
+import { perfPage, unitsStatsPage, quotesStatsPage, clientsStatsPage } from './statsboard.js';
 import { convPage } from './conv.js';
 import { settingsPage } from './settings.js';
 import { globalSearch } from './gsearch.js';
@@ -29,17 +29,17 @@ import { icon } from '../icons.js';
 import { perm } from '../../core/permissions.js';
 import { badgeCount, taskBadge, onTasks, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { overview, conv: convPage, settings: settingsPage, pricing: pricingPage, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
+const PAGES = { sperf: perfPage, sunits: unitsStatsPage, squotes: quotesStatsPage, sclients: clientsStatsPage, conv: convPage, settings: settingsPage, pricing: pricingPage, employees, units: unitsPage, ppm: ppmPage, locations: locationsPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
 /** Pages a user may open (flat list, from the permissions). The dashboard groups them into sections below. */
 const flatTabs = user => {
-  if (isAdmin(user)) return ['overview', 'employees', 'units', 'ppm', 'phases', 'plans', 'custom', 'locations', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
+  if (isAdmin(user)) return ['sperf', 'sunits', 'squotes', 'sclients', 'employees', 'units', 'ppm', 'phases', 'plans', 'custom', 'locations', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
   const p = k => perm(user, k), mgr = user.role === 'manager';
-  return ['overview', ...(mgr ? ['employees'] : []), 'units', ...(p('managePhases') ? ['phases'] : []), ...(p('editPrice') ? ['ppm'] : []), ...(p('managePlans') ? ['plans'] : []),
+  return ['sperf', ...(perm(user, 'viewOverview') ? ['sunits'] : []), 'squotes', 'sclients', ...(mgr ? ['employees'] : []), 'units', ...(p('managePhases') ? ['phases'] : []), ...(p('editPrice') ? ['ppm'] : []), ...(p('managePlans') ? ['plans'] : []),
     ...(p('sendToClient') || p('viewTeamQuotes') ? ['links'] : []), 'clients', 'tasks', 'inquiries', ...(p('viewReports') ? ['reports'] : [])];
 };
 /** Four sections, each with at most five inner tabs. A section or tab the user may not use is hidden. «pricing» = payment plans + price per m² + custom plan on one page. */
 export const GROUPS = [
-  { id: 'overview', tabs: ['overview'] },
+  { id: 'overview', tabs: ['sperf', 'sunits', 'squotes', 'sclients'] },
   { id: 'crm', tabs: ['clients', 'tasks', 'links', 'inquiries', 'conv'] },
   { id: 'project', tabs: ['units', 'phases', 'pricing', 'locations', 'project'] },
   { id: 'team', tabs: ['employees', 'reports', 'settings'] }
