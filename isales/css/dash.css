@@ -164,10 +164,6 @@ a.pill{text-decoration:none;display:inline-flex;align-items:center}
 .uchips{display:flex;flex-wrap:wrap;gap:.4rem}.uchip{display:inline-block;padding:.2rem .8rem;border-radius:1rem;border:1px solid var(--sc);color:var(--sc);font-size:var(--d-s);white-space:nowrap}
 .cpick{display:flex;flex-direction:column;gap:.8rem;min-width:min(34rem,100%)}.clist{display:flex;flex-direction:column;max-height:30vh;overflow:auto;border:1px solid var(--panel-border);border-radius:1rem}.clist .cs{display:flex;justify-content:space-between;gap:1rem;padding:.8rem 1.2rem;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;cursor:pointer;text-align:start}.clist .cs small{opacity:.65;direction:ltr}.clist .cs:hover{background:rgba(var(--ov),.06)}
 table.dt tr.fltrow th{background:var(--sb);padding:.5rem .6rem;font-weight:400}.fin,.fsel{width:100%;min-width:6rem;font-size:var(--d-s);padding:.5rem .7rem}
-.ctabs{display:flex;gap:4px;margin:1.2rem 0 0;padding:0 10px;position:relative;z-index:1;overflow-x:auto}
-.ctabs .pill{padding:.9rem 1.8rem;border-radius:1.2rem 1.2rem 0 0;border:1px solid var(--panel-border);border-bottom:0;background:rgba(var(--ov),.04);color:var(--text);opacity:.55;font-size:var(--fs-s);white-space:nowrap;transform:translateY(2px)}
-.ctabs .pill.on{opacity:1;background:var(--card);font-weight:600;transform:none;position:relative;z-index:2;margin-bottom:-1px;border-color:var(--panel-border);color:var(--text)}
-.ctabs+*{border:1px solid var(--panel-border);border-radius:0 0 1.4rem 1.4rem;background:var(--card);padding:1.2rem;position:relative}
 .ctabs+* .dt-wrap{border:0;border-radius:1rem}
 .trange{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:1rem 0}.trange input[type=date]{width:auto}.trange label{color:var(--text-3);font-size:var(--d-s)}
 .fquick{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}.card2.alert.on{border-color:var(--gold)}
@@ -188,10 +184,6 @@ table.dt th{padding:.6rem .7rem}
 .fh-sort{border:0;background:transparent;color:var(--text-3);font:inherit;cursor:pointer;padding:.3rem .4rem;white-space:nowrap}.fh-sort .arr{margin:0}
 
 .ftabs-wrap{display:flex;flex-direction:column}
-.ftabs{display:flex;gap:4px;padding:0 10px;position:relative;z-index:1;overflow-x:auto}
-.ftab{padding:.9rem 1.8rem;border-radius:1.2rem 1.2rem 0 0;border:1px solid var(--panel-border);border-bottom:0;background:rgba(var(--ov),.04);color:var(--text);opacity:.55;font-size:var(--fs-s);cursor:pointer;white-space:nowrap;transform:translateY(2px)}
-.ftab.on{opacity:1;background:var(--card);font-weight:600;transform:none;position:relative;z-index:2;margin-bottom:-1px}
-.ftab-card{border-top-left-radius:0;position:relative}
 .fsum{margin-bottom:12px}
 .ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:8px}
 .ugrid .uchip{display:flex;flex-direction:column;gap:2px;padding:.8rem 1.2rem;border-radius:10px;border:1.5px solid var(--c);font-size:var(--fs-s)}
@@ -278,7 +270,6 @@ table.dt th{padding:.6rem .7rem}
 .rp-blk h5{font-size:var(--d-b);color:var(--gold)}
 .rp-t,.rp-t th,.rp-t td,table.dt,table.dt th{font-size:var(--d-b)}.rp-t th,table.dt th{font-size:var(--d-s)}
 .card2 h4,.sech{font-size:var(--d-h)}
-.ctabs .pill,.ftab{font-size:var(--d-s)}
 .linkbtn{font-size:var(--d-b)}
 .acc-side .myacc,.acc-side .logout{font-size:var(--d-b)}
 /* time filter (one component everywhere) */
@@ -481,6 +472,36 @@ html[dir=ltr] table.dt input.dc[dir=ltr]{text-align:left}
 .pvv{flex-wrap:nowrap;white-space:nowrap}.pvv:has(.dnote){flex-wrap:wrap;white-space:normal}.pvv .pvt{overflow:hidden;text-overflow:ellipsis}
 .dash .ph h2{white-space:nowrap}.gs{flex:0 1 26rem}
 @media (orientation:portrait) and (max-width:599px){.inner-tabs{flex-wrap:wrap;overflow:visible}}
+
+/* ================= folder tabs: ONE look for every tab level (sections strip, inner tabs, sub-tabs, floors / phases) =================
+   The active tab is the same colour as the panel under it and has no bottom line, so it reads as part of the panel; inactive tabs are dimmer and sit on the panel edge.
+   Levels step down in size: sections strip > inner tabs > sub-tabs inside a page. Rows scroll sideways when they do not fit. */
+.dash .adm-tabs,.dash .inner-tabs,.dash .ctabs,.dash .ftabs{flex:none;display:flex;flex-wrap:nowrap;gap:.4rem;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;position:relative;z-index:1;margin:0 0 -1px;padding:0 1rem;align-items:flex-end}
+.dash .adm-tabs::-webkit-scrollbar,.dash .inner-tabs::-webkit-scrollbar,.dash .ctabs::-webkit-scrollbar,.dash .ftabs::-webkit-scrollbar{display:none}
+.dash .inner-tabs[hidden]{display:none}
+.dash .adm-tabs{display:none}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab){--tb-py:.8rem;--tb-px:1.6rem;flex:none;display:inline-flex;align-items:center;gap:.6rem;height:auto;min-height:0;padding:var(--tb-py) var(--tb-px);border-radius:1.2rem 1.2rem 0 0;border:1px solid var(--panel-border);background:rgba(var(--ov),.05);color:var(--text-2);opacity:1;font:inherit;font-size:var(--tb-fs,var(--d-s));font-weight:400;line-height:1.7;white-space:nowrap;cursor:pointer;box-shadow:none;transform:none;position:relative}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab):hover{color:var(--text);background:rgba(var(--ov),.09)}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill.on,.ftab.on){background:var(--card);color:var(--text);font-weight:600;border-bottom-color:var(--card);box-shadow:inset 0 .25rem 0 var(--gold);z-index:2}
+.dash .adm-tabs>.pill{--tb-fs:var(--d-b);--tb-py:1rem;--tb-px:1.8rem}
+.dash .inner-tabs>.pill{--tb-fs:var(--d-s);--tb-py:.8rem;--tb-px:1.5rem}
+.dash :is(.ctabs,.ftabs)>:is(.pill,.ftab){--tb-fs:var(--d-s);--tb-py:.6rem;--tb-px:1.2rem;border-radius:1rem 1rem 0 0}
+.dash .ctabs{margin-top:1.2rem}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab) .dot{margin-inline-start:.2rem}
+.dash .ctabs+*,.dash .ftabs+*{border:1px solid var(--panel-border);border-radius:0 0 1.4rem 1.4rem;background:var(--card);padding:1.2rem;position:relative}
+.dash .inner-tabs:not([hidden])+.adm-body{border:1px solid var(--panel-border);border-radius:0 0 1.4rem 1.4rem;background:var(--card);padding:1.2rem;position:relative;min-width:0}
+.dash .tpanel{min-width:0}
+@media (orientation:portrait) and (max-width:599px){
+  .dash .tpanel{border:1px solid var(--panel-border);border-radius:0 0 1.4rem 1.4rem;background:var(--card);padding:1rem;position:relative;min-width:0}
+  .dash .inner-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}
+  .dash .inner-tabs:not([hidden])+.adm-body{border-radius:0 0 1rem 1rem;padding:.9rem}
+  .dash .ctabs+*,.dash .ftabs+*{padding:.9rem}
+  .dash .adm-tabs{padding:0 .6rem}
+  .dash .adm-tabs{display:flex}
+  .dash .adm-tabs>.pill{--tb-fs:max(1.3rem,12px);--tb-px:.9rem;gap:.4rem}
+  .dash .adm-tabs,.dash .inner-tabs{gap:.3rem}
+}
+
 /* global search: magnifier at the end of the box, muted small placeholder */
 .gs-in{direction:inherit;text-align:start;padding-inline-end:3.8rem;-webkit-appearance:none;appearance:none}
 .gs-in::-webkit-search-cancel-button,.gs-in::-webkit-search-decoration{-webkit-appearance:none;display:none}
