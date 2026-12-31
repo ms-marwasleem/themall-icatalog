@@ -9,6 +9,7 @@ import { dt, errMsg } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
 import { ask, formDlg, toast } from '../dialog.js';
 import { getLang } from '../../i18n.js';
+import { col } from '../palette.js';
 
 const CURS = [
   { en: 'EGP', ar: 'ج.م', name: { ar: 'جنيه مصري', en: 'Egyptian pound' } }, { en: 'USD', ar: 'دولار', name: { ar: 'دولار أمريكي', en: 'US dollar' } }, { en: 'EUR', ar: 'يورو', name: { ar: 'يورو', en: 'Euro' } },
@@ -22,10 +23,10 @@ let selPlace = null;
 function northSetter(pr, save, P) {
   const g = geometry.G, [vx, vy, vw, vh] = g.view; let deg = pr.plan.northDeg || 0, drag = false;
   const SZ = 190, out = h('b.num', {}, deg + '°');
-  const needle = s('g', {}), ticks = [...Array(36)].map((_, i) => { const a = i * 10 * Math.PI / 180, r1 = i % 9 === 0 ? 62 : 68, r2 = 74; return s('line', { x1: Math.sin(a) * r1, y1: -Math.cos(a) * r1, x2: Math.sin(a) * r2, y2: -Math.cos(a) * r2, stroke: 'rgba(8,14,28,.45)', 'stroke-width': i % 9 === 0 ? 2.4 : 1.2 }); });
+  const needle = s('g', {}), ticks = [...Array(36)].map((_, i) => { const a = i * 10 * Math.PI / 180, r1 = i % 9 === 0 ? 62 : 68, r2 = 74; return s('line', { x1: Math.sin(a) * r1, y1: -Math.cos(a) * r1, x2: Math.sin(a) * r2, y2: -Math.cos(a) * r2, stroke: col('--navy-a45'), 'stroke-width': i % 9 === 0 ? 2.4 : 1.2 }); });
   const paint = () => { needle.setAttribute('transform', `rotate(${deg})`); out.textContent = Math.round(deg) + '°'; };
-  needle.append(s('path', { d: 'M0 -58 L11 0 L-11 0 Z', fill: '#E5484D' }), s('path', { d: 'M0 58 L11 0 L-11 0 Z', fill: '#B7BECB' }), s('circle', { r: 4.5, fill: '#fff', stroke: '#E5484D', 'stroke-width': 2 }), s('circle', { cy: -58, r: 11, fill: 'rgba(229,72,77,.25)', stroke: '#E5484D', 'stroke-width': 1.5 }));
-  const svg = s('svg', { viewBox: '-84 -84 168 168', class: 'ns-compass', width: SZ, height: SZ }, s('circle', { r: 76, fill: '#fff', stroke: '#E2BC70', 'stroke-width': 2.5 }), ...ticks, needle);
+  needle.append(s('path', { d: 'M0 -58 L11 0 L-11 0 Z', fill: col('--bad-2') }), s('path', { d: 'M0 58 L11 0 L-11 0 Z', fill: col('--compass-tail') }), s('circle', { r: 4.5, fill: col('--white'), stroke: col('--bad-2'), 'stroke-width': 2 }), s('circle', { cy: -58, r: 11, fill: col('--bad-a25'), stroke: col('--bad-2'), 'stroke-width': 1.5 }));
+  const svg = s('svg', { viewBox: '-84 -84 168 168', class: 'ns-compass', width: SZ, height: SZ }, s('circle', { r: 76, fill: col('--white'), stroke: col('--gold-bright'), 'stroke-width': 2.5 }), ...ticks, needle);
   const at = e => { const r = svg.getBoundingClientRect(); deg = ((Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI) + 360) % 360; deg = Math.round(deg); paint(); };
   svg.addEventListener('pointerdown', e => { drag = true; svg.setPointerCapture(e.pointerId); at(e); });
   svg.addEventListener('pointermove', e => { if (drag) at(e); });

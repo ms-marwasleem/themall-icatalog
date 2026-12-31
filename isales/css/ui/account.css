@@ -1,0 +1,167 @@
+.perm {
+  display:flex;
+  gap:.6rem;
+  align-items:center;
+}
+.perm .pill {
+  height:3.2rem;
+  font-size:var(--fs-b);
+  padding:0 1.1rem;
+}
+.instbox {
+  display:flex;
+  flex-direction:column;
+  gap:1.2rem;
+}
+.account {
+  display:grid;
+  grid-template-columns:42rem minmax(0,1fr);
+  gap:1.6rem;
+  min-height:0;
+}
+.acc-side {
+  gap:1.2rem;
+}
+.acc-side h2 {
+  font-size:var(--fz-26);
+  font-weight:300;
+}
+.acc-side .row {
+  font-size:var(--fs-b);
+  gap:1.2rem;
+}
+.acc-side .row b {
+  text-align:end;
+}
+.acc-main {
+  gap:1.4rem;
+}
+.ulist {
+  display:flex;
+  flex-direction:column;
+}
+@media (orientation:portrait) {
+  .account {
+    grid-template-columns:1fr;
+    grid-template-rows:auto minmax(0,1fr);
+  }
+}
+.account {
+  grid-template-columns:38rem minmax(0,1fr);
+}
+.acc-side .logout {
+  margin-top:auto;
+  height:4.4rem;
+  font-size:var(--fz-16);
+  border-color:var(--bad-a60);
+  color:var(--danger-text);
+}
+.acc-main {
+  overflow:auto;
+}
+.stcell {
+  display:flex;
+  align-items:center;
+  gap:1rem;
+  justify-content:flex-end;
+}
+.stcell .status-badge {
+  height:3rem;
+  font-size:var(--fs-b);
+}
+.stcell .pill {
+  height:3.2rem;
+  font-size:var(--fs-b);
+}
+.adm-tabs {
+  margin:.4rem 0;
+}
+.adm-body {
+  display:flex;
+  flex-direction:column;
+  gap:1.4rem;
+}
+.emp {
+  border:1px solid var(--panel-border);
+  border-radius:1.6rem;
+  padding:1.4rem;
+  background:var(--card);
+  display:flex;
+  flex-direction:column;
+  gap:1rem;
+}
+.emp .eh {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:1rem;
+}
+.emp .eh b {
+  font-size:var(--fs-h);
+  font-weight:400;
+}
+.emp .sub {
+  font-size:var(--fs-s);
+}
+.emp .disc {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  font-size:var(--fs-b);
+  color:var(--text-2);
+}
+.emp .disc .numin {
+  width:8rem;
+  height:3.4rem;
+  text-align:center;
+}
+@media (orientation:portrait) {
+  .account {
+    grid-template-columns:1fr;
+  }
+  .stcell .pill, .stcell .status-badge {
+    font-size:var(--fs-s);
+    height:2.4rem;
+  }
+}
+.inst-btn[hidden] {
+  display:none;
+}
+.inst-row {
+  display:flex;
+  justify-content:center;
+}
+.inst-row:empty {
+  display:none;
+}
+.inst-wide {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:1rem;
+  width:100%;
+  height:auto;
+  min-height:48px;
+  padding:.8rem 2rem;
+  font-size:var(--fs-h);
+}
+.inst-wide svg {
+  width:2rem;
+  height:2rem;
+}
+.inst-entry-wrap {
+  display:flex;
+  flex-direction:column;
+  gap:.4rem;
+  margin-top:.6rem;
+}
+.inst-entry-wrap .btn {
+  font-size:var(--fs-b);
+}
+.inst-wide, .inst-wide span {
+  font-weight:300;
+}
+.inst-entry[hidden] {
+  display:none;
+}

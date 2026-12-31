@@ -4,6 +4,7 @@ import { effStatus } from '../data/db.js';
 import { getLang, t } from '../i18n.js';
 
 import { COLORS, drawPlanThumb, geoKey } from './planThumb.js';
+import { col } from './palette.js';
 export const statusColor = st => COLORS[st];
 const masks = new Map(); // code -> {w,h,alpha,cx,cy}
 
@@ -68,7 +69,7 @@ export function planView(floor, opts = {}) {
   for (const [code, m] of Object.entries(g.masks)) {
     const mask = s('mask', { id: `m-${floor}-${code}`, style: 'mask-type:alpha' }, s('image', { href: `assets/plans/${code}.png`, x: m.x, y: m.y, width: m.w, height: m.h }));
     defs.append(mask);
-    const rect = s('rect', { class: 'u', x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#m-${floor}-${code})`, fill: '#888' });
+    const rect = s('rect', { class: 'u', x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#m-${floor}-${code})`, fill: col('--viz-grey') });
     const grp = s('g', { class: 'u-g' }, rect); svg.append(grp); nodes[code] = { grp, rect }; loadMask(code);
   }
   function update(styleFor = opts.styleFor) {
@@ -116,7 +117,7 @@ export function miniPlan(unit) {
     s('defs', {}, s('mask', { id, style: 'mask-type:alpha' }, s('image', { href: `assets/plans/${unit.code}.png`, x: m.x, y: m.y, width: m.w, height: m.h }))),
     s('image', { href: `assets/plan-bg/${gk}.webp`, x: g.bg.x, y: g.bg.y, width: g.bg.w, height: g.bg.h }),
     s('rect', { x: m.x, y: m.y, width: m.w, height: m.h, mask: `url(#${id})`, fill: COLORS[effStatus(unit)] }),
-    s('circle', { cx: m.x + m.w / 2, cy: m.y + m.h / 2, r: Math.max(m.w, m.h) * .62, fill: 'none', stroke: '#E2BC70', 'stroke-width': 16 }));
+    s('circle', { cx: m.x + m.w / 2, cy: m.y + m.h / 2, r: Math.max(m.w, m.h) * .62, fill: 'none', stroke: col('--gold-bright'), 'stroke-width': 16 }));
 }
 
 /** Flat PNG thumbnail (data URL) of a unit on its floor, drawn with canvas (used by the PDF, where SVG <image> can't load files). */

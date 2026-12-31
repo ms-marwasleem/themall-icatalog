@@ -36,7 +36,6 @@
   height:var(--pill-h);font-size:var(--fs-s);padding:0 1.1rem;line-height:1;display:inline-flex;align-items:center;white-space:nowrap}
 .fb,.stage.fl .fb{height:var(--pill-h);min-height:0;font-size:var(--fs-s)}
 .dsel,.dsel.sm,.numin.sm{height:var(--pill-h);min-height:0;font-size:var(--fs-s);line-height:1.2;padding-block:0;padding-inline-end:2.4rem}
-.dash .adm-tabs .pill{height:max(3.6rem,35px);font-size:max(1.5rem,14px)}   /* top dashboard tabs keep their own size */
 
 /* ---------- 4. buttons ---------- */
 .btn.sm,.btn{font-size:var(--fs-b)}
@@ -46,9 +45,9 @@
 .tbtn.back svg{transform:scaleX(-1)}
 
 /* ---------- 5. theme: light ---------- */
-:root[data-theme=light] .home .sc{background:rgba(255,255,255,.62);backdrop-filter:blur(1.4rem) saturate(1.2);-webkit-backdrop-filter:blur(1.4rem) saturate(1.2);border-color:rgba(255,255,255,.7)}
-:root[data-theme=light] .home .sc b{color:#101728}
-:root[data-theme=light] .home .sc span{color:#26304a}
+:root[data-theme=light] .home .sc{background:var(--white-a62);backdrop-filter:blur(1.4rem) saturate(1.2);-webkit-backdrop-filter:blur(1.4rem) saturate(1.2);border-color:var(--white-a70)}
+:root[data-theme=light] .home .sc b{color:var(--home-ink)}
+:root[data-theme=light] .home .sc span{color:var(--home-ink-2)}
 
 /* ---------- 6. scroll direction lock: only scroll where the content needs it ---------- */
 .panel,.panel .swap,.slpop-body{overflow-x:hidden}
@@ -73,8 +72,8 @@ table.dt th{background:var(--sa);z-index:4}
   /* dashboard: its area reaches down over the main nav row and ends just above the bottom tool row (logo + download/theme/refresh/language) */
   .app.is-acc .bottom .nav{display:none}
   .app.is-acc .bottom{row-gap:0}
-  .acc-tools{display:none!important}
-  .acc-side .inst-entry-wrap{display:none!important}
+  .acc-tools{display:none}
+  .acc-side .inst-entry-wrap{display:none}
   /* dashboard controls at chip size */
   .pfilter .pill.sm{height:var(--pill-h);font-size:var(--fs-s);padding:0 .9rem}.pfilter .dsel{height:var(--pill-h);font-size:var(--fs-s)}
   .pfilter .pf-t{font-size:var(--fs-s)}
@@ -120,23 +119,11 @@ table.dt th{background:var(--sa);z-index:4}
 .kpi .kl,.kpi .ks{font-size:var(--kl-fs);line-height:1.5}
 .kpi .kv small.ku,.kpi .kv .ku{font-size:var(--ku-fs);font-weight:400;color:var(--text-3);white-space:nowrap;margin-inline-start:.2rem}
 .kpi .kv{white-space:nowrap;display:flex;align-items:baseline;gap:.4rem;flex-wrap:nowrap}
-/* phone: same single-frame layout as tablet/desktop (the old extra border + padding of .tpanel left a dark strip under the main tabs and a second frame inside) */
-@media (orientation:portrait) and (max-width:599px){.dash .tpanel{border:0;padding:0;background:none;border-radius:0}.dash .inner-tabs:not([hidden])+.adm-body{padding:1rem}}
 
 /* 2026-12-31: no extra frame inside the page (the tab panel is the frame), smaller chart titles, slim account buttons */
 .card2.dbox{border:0;background:none;box-shadow:none;padding:0;border-radius:0}
 .sgrid .card2>h4,.perf-c .card2>h4,.ch-card h4{font-size:var(--d-b);font-weight:400;line-height:1.5}
-.acc-side .myacc,.acc-side .logout,.account .acc-side .myacc,.account .acc-side .logout{height:max(3.4rem,32px)!important;min-height:0!important;font-size:var(--d-s)!important;font-weight:400!important;padding:0 1.2rem!important;line-height:1}
+.acc-side .myacc,.acc-side .logout,.account .acc-side .myacc,.account .acc-side .logout{height:max(3.4rem,32px);min-height:0;font-size:var(--d-s);font-weight:400;padding:0 1.2rem;line-height:1}
 
-/* ===== Tabs are only tabs: no frame around the content under a tab, no line under the tab rows (one rule for every section and level).
-   Only the parts themselves (cards, tables, titled sections) keep a frame. The active tab is marked by colour + a gold line on the tab itself. ===== */
-.dash .tpanel,.dash .inner-tabs:not([hidden])+.adm-body,.dash .ctabs+*,.dash .ftabs+*{border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
-.dash .tpanel>.adm-body,.dash .inner-tabs:not([hidden])+.adm-body{padding:1rem 0 0!important}
-.dash .ctabs+*,.dash .ftabs+*{padding-top:1rem!important}
-.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs){margin:0!important;padding:0 0 .2rem!important;gap:.4rem}
-.dash .adm-tabs{margin-bottom:.6rem!important}
-.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab){border:0!important;border-radius:1rem!important;background:transparent;box-shadow:none}
-.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab):hover{background:rgba(var(--ov),.07)}
-.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill.on,.ftab.on){background:rgba(var(--ov),.08)!important;box-shadow:inset 0 -.25rem 0 var(--gold)!important;border-radius:1rem 1rem .3rem .3rem!important}
-/* the outer page card around the dashboard gives the width back as well */
+/* the outer page card around the dashboard gives the width back as well (tabs: see dash/tabs.css) */
 .acc-main.panel:has(.dash){border:0;background:none;box-shadow:none;padding-inline:0}

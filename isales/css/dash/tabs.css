@@ -1,0 +1,317 @@
+.dash {
+  display:flex;
+  flex-direction:column;
+  gap:1.4rem;
+  min-height:0;
+}
+.dash {
+  flex:1;
+}
+.adm-body {
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  scrollbar-width:thin;
+  padding-bottom:1rem;
+}
+@media (orientation:portrait) {
+  .adm-body {
+    padding-bottom:2rem;
+  }
+}
+.ctabs+* .dt-wrap {
+  border:0;
+  border-radius:1rem;
+}
+.trange {
+  display:flex;
+  gap:.8rem;
+  flex-wrap:wrap;
+  align-items:center;
+  margin:1rem 0;
+}
+.trange input[type=date] {
+  width:auto;
+}
+.trange label {
+  color:var(--text-3);
+  font-size:var(--d-s);
+}
+.side-nav {
+  display:flex;
+  flex-direction:column;
+  gap:.35rem;
+  margin:.6rem 0 .4rem;
+}
+.snav {
+  display:flex;
+  align-items:center;
+  gap:1.1rem;
+  width:100%;
+  min-height:4.2rem;
+  padding:.4rem 1.2rem;
+  border-radius:1.2rem;
+  border:1px solid transparent;
+  background:transparent;
+  color:var(--text);
+  font:inherit;
+  font-size:var(--d-b);
+  text-align:start;
+  cursor:pointer;
+  transition:background .2s,border-color .2s,color .2s;
+}
+.snav i {
+  display:grid;
+  place-items:center;
+  width:2.6rem;
+  height:2.6rem;
+  flex:none;
+  color:var(--silver);
+}
+.snav i svg {
+  width:100%;
+  height:100%;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.6;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.snav span {
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.snav:hover {
+  background:rgba(var(--ov),.06);
+}
+.snav.on {
+  background:var(--nav-active);
+  border-color:var(--gold);
+  color:var(--gold);
+}
+.snav.on i {
+  color:var(--gold);
+}
+.snav .dot {
+  margin-inline-start:auto;
+}
+.snav {
+  flex:none;
+}
+@media not all and (orientation:portrait) and (max-width:599px) {
+  .snav {
+    min-height:3.7rem;
+    font-size:var(--d-b);
+  }
+  .side-nav {
+    gap:.25rem;
+  }
+}
+@media (orientation:portrait) and (max-width:599px) {
+  .side-nav {
+    display:none;
+  }
+}
+.dash {
+  zoom:1;
+}
+.pfilter {
+  display:flex;
+  flex-direction:column;
+  gap:.6rem;
+  align-items:flex-start;
+}
+.pfilter .pf-t {
+  font-weight:400;
+  font-size:var(--d-s);
+  color:var(--text-2);
+}
+.pf-dates {
+  display:inline-flex;
+  align-items:center;
+  gap:.6rem;
+  flex-wrap:wrap;
+}
+.pf-dates label {
+  color:var(--text-3);
+  font-size:var(--d-s);
+}
+.ptabs {
+  display: flex;
+  gap: .4rem;
+  flex-wrap: wrap;
+  margin-bottom: .6rem;
+}
+.ptabs .pill.off {
+  opacity: .6;
+}
+.acc-tog {
+  display:none;
+}
+@media (orientation:portrait) and (max-width:599px) {
+  .acc-tog {
+    display:grid;
+    grid-area:t;
+    place-items:center;
+    width:4rem;
+    height:4rem;
+    min-width:36px;
+    min-height:36px;
+    border-radius:50%;
+    border:1px solid var(--panel-border);
+    background:rgba(var(--ov),.05);
+    color:var(--text);
+  }
+  .acc-tog .chev {
+    width:.9rem;
+    height:.9rem;
+    border-right:2px solid currentColor;
+    border-bottom:2px solid currentColor;
+    transform:rotate(45deg);
+    margin-top:-.4rem;
+    transition:transform .3s var(--ease);
+  }
+  .dash {
+    gap:.8rem;
+  }
+}
+.dash {
+  min-height:0;
+  overflow:hidden;
+}
+
+/* =====================================================================================================
+   Tab strips of the dashboard: main (.adm-tabs, phone only), inner (.inner-tabs), sub (.ctabs / .ftabs).
+   Rule (STYLE.md "Tabs carry no frame"): tabs are only tabs. Nothing frames the content under a tab and no line
+   runs under a strip; the active tab is marked by a tint + a gold line on the tab itself. Defined ONCE here.
+   ===================================================================================================== */
+.dash .adm-tabs, .dash .inner-tabs, .dash .ctabs, .dash .ftabs {
+  flex:none;
+  display:flex;
+  flex-wrap:nowrap;
+  gap:.4rem;
+  align-items:flex-end;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+  position:relative;
+  z-index:1;
+  margin:0;
+  padding:0 0 .2rem;
+}
+.dash .adm-tabs::-webkit-scrollbar, .dash .inner-tabs::-webkit-scrollbar, .dash .ctabs::-webkit-scrollbar, .dash .ftabs::-webkit-scrollbar {
+  display:none;
+}
+.dash .inner-tabs[hidden] {
+  display:none;
+}
+.dash .adm-tabs {
+  display:none;
+  margin-bottom:.6rem;
+}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs) > :is(.pill,.ftab) {
+  --tb-py:.8rem;
+  --tb-px:1.6rem;
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  gap:.6rem;
+  height:auto;
+  min-height:0;
+  padding:var(--tb-py) var(--tb-px);
+  border:0;
+  border-radius:1rem;
+  background:transparent;
+  color:var(--text-2);
+  opacity:1;
+  font:inherit;
+  font-size:var(--tb-fs,var(--d-s));
+  font-weight:400;
+  line-height:1.7;
+  white-space:nowrap;
+  cursor:pointer;
+  box-shadow:none;
+  transform:none;
+  position:relative;
+}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs) > :is(.pill,.ftab):hover {
+  color:var(--text);
+  background:rgba(var(--ov),.07);
+}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs) > :is(.pill.on,.ftab.on) {
+  background:rgba(var(--ov),.08);
+  color:var(--text);
+  font-weight:600;
+  box-shadow:inset 0 -.25rem 0 var(--gold);
+  border-radius:1rem 1rem .3rem .3rem;
+  z-index:2;
+}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs) > :is(.pill,.ftab) .dot {
+  margin-inline-start:.2rem;
+}
+/* sizes per level (tokens, same on every theme) */
+.dash .adm-tabs > .pill {
+  --tb-py:1rem;
+  --tb-px:1.8rem;
+  height:max(3.6rem,35px);
+  font-size:var(--fs-tab);
+}
+.dash .inner-tabs > .pill {
+  --tb-fs:var(--d-s);
+  --tb-py:.8rem;
+  --tb-px:1.5rem;
+}
+.dash :is(.ctabs,.ftabs) > :is(.pill,.ftab) {
+  --tb-fs:var(--d-s);
+  --tb-py:.6rem;
+  --tb-px:1.2rem;
+}
+@media (orientation:portrait) and (max-width:599px) {
+  .dash .adm-tabs {
+    display:flex;
+  }
+  .dash .adm-tabs > .pill {
+    --tb-px:.9rem;
+    gap:.4rem;
+  }
+}
+/* panels under the strips: no frame, content on the full page width */
+.dash .tpanel {
+  flex:1 1 auto;
+  min-width:0;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  border:0;
+  background:none;
+  box-shadow:none;
+  border-radius:0;
+  padding:0;
+}
+.dash .tpanel > .inner-tabs {
+  flex:none;
+}
+.dash .tpanel > .adm-body {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+.dash .inner-tabs:not([hidden]) + .adm-body, .dash .ctabs + *, .dash .ftabs + * {
+  position:relative;
+  min-width:0;
+  border:0;
+  background:none;
+  box-shadow:none;
+  border-radius:0;
+  padding:1rem 0 0;
+}
+.dash .tpanel > .adm-body {
+  padding:1rem 0 0;
+}
+.dash :is(.ctabs,.ftabs) + .dbox {
+  padding:1rem 0 0;
+}

@@ -5,6 +5,7 @@ import { t, getLang } from '../i18n.js';
 import { money } from '../core/format.js';
 import { planRows } from '../core/planrows.js';
 import { compass } from '../ui/compass.js';
+import { col } from '../ui/palette.js';
 
 /** One unit's block: info table, then "Payment plans" title, then one bordered rectangle per plan. Shared by the sheet and the PDF. */
 export function unitBlock(r, thumb, pdf, ctx) {
@@ -53,7 +54,7 @@ export async function buildPdf(rows, ctx) {
   await new Promise(r => setTimeout(r, 150));
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'px', format: [W, H], hotfixes: ['px_scaling'], compress: true });
   for (let k = 0; k < pages.length; k++) {
-    const cv = await window.html2canvas(pages[k], { scale: 1.6, backgroundColor: '#ffffff', useCORS: true, logging: false });
+    const cv = await window.html2canvas(pages[k], { scale: 1.6, backgroundColor: col('--white'), useCORS: true, logging: false });
     if (k) doc.addPage([W, H]); doc.addImage(cv.toDataURL('image/jpeg', .88), 'JPEG', 0, 0, W, H);
     const pr = pages[k].getBoundingClientRect();
     pages[k].querySelectorAll('[data-page]').forEach(el => { const r = el.getBoundingClientRect(); doc.link(r.left - pr.left, r.top - pr.top, r.width, r.height, { pageNumber: +el.dataset.page }); });

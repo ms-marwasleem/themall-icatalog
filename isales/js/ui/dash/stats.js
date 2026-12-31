@@ -5,6 +5,7 @@ import { fmtDate } from '../../core/date.js';
 import { api } from '../../sync.js';
 import { pie, PIE_COLORS } from './pie.js';
 import { formDlg, confirmDlg, toast } from '../dialog.js';
+import { col } from '../palette.js';
 
 // "متابعة المشروع": usage numbers of both tools for the owner (super admin). Data = /api/isales/stats (events table + quotes).
 const T = {
@@ -51,7 +52,7 @@ function lineChart(rows, S) {
   const sets = [['c', S.c], ['s', S.i]].map(([t, l]) => ({ t, l, v: use.map(d => val(t, d)) }));
   const max = Math.max(1, ...sets.flatMap(x => x.v)), W = 600, H = 170, P = { l: 30, r: 8, t: 10, b: 22 }, X = i => P.l + (use.length < 2 ? 0 : i / (use.length - 1)) * (W - P.l - P.r), Y = v => H - P.b - v / max * (H - P.t - P.b);
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'ln-svg', role: 'img' });
-  for (let g = 0; g <= 3; g++) { const v = Math.round(max * g / 3), y = Y(v); svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y, y2: y, stroke: 'rgba(255,255,255,.08)' }), s('text', { x: P.l - 4, y: y + 3, 'text-anchor': 'end', class: 'ln-t' }, String(v))); }
+  for (let g = 0; g <= 3; g++) { const v = Math.round(max * g / 3), y = Y(v); svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y, y2: y, stroke: col('--white-a08') }), s('text', { x: P.l - 4, y: y + 3, 'text-anchor': 'end', class: 'ln-t' }, String(v))); }
   [0, Math.floor((use.length - 1) / 2), use.length - 1].forEach(i => use[i] && svg.append(s('text', { x: X(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === use.length - 1 ? 'end' : 'middle', class: 'ln-t' }, dayShort(use[i]))));
   sets.forEach(x => { const col = COL[x.t === 'c' ? 'c' : 'i'];
     svg.append(s('polyline', { points: x.v.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' '), fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round' }));

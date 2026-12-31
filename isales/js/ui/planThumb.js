@@ -1,5 +1,6 @@
+import { col } from './palette.js';
 // Flat plan picture of one unit (canvas -> data URL). Pure: everything it needs is passed in, so the app, the PDF and the client web page share it.
-export const COLORS = { available: '#48C484', sold: '#DE5454', reserved: '#9CA2B2' };
+export const COLORS = { available: col('--ok'), sold: col('--bad'), reserved: col('--viz-grey') };
 
 /** opts: { geometry, plan (project.plan), lang, w, base (asset folder prefix, '' relative or '/' absolute) } */
 /** The drawn plan a unit's shape lives on (normally its own floor; a unit moved to another floor in the dashboard keeps its drawing). */
@@ -15,12 +16,12 @@ export async function drawPlanThumb(unit, { geometry, plan, lang, w = 700, base 
   const TW = vw + P.left + P.right, TH = vh + P.top + P.bottom;
   try { await document.fonts.load('300 42px Alexandria'); } catch (e) { /* font optional */ }
   const sc = w / TW, c = document.createElement('canvas'); c.width = w; c.height = Math.round(TH * sc);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(sc, sc); x.translate(-(vx - P.left), -(vy - P.top));
+  const x = c.getContext('2d'); x.fillStyle = col('--white'); x.fillRect(0, 0, c.width, c.height); x.scale(sc, sc); x.translate(-(vx - P.left), -(vy - P.top));
   if (bg) x.drawImage(bg, g.bg.x, g.bg.y, g.bg.w, g.bg.h);
   if (mk) { const o = document.createElement('canvas'); o.width = m.w; o.height = m.h; const ox = o.getContext('2d'); ox.drawImage(mk, 0, 0, m.w, m.h);
     ox.globalCompositeOperation = 'source-in'; ox.fillStyle = COLORS[unit.status]; ox.fillRect(0, 0, m.w, m.h); x.drawImage(o, m.x, m.y); }
-  x.beginPath(); x.arc(m.x + m.w / 2, m.y + m.h / 2, Math.max(m.w, m.h) * .62, 0, 7); x.strokeStyle = '#E2BC70'; x.lineWidth = 16; x.stroke();
-  const COL = '#3F7DB8', cx = vx + vw / 2, cy = vy + vh / 2, label = (xx, yy, str, rot) => { x.save(); x.translate(xx, yy); if (rot) x.rotate(rot * Math.PI / 180); x.fillText(str, 0, 0); x.restore(); };
+  x.beginPath(); x.arc(m.x + m.w / 2, m.y + m.h / 2, Math.max(m.w, m.h) * .62, 0, 7); x.strokeStyle = col('--gold-bright'); x.lineWidth = 16; x.stroke();
+  const COL = col('--info'), cx = vx + vw / 2, cy = vy + vh / 2, label = (xx, yy, str, rot) => { x.save(); x.translate(xx, yy); if (rot) x.rotate(rot * Math.PI / 180); x.fillText(str, 0, 0); x.restore(); };
   x.strokeStyle = COL; x.fillStyle = COL; x.font = '300 42px Alexandria, sans-serif'; x.textAlign = 'center'; x.direction = ar ? 'rtl' : 'ltr'; x.lineWidth = 2.4; x.lineCap = 'round';
   for (const sd of ['top', 'bottom', 'left', 'right']) {
     const front = sd === side, nm = st0[MAP[sd]] || {}, far = front ? 85 : 45, v = { top: -1, bottom: 1, left: -1, right: 1 }[sd], horiz = sd === 'top' || sd === 'bottom';

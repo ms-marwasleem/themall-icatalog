@@ -2,7 +2,8 @@
 
 Sales-staff tool for a real-estate project. Static ES modules, no build step. Runs with `python3 -m http.server` inside this folder.
 
-- `css/` — iSALES design system (tokens → base → components/screens). Independent from iCATALOG's styling.
+- `css/` — iSALES design system: `tokens.css` (every colour/size/radius, per theme) → `base.css` → `ui/*` (one file per tool component) → `pdf.css` → `dash/*` (one file per dashboard component) → `system.css`. No literal sizes/colours outside `tokens.css` (checked by `node scripts/check-tokens.mjs`, part of `npm test`). Full rules: `STYLE.md`. Independent from iCATALOG's styling.
+- `js/ui/palette.js` — the only way code reads a colour (`col('--token')` / `v('token')`).
 - `js/core/` — pure business logic (pricing, payment plans, permissions, calculator filters). No DOM.
 - `js/data/` — mock project data (same shape the shared dashboard will serve).
 - `js/ui/` — screens and components.  `js/store.js` — state.  `js/i18n.js` — AR/EN.

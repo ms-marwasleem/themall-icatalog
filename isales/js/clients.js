@@ -2,11 +2,12 @@
 // Every action that changes a client is also written to the activity log through db.logClient.
 import { api } from './sync.js';
 import { mode, db, logClient } from './data/db.js';
+import { v } from './ui/palette.js';
 
 /** The sales pipeline, in order: new -> contact (interested) -> viewing -> negotiation -> reservation -> contract (sold); notint = lost (always with a reason). */
 export const STATUSES = ['new', 'interested', 'quoted', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'];
 export const LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'];
-export const STATUS_COLOR = { new: '#5B9BE6', interested: '#E2BC70', quoted: '#3FB5C9', viewing: '#B58AE0', negotiating: '#E8894A', reserved: '#9CA2B2', sold: '#48C484', notint: '#DE5454' };
+export const STATUS_COLOR = { new: v('viz-blue'), interested: v('viz-gold'), quoted: v('viz-teal'), viewing: v('viz-violet'), negotiating: v('viz-orange'), reserved: v('viz-grey'), sold: v('viz-green'), notint: v('viz-red') };
 const LS = 'isales.clients.v1', OB = 'isales.clients.outbox.v1';
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
@@ -139,4 +140,4 @@ export function temperature(c, now = Date.now()) {
   if (c.updated && now - c.updated > 14 * D) add(-2, 'stale');
   return { k: pts >= 5 ? 'hot' : pts >= 2 ? 'warm' : 'cold', pts, why };
 }
-export const TEMPS = ['hot', 'warm', 'cold'], TEMP_COLOR = { hot: '#DE5454', warm: '#E2BC70', cold: '#5B9BE6' };
+export const TEMPS = ['hot', 'warm', 'cold'], TEMP_COLOR = { hot: v('viz-red'), warm: v('viz-gold'), cold: v('viz-blue') };
