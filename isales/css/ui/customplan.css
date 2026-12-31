@@ -1,0 +1,109 @@
+.pc-h {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:1rem;
+  font-size:var(--fs-b);
+}
+.pc-h b {
+  color:var(--gold);
+  font-weight:400;
+}
+.pc-h span {
+  color:var(--text-2);
+  font-size:var(--fs-s);
+}
+.cbuilder {
+  border:1px solid var(--panel-border);
+  border-radius:1.6rem;
+  padding:1.4rem;
+  display:flex;
+  flex-direction:column;
+  gap:1.1rem;
+  background:rgba(var(--ov),.02);
+}
+.cb-h {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:1rem;
+  font-size:var(--fs-b);
+}
+.cb-h b {
+  font-weight:400;
+}
+.btn.cpbtn {
+  height:4.4rem;
+  justify-content:space-between;
+  color:var(--gold);
+  border-color:rgba(var(--gold-rgb),.5);
+}
+.cpbtn.on {
+  background:rgba(var(--gold-rgb),.08);
+}
+.cpbtn .chev {
+  width:.9rem;
+  height:.9rem;
+  border-inline-end:2px solid currentColor;
+  border-bottom:2px solid currentColor;
+  transform:rotate(45deg);
+  transition:transform .3s var(--ease);
+  margin-top:-.4rem;
+}
+.cpbtn.on .chev {
+  transform:rotate(-135deg);
+  margin-top:.4rem;
+}
+.cpbox {
+  display:grid;
+  grid-template-rows:0fr;
+  transition:grid-template-rows .4s var(--ease);
+  margin-top:-.6rem;
+}
+.cpbox.open {
+  grid-template-rows:1fr;
+  margin-top:0;
+}
+.cpbox > .cpin {
+  overflow:hidden;
+  min-height:0;
+}
+.cpbox.open > .cpin {
+  padding-top:.2rem;
+}
+@media (orientation:portrait) {
+  .pc-h {
+    font-size:var(--fs-s);
+  }
+  .pc-h span {
+    font-size:var(--fs-s);
+  }
+  .btn.cpbtn {
+    height:3.4rem;
+    font-size:var(--fs-s);
+  }
+  .cbuilder {
+    padding:1rem;
+    gap:.8rem;
+  }
+  .cb-h {
+    font-size:var(--fs-s);
+  }
+}
+.discbtn {
+  min-width:3rem;
+  height:2.8rem;
+  padding:0 .9rem;
+  border-radius:999px;
+  border:1px solid var(--line,rgba(var(--ov),.25));
+  background:transparent;
+  color:inherit;
+  font-weight:700;
+  font-size:var(--fs-s);
+  cursor:pointer;
+}
+.discbtn.on {
+  background:var(--ok);
+  color:var(--on-green);
+  border-color:var(--ok);
+}

@@ -1,0 +1,440 @@
+.sheet-bg {
+  position:fixed;
+  inset:0;
+  background:var(--navy-a78);
+  display:grid;
+  place-items:center;
+  z-index:50;
+  animation:fadeIn .25s both;
+  backdrop-filter:blur(.6rem);
+}
+.sheet {
+  width:min(142rem,94vw);
+  max-height:90vh;
+  overflow:auto;
+  isolation:isolate;
+  background:var(--paper-2);
+  color:var(--ink);
+  border-radius:2rem;
+  animation:fadeUp .4s var(--ease) both;
+  box-shadow:0 3rem 8rem rgba(var(--shd),.6);
+}
+.sheet header {
+  background:var(--navy);
+  color:var(--white);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:2.2rem 3rem;
+  border-radius:2rem 2rem 0 0;
+  position:sticky;
+  top:0;
+  z-index:10;
+}
+.sheet header h3 {
+  font-weight:300;
+  font-size:var(--fz-26);
+}
+.sheet header .lg {
+  font-family:var(--font-display);
+  letter-spacing:.3rem;
+  color:var(--gold-bright);
+  font-size:var(--fs-h);
+  direction:ltr;
+}
+.sheet .cols {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(26rem,1fr);
+  gap:2rem;
+  padding:3rem;
+}
+.sheet .col {
+  background:var(--white);
+  border-radius:1.6rem;
+  padding:2rem;
+  border:1px solid var(--doc-line-6);
+}
+.sheet .col h4 {
+  font-size:var(--fz-26);
+  font-weight:400;
+  color:var(--gold-ink);
+  margin-bottom:1rem;
+}
+.sheet .col svg {
+  width:100%;
+  height:28rem;
+  margin-bottom:1rem;
+}
+.sheet table {
+  width:100%;
+  font-size:var(--fs-b);
+  border-collapse:collapse;
+}
+.sheet td {
+  padding:.8rem 0;
+  border-bottom:1px solid var(--doc-line-3);
+}
+.sheet td:last-child {
+  text-align:end;
+  font-weight:500;
+}
+.sheet footer {
+  padding:0 3rem 3rem;
+  display:flex;
+  gap:1.2rem;
+  justify-content:flex-end;
+}
+.sheet .b {
+  height:5rem;
+  padding:0 3rem;
+  border-radius:1.2rem;
+  background:var(--navy);
+  color:var(--white);
+  font-size:var(--fs-h);
+}
+.sheet .b.t {
+  background:var(--ok-2);
+}
+.sheet .b.g {
+  background:transparent;
+  color:var(--ink);
+  border:1px solid var(--doc-line-5);
+}
+.ent {
+  display:flex;
+  flex-direction:column;
+}
+.ent-block {
+  margin-top:1.4rem;
+  padding-top:1rem;
+  border-top:1px dashed var(--doc-line);
+}
+.ent-block .en {
+  display:flex;
+  justify-content:space-between;
+  gap:1rem;
+  font-size:var(--fs-b);
+  color:var(--gold-ink);
+}
+.ent-block .en span {
+  color:var(--ink-mute);
+}
+.sheet .ent-block {
+  border:1px solid var(--doc-line);
+  border-radius:1.2rem;
+  padding:1.2rem 1.4rem;
+  margin:0 0 1rem;
+  background:var(--paper);
+}
+.sheet .ent-block table {
+  margin-top:.6rem;
+}
+.sheet .pt {
+  font-size:var(--fs-h);
+  font-weight:500;
+  margin:1.6rem 0 .8rem;
+}
+.sheet .ub h4 {
+  font-size:var(--fz-26);
+  font-weight:400;
+  color:var(--gold-ink);
+  margin-bottom:1rem;
+}
+.sheet .ent-block .en {
+  display:flex;
+  justify-content:space-between;
+  gap:1rem;
+  font-size:var(--fs-b);
+  color:var(--gold-ink);
+}
+@media (orientation:portrait) {
+  .sheet .cols {
+    grid-auto-flow:row;
+  }
+}
+.sheet-bg.top {
+  z-index:80;
+}
+.sheet-bg {
+  padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
+}
+.sheet {
+  max-height:100%;
+}
+@media (orientation:portrait) and (max-width:700px) {
+  .sheet {
+    width:100%;
+  }
+  .sheet header {
+    padding:1.4rem 1.6rem;
+  }
+  .sheet header h3 {
+    font-size:var(--fs-h);
+  }
+  .sheet .cols {
+    padding:1.4rem;
+    gap:1.2rem;
+  }
+  .sheet footer {
+    padding:0 1.4rem 1.6rem;
+    flex-wrap:nowrap;
+    gap:.8rem;
+  }
+  .sheet .b {
+    flex:1 1 0;
+    min-width:0;
+    height:4.4rem;
+    padding:0 .6rem;
+    font-size:var(--fs-b);
+    white-space:nowrap;
+    line-height:1;
+  }
+  .sheet .b.g {
+    flex:0 0 auto;
+    padding:0 1.4rem;
+  }
+}
+.sheet-bg {
+  padding-bottom:var(--sab,12px);
+}
+.sheet-x {
+  position:absolute;
+  top:10px;
+  inset-inline-end:10px;
+  width:34px;
+  height:34px;
+  border-radius:50%;
+  border:1px solid var(--white-a25);
+  background:var(--white-a08);
+  color:inherit;
+  font-size:var(--fp-15);
+  line-height:1;
+  z-index:3;
+}
+.sheet-x {
+  top:50%;
+  transform:translateY(-50%);
+  color:var(--white);
+  position:absolute;
+}
+.sheet header {
+  position:sticky;
+  padding-inline-end:7rem;
+}
+@media (orientation:portrait) and (max-width:700px) {
+  .sheet-x {
+    inset-inline-end:8px;
+  }
+  .sheet header {
+    padding-inline-end:48px;
+  }
+}
+.sheet footer {
+  position:sticky;
+  bottom:0;
+  background:var(--paper-2);
+  padding-top:1rem;
+  border-top:1px solid var(--doc-line-6);
+}
+.sheet footer {
+  flex-wrap:wrap;
+}
+.sheet .cform {
+  flex:1 1 100%;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.8rem;
+  color:var(--ink-dark);
+}
+.sheet .cform .cl {
+  flex:1 1 100%;
+  font-size:var(--fz-13);
+  opacity:.75;
+}
+.sheet .cform .cin {
+  flex:1 1 14rem;
+  min-width:0;
+  height:4rem;
+  border:1px solid var(--doc-line-4);
+  border-radius:1rem;
+  background:var(--white);
+  padding:0 1.2rem;
+  font:inherit;
+  font-size:var(--fz-15);
+  color:var(--ink-2);
+}
+.sheet .cform .csec {
+  flex:1 1 100%;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.8rem;
+  padding-top:.9rem;
+  border-top:2px dashed var(--doc-line-4);
+}
+.sheet .cform .cl {
+  border:0;
+}
+.sheet .cform .cl2 {
+  flex:1 1 100%;
+  font-size:var(--fz-13);
+  opacity:.7;
+}
+.sheet .cform .cfound {
+  flex:1 1 100%;
+  display:none;
+  font-size:var(--fz-13);
+  color:var(--ok-3);
+}
+.sheet .cform .cfound.on {
+  display:block;
+}
+.sheet .cform .cfound.warn {
+  color:var(--amber);
+}
+.sheet .cform .cck {
+  display:inline-flex;
+  align-items:center;
+  gap:.6rem;
+  height:3.6rem;
+  padding:0 1.2rem;
+  border:1px solid var(--doc-line-4);
+  border-radius:1rem;
+  background:var(--white);
+  font:inherit;
+  font-size:var(--fz-14);
+  color:var(--ink-2);
+  cursor:pointer;
+}
+.sheet .cform .cck i {
+  width:1.6rem;
+  height:1.6rem;
+  border:2px solid var(--ink-faint-4);
+  border-radius:.4rem;
+  display:inline-block;
+  position:relative;
+}
+.sheet .cform .cck.on {
+  border-color:var(--navy-2);
+  background:var(--paper-4);
+}
+.sheet .cform .cck.on i {
+  background:var(--navy-2);
+  border-color:var(--navy-2);
+}
+.sheet .cform .cck.on i::after {
+  content:'';
+  position:absolute;
+  left:.4rem;
+  top:.1rem;
+  width:.45rem;
+  height:.8rem;
+  border:solid var(--white);
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+.sheet .cform .cm {
+  flex:1;
+  height:3.6rem;
+  border:1px solid var(--doc-line-4);
+  border-radius:1rem;
+  background:var(--white);
+  font:inherit;
+  font-size:var(--fz-14);
+  color:var(--ink-2);
+  cursor:pointer;
+}
+.sheet .cform .cm.on {
+  background:var(--navy-2);
+  color:var(--white);
+  border-color:var(--navy-2);
+}
+@media (orientation:portrait) and (max-width:700px) {
+  .sheet .cform .cms {
+    flex-basis:100%;
+  }
+  .sheet footer {
+    flex-wrap:wrap;
+  }
+  .sheet .cform .cin {
+    font-size:var(--fp-16);
+    height:40px;
+    flex:1 1 100%;
+  }
+  .sheet .cform .cck {
+    font-size:var(--fp-14);
+    height:36px;
+  }
+  .sheet .cform .cl2 {
+    font-size:var(--fp-13);
+  }
+  .sheet .cform .cfound {
+    font-size:var(--fp-13);
+  }
+  .sheet .cform .cl {
+    font-size:var(--fp-13);
+  }
+}
+.sheet footer {
+  z-index:6;
+}
+.sheet .cform .csec:first-of-type {
+  border-top:0;
+  padding-top:0;
+}
+.sheet .cform .cnamew {
+  position:relative;
+  flex:1 1 14rem;
+  min-width:0;
+  display:flex;
+}
+.sheet .cform .cnamew .cin {
+  flex:1;
+}
+.sheet .cform .csug {
+  display:none;
+  position:absolute;
+  inset-inline:0;
+  bottom:100%;
+  max-height:22rem;
+  overflow:auto;
+  background:var(--white);
+  border:1px solid var(--doc-line-4);
+  border-radius:1rem;
+  box-shadow:0 .6rem 2rem rgba(var(--shd),.18);
+  z-index:5;
+}
+.sheet .cform .csug.on {
+  display:block;
+}
+.sheet .cform .csug .cs {
+  display:flex;
+  justify-content:space-between;
+  gap:1rem;
+  width:100%;
+  padding:.8rem 1.2rem;
+  border:0;
+  border-bottom:1px solid var(--paper-5);
+  background:none;
+  font:inherit;
+  font-size:var(--fz-14);
+  color:var(--ink-2);
+  cursor:pointer;
+  text-align:start;
+}
+.sheet .cform .csug .cs small {
+  opacity:.65;
+  direction:ltr;
+}
+.sheet .cform .csug .cs.other {
+  opacity:.55;
+  cursor:default;
+  color:var(--amber);
+}
+@media (orientation:portrait) and (max-width:700px) {
+  .sheet .cform .cnamew {
+    flex:1 1 100%;
+  }
+}

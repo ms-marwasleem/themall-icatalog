@@ -12,6 +12,7 @@ import { dt } from './dt.js';
 import { X } from './strings.js';
 import { P, DAY, collect, periodBar, periodBad, PL } from './period.js';
 import { ST, kpiData, teamRows, weekPoints, barChart, lineChart, money } from './salescharts.js';
+import { col } from '../palette.js';
 
 // "التقارير": one page where the user ticks what the report should contain, picks a period, and downloads it as PDF or Excel.
 // Every number comes from data already on the device (unit table, activity log, quotes cache, clients cache), so it also works offline.
@@ -187,7 +188,7 @@ async function toPdf(rep) {
   pages.forEach((p, i) => p.querySelector('.pdf-f').textContent = `iSALES · ${i + 1} / ${pages.length}`);
   await new Promise(r => setTimeout(r, 150));
   const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'px', format: [W, H], hotfixes: ['px_scaling'], compress: true });
-  for (let k = 0; k < pages.length; k++) { const cv = await window.html2canvas(pages[k], { scale: 1.6, backgroundColor: '#ffffff', useCORS: true, logging: false }); if (k) doc.addPage([W, H]); doc.addImage(cv.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, W, H); }
+  for (let k = 0; k < pages.length; k++) { const cv = await window.html2canvas(pages[k], { scale: 1.6, backgroundColor: col('--white'), useCORS: true, logging: false }); if (k) doc.addPage([W, H]); doc.addImage(cv.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, W, H); }
   root.remove(); return doc.output('blob');
 }
 

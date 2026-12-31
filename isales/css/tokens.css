@@ -21,6 +21,97 @@
   --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;
 }
 
+/* ===== Static design tokens (theme-independent). Components never write a literal size or colour: they use these. =====
+   Fluid type ladder --t-N = N/10 rem (scales with the screen); fixed ladder --tp-N = N px (documents, PDF, client page).
+   Role sizes --fs-s/b/h (above) are for text; this ladder is for display numbers, icons and chrome. */
+:root{
+  --fz-10:1rem; --fz-11:1.1rem; --fz-12:1.2rem; --fz-13:1.3rem; --fz-14:1.4rem; --fz-15:1.5rem; --fz-16:1.6rem; --fz-18:1.8rem; --fz-19:1.9rem; --fz-20:2rem; --fz-22:2.2rem; --fz-23:2.3rem; --fz-24:2.4rem; --fz-26:2.6rem; --fz-28:2.8rem; --fz-30:3rem; --fz-32:3.2rem; --fz-36:3.6rem; --fz-42:4.2rem; --fz-46:4.6rem; --fz-50:5rem; --fz-54:5.4rem; --fz-60:6rem; --fz-80:8rem;
+  --fp-9:9px; --fp-12:12px; --fp-13:13px; --fp-14:14px; --fp-15:15px; --fp-16:16px; --fp-17:17px; --fp-18:18px; --fp-19:19px; --fp-20:20px; --fp-22:22px; --fp-24:24px; --fp-28:28px; --fp-34:34px; --fp-40:40px;
+  /* component sizes that clamp between fixed pixels */
+  --fs-nav:clamp(12px,1.55rem,15px); --fs-letter:clamp(14px,2rem,19px); --fs-fchip:clamp(12px,1.4rem,14px); --fs-micro:clamp(9px,1.2rem,11px); --fs-share-inf:clamp(10px,3.15vw,13.5px); --fs-tab-phone:max(1.4rem,13px); --fs-tab:max(1.5rem,14px); --em-strike:.62em; --em-note:.78em; --em-xs:.85em; --em-sm:.9em; --em-md:.95em;
+  /* palette: documents (sheet, PDF, client page), brand navy, feedback colours */
+  --amber:#b8651b;
+  --bad:#de5454;
+  --bad-2:#e5484d;
+  --bad-3:#d24545;
+  --bad-a08:rgba(222,84,84,.08);
+  --bad-a25:rgba(229,72,77,.25);
+  --bad-a35:rgba(222,84,84,.35);
+  --bad-a55:rgba(222,84,84,.55);
+  --bad-a60:rgba(222,84,84,.6);
+  --black-a35:rgba(0,0,0,.35);
+  --doc-line:#d9d3c2;
+  --doc-line-10:#f3eee0;
+  --doc-line-11:#cdd3e4;
+  --doc-line-2:#e4dfd0;
+  --doc-line-3:#ece8dc;
+  --doc-line-4:#cfc9b8;
+  --doc-line-5:#c9c3b2;
+  --doc-line-6:#e4e0d4;
+  --doc-line-7:#c9bf9f;
+  --doc-line-8:#e9e6dd;
+  --doc-line-9:#eee9d9;
+  --gold-bright:#e2bc70;
+  --gold-bright-27:#e2bc7044;
+  --gold-bright-40:#e2bc7066;
+  --gold-deep:#4a3a14;
+  --gold-ink:#8a6a24;
+  --info:#3f7db8;
+  --info-2:#2a6fb5;
+  --ink:#1b2236;
+  --ink-2:#1b2033;
+  --ink-black:#111;
+  --ink-dark:#2a2f3d;
+  --ink-faint:#7d8396;
+  --ink-faint-2:#8a8fa3;
+  --ink-faint-3:#8d90a0;
+  --ink-faint-4:#8a8fa0;
+  --ink-mute:#6b6f80;
+  --ink-soft:#4a5068;
+  --navy:#141b2e;
+  --navy-2:#222c48;
+  --navy-27:#141b2e44;
+  --navy-a10:rgba(10,14,26,.1);
+  --navy-a50:rgba(10,14,26,.5);
+  --navy-a75:rgba(8,14,28,.75);
+  --navy-a78:rgba(6,9,18,.78);
+  --navy-a88:rgba(10,14,26,.88);
+  --ok:#48c484;
+  --ok-2:#2aa58c;
+  --ok-3:#2d7a4f;
+  --ok-4:#1d7a46;
+  --ok-5:#1f9d5c;
+  --on-gold-2:#0b1220;
+  --on-gold-3:#161d31;
+  --on-green:#0b1a12;
+  --on-teal:#0d1424;
+  --on-teal-2:#0e1426;
+  --on-teal-3:#0e1424;
+  --on-teal-4:#08201b;
+  --paper:#fcfbf8;
+  --paper-2:#f6f5f1;
+  --paper-3:#e6eaf2;
+  --paper-4:#eef0f6;
+  --paper-5:#eee;
+  --shade-13:#0002;
+  --shade-27:#0004;
+  --teal-a07:rgba(86,200,176,.07);
+  --white:#fff;
+  --white-0:#fff0;
+  --white-a08:rgba(255,255,255,.08);
+  --white-a25:rgba(255,255,255,.25);
+  --white-a62:rgba(255,255,255,.62);
+  --white-a70:rgba(255,255,255,.7);
+  /* data-visualisation + marks used by charts, compass and canvas drawings (js/ui/palette.js reads them by name) */
+  --viz-gold:var(--gold-bright); --viz-green:var(--ok); --viz-red:var(--bad); --viz-grey:#9CA2B2;
+  --viz-blue:#5B9BE6; --viz-purple:#B07CE0; --viz-orange:#E8894A; --viz-cyan:#4DC3C7; --viz-teal:#3FB5C9; --viz-violet:#B58AE0; --viz-line:#5fc9b0;
+  --compass-tail:#B7BECB; --white-a06:rgba(255,255,255,.06); --white-a07:rgba(255,255,255,.07); --navy-a45:rgba(8,14,28,.45); --navy-a85:rgba(8,14,28,.85);
+  /* offline / pending-changes pill */
+  --sync-bg:#2a3350; --sync-ink:#f3d28a; --sync-line:#f3d28a55; --fp-10:10px; --fp-11:11px;
+  --muted:rgba(var(--ov),.6);
+  --home-ink:#101728; --home-ink-2:#26304a;
+}
+
 /* Theme 2: light (white) */
 :root[data-theme=light]{
   --bg-top:#F6F7FB; --bg-bottom:#E6EAF2;

@@ -2,6 +2,23 @@
 
 One set of tokens and components for the tool **and** the dashboard. Source of truth: `css/tokens.css` (colours per theme) and `css/system.css` (sizes, roles, components; loaded last).
 
+## Code layout (2026-12-31 rebuild: one design system, one module per part)
+CSS load order (index.html): `fonts` → `tokens` → `base` → `ui/*` (tool components) → `pdf` → `dash/*` (dashboard components) → `system`.
+| File | Owns |
+|---|---|
+| `tokens.css` | EVERY value: colours per theme, role sizes `--fs-s/b/h`, fluid ladder `--fz-N` (N/10 rem), fixed ladder `--fp-N` (N px), static palette (paper/ink/doc-line, feedback, navy, viz-*), radii, easing |
+| `base.css` | reset, root scale, utilities (`[hidden]`, reduced motion) |
+| `ui/layout.css` `nav.css` `plan.css` `panel.css` `home.css` `gallery.css` `location.css` `calc.css` `customplan.css` `shortlist.css` `sheet.css` `dialog.css` `account.css` `controls.css` | one component each (selectors start with the component's class) |
+| `dash/tabs.css` `table.css` `forms.css` `account.css` `stats.css` `charts.css` `reports.css` `clients.css` `project.css` `core.css` | the dashboard, one component each |
+| `pdf.css` `share.css` | client PDF and client web page (same tokens, fixed px ladder) |
+| `system.css` | cross-cutting rules that are not tied to one component (profiles, alignment, one-frame rules) |
+
+Rules enforced by `node scripts/check-tokens.mjs` (also part of `npm test`):
+1. No literal font-size, hex/rgb colour or colour keyword in any CSS file except `tokens.css`; no undefined token. Components say `var(--fs-b)`, `var(--fz-26)`, `var(--ok)`, `var(--doc-line)`.
+2. No colour literal in JS. Colours come from `js/ui/palette.js`: `col('--viz-gold')` (resolved value, for SVG attributes / canvas / html2canvas) or `v('viz-gold')` (`var(--viz-gold)` for inline custom properties).
+3. `!important` only in `base.css` utilities and the phone "expanded panel" state in `ui/layout.css`.
+4. To change a look, edit the ONE component file (or one token); never add an override in another file.
+
 ## Profiles (each has its own sizes; changing one must not break the others)
 | Profile | Condition | Where it is used |
 |---|---|---|

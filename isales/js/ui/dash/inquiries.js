@@ -8,6 +8,7 @@ import { whatsappUrl } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
 import { toInputDate } from '../../core/date.js';
 import { inq, onInquiries, refreshInquiries, takeInquiry } from '../../inquiries.js';
+import { v } from '../palette.js';
 
 const L = {
   ar: { title: 'طلبات المعاينة والاتصال', hintRep: 'طلبات وردت من iCATALOG. أول موظف يتولّى الطلب يُسجَّل باسمه ويختفي من عند بقية الموظفين.', hintMgr: 'تقرير بكل الطلبات الواردة من iCATALOG ومن تولّى الرد عليها. الطلبات تُوجَّه إلى الموظفين فقط.',
@@ -31,7 +32,7 @@ export function inquiriesPage({ user }) {
     const nNew = all.filter(x => x.status === 'new').length, nDone = all.length - nNew;
     const chip = (k, label, n) => h('button.pill' + (f === k ? '.on' : ''), { onclick: () => { f = k; draw(); } }, label + ' ', h('b', {}, String(n)));
     const unitCell = x => x.unit ? h('b.num', {}, x.unit) : h('span.dim', {}, T.general);
-    const stateCell = x => x.status === 'new' ? h('span.pill.sm', { style: { '--sc': '#E2BC70' } }, T.new) : h('span.pill.sm', { style: { '--sc': '#48C484' } }, T.doneBy(x.mine ? T.you : x.by));
+    const stateCell = x => x.status === 'new' ? h('span.pill.sm', { style: { '--sc': v('viz-gold') } }, T.new) : h('span.pill.sm', { style: { '--sc': v('viz-green') } }, T.doneBy(x.mine ? T.you : x.by));
     const take = async x => { const r = await takeInquiry(x.id); if (r.status === 0) toast(T.offline, true); else if (r.err === 'taken') toast(T.taken(r.by), true); else if (r.err) toast(r.err, true); else toast(T.ok); };
     const exportXlsx = () => { const data = all.map(x => [fmtDate(x.created, true), x.unit || T.general, x.name, x.phone, x.email, x.msg, x.status === 'new' ? T.new : T.done, x.by || '']);
       download(xlsx([[T.date, T.unit, T.client, T.phone, T.email, T.msg, T.status, T.by], ...data], T.title, getLang() !== 'en'), `catalog-requests-${toInputDate(Date.now())}.xlsx`); };

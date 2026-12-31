@@ -12,6 +12,7 @@ import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
 import { multiCell, confirmChange } from './phonecell.js';
+import { v } from '../palette.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
 import { whatsappUrl, phoneValid, emailValid, phoneKey } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
@@ -24,7 +25,7 @@ import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, ref
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
 let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
-const stColor = k => ({ reserved: '#E2BC70', sold: '#DE5454', available: '#48C484' }[k] || '#9CA2B2');
+const stColor = k => ({ reserved: v('viz-gold'), sold: v('viz-red'), available: v('viz-green') }[k] || v('viz-grey'));
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
 const allAllowed = u => perm(u, 'viewClients');
 

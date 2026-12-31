@@ -3,6 +3,7 @@ import { db, userById } from '../../data/db.js';
 import { getLang } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
 import { DAY } from './period.js';
+import { col } from '../palette.js';
 
 // Sales numbers + the two charts of the Overview (team bars, weekly line). The same functions feed the Reports tab (preview, PDF, Excel).
 const lg = () => getLang() === 'en' ? 'en' : 'ar';
@@ -45,9 +46,9 @@ export function lineChart(pts, { empty } = {}) {
   const T = ST(); if (!pts.length) return h('div.sub.dim', {}, empty || T.none);
   const W = 400, H = 170, px = 16, py = 14, max = Math.max(...pts.map(p => p.v)) || 1, X = i => pts.length === 1 ? W / 2 : px + i * (W - 2 * px) / (pts.length - 1), Y = v => H - py - v / max * (H - 2 * py);
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'line-svg', role: 'img', preserveAspectRatio: 'none' });
-  for (let i = 0; i < 4; i++) svg.append(s('line', { x1: 0, x2: W, y1: py + i * (H - 2 * py) / 3, y2: py + i * (H - 2 * py) / 3, stroke: 'rgba(255,255,255,.07)', 'stroke-width': 1 }));
-  svg.append(s('polyline', { points: pts.map((p, i) => `${X(i)},${Y(p.v)}`).join(' '), fill: 'none', stroke: '#5fc9b0', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-  pts.forEach((p, i) => svg.append(s('circle', { cx: X(i), cy: Y(p.v), r: 4, fill: '#161d31', stroke: '#5fc9b0', 'stroke-width': 2 }, s('title', {}, `${fmtDate(p.at)}: ${money(p.v)} ${T.egp}`))));
+  for (let i = 0; i < 4; i++) svg.append(s('line', { x1: 0, x2: W, y1: py + i * (H - 2 * py) / 3, y2: py + i * (H - 2 * py) / 3, stroke: col('--white-a07'), 'stroke-width': 1 }));
+  svg.append(s('polyline', { points: pts.map((p, i) => `${X(i)},${Y(p.v)}`).join(' '), fill: 'none', stroke: col('--viz-line'), 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  pts.forEach((p, i) => svg.append(s('circle', { cx: X(i), cy: Y(p.v), r: 4, fill: col('--on-gold-3'), stroke: col('--viz-line'), 'stroke-width': 2 }, s('title', {}, `${fmtDate(p.at)}: ${money(p.v)} ${T.egp}`))));
   return h('div.linec', {}, h('div.bars-u.sub.dim', {}, `${T.egp} · ${T.all}: ${money(Math.max(...pts.map(p => p.v)))} ${lg() === 'ar' ? 'أعلى نقطة' : 'peak'}`), svg, h('div.line-x.sub.dim', {}, h('span', {}, fmtDate(pts[0].at)), pts.length > 1 ? h('span', {}, fmtDate(pts[pts.length - 1].at)) : null));
 }
 export const chartCards = (c, own) => { const T = ST(); return [
