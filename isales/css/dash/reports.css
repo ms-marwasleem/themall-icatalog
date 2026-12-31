@@ -262,6 +262,27 @@
   gap:.6rem;
   flex-wrap:wrap;
 }
+.qtpl, .qk {
+  display:flex;
+  flex-direction:column;
+  gap:.8rem;
+}
+.qk {
+  padding:.8rem 0;
+  border-top:1px solid var(--panel-border);
+}
+.qtitle {
+  font-size:var(--fs-h);
+  font-weight:400;
+  color:var(--gold);
+  margin-top:.6rem;
+}
+.dlg.form .btn-row {
+  position:sticky;
+  bottom:0;
+  background:var(--panel-solid);
+  padding-top:.8rem;
+}
 .tpls .trow2 {
   display:flex;
   flex-direction:column;

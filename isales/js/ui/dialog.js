@@ -52,7 +52,7 @@ export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } 
   });
   const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(latinDigits(el.value).replace(',', '.')) : el.value]; }));
   const submit = () => { const r = onSubmit(read()); if (typeof r === 'string' && r) { errBox.textContent = r; errBox.hidden = false; } else close(); };
-  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg.form', {}, h('h3', {}, title), note ? h('p', {}, note) : null, rows, errBox,
+  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg.form', {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), h('h3', {}, title), note ? h('p', {}, note) : null, rows, errBox,
     h('div.btn-row', {}, h('button.btn', { onclick: () => close() }, cancelLabel || T.cancel), onSubmit ? h('button.btn.primary', { onclick: submit }, okLabel || T.confirm) : null)));
   close = () => bg.remove(); document.body.append(bg);
   const first = bg.querySelector('input.numin,textarea'); if (first && !fields.some(f => f.noFocus)) setTimeout(() => first.focus(), 30);

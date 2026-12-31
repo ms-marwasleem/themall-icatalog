@@ -2,12 +2,14 @@ import { h } from '../dom.js';
 import { frame, tipBox } from './layout.js';
 import { actionMenu } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
-import { db, isAdmin, userById, logClient } from '../../data/db.js';
+import { db, isAdmin, userById, logClient, saveQuoteTpl, saveWaTemplates } from '../../data/db.js';
+import { DEFAULT_QUOTE } from '../../core/templates.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
 import { dt, errMsg } from './dt.js';
 import { listShares } from '../../sync.js';
 import { X } from './strings.js';
+import { N } from './strings2.js';
 import { dtable, penCell } from './table.js';
 import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
@@ -108,8 +110,12 @@ export function clientsPage({ user }) {
     formDlg(R.wa, [{ key: 'a', type: 'info', label: R.waPick, value: sel }, { key: 'b', type: 'info', label: R.waPreview, value: ta }], () => { const txt = ta.value.trim(); if (!txt) return D.errors.nameEmpty; window.open(whatsappUrl(c.phone, txt), '_blank', 'noopener');
       write_wa(c, list.find(x => x.id === sel.value)?.name || ''); }, { okLabel: R.waSend, noFocus: true }); };
   const write_wa = (c, name) => { import('../../sync.js').then(m => m.api(`/client/${c.id}/wa`, { name })).then(() => { logClient(user, 'client.wa', c.name || c.phone, { tpl: name }); refresh(); }); };
-  const tplDlg = () => { let list = (db.project.waTemplates || []).map(x => ({ ...x })); const box = h('div.srcs.tpls'), paint = () => box.replaceChildren(...list.map((x, i) => h('div.trow2', {}, h('input.numin.sm', { value: x.name, placeholder: R.waName, onchange: e => { x.name = e.target.value; } }), h('textarea.numin.ta', { placeholder: R.waText, onchange: e => { x.text = e.target.value; } }, x.text), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 'w' + Math.random().toString(36).slice(2, 7), name: '', text: '' }); paint(); } }, '+ ' + R.waAdd)); paint();
-    formDlg(R.waEdit, [{ key: 'x', type: 'info', label: '', value: box }], () => { const m = import('../../data/db.js').then(m => { const r = m.saveWaTemplates(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: R.waIntro + ' ' + R.waVars }); };
+  const tplDlg = () => { let list = (db.project.waTemplates || []).map(x => ({ ...x }));
+    /* 1) the message sent together with the quote (WhatsApp + e-mail), always first and not deletable; the follow-ups come after it in the order of the client's journey */
+    const Tq = N().tp, qt = {}, qbox = h('div.qtpl', {}, h('h4.qtitle', {}, '1 · ' + R.quoteStep), h('div.sub.dim', {}, Tq.quoteVars),
+      ...['wa', 'mail'].map(k => h('div.qk', {}, h('b', {}, k === 'wa' ? Tq.quoteWa : Tq.quoteMail), ...['ar', 'en'].map(l => h('label.f', {}, h('span', {}, Tq.lang[l]), (qt[k + l] = h('textarea.numin.ta', { rows: 5, dir: l === 'ar' ? 'rtl' : 'ltr', placeholder: DEFAULT_QUOTE[l] }, db.project.quoteTpl?.[k]?.[l] || '')))))),
+      h('h4.qtitle', {}, R.followStep)); const box = h('div.srcs.tpls'), paint = () => box.replaceChildren(...list.map((x, i) => h('div.trow2', {}, h('input.numin.sm', { value: x.name, placeholder: R.waName, onchange: e => { x.name = e.target.value; } }), h('textarea.numin.ta', { placeholder: R.waText, onchange: e => { x.text = e.target.value; } }, x.text), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 'w' + Math.random().toString(36).slice(2, 7), name: '', text: '' }); paint(); } }, '+ ' + R.waAdd)); paint();
+    formDlg(R.waEdit, [{ key: 'q', type: 'info', label: '', value: qbox }, { key: 'x', type: 'info', label: '', value: box }], () => { for (const k of ['wa', 'mail']) { const r = saveQuoteTpl(user, k, { ar: qt[k + 'ar'].value, en: qt[k + 'en'].value }); if (r.err) return errMsg(r.err); } const r = saveWaTemplates(user, list); if (r.err) return errMsg(r.err); toast(C.saved); }, { okLabel: D.save, note: R.waIntro + ' ' + R.waVars }); };
   /** Import clients from an Excel / CSV file: pick the file, match its columns, the server merges duplicates by number / e-mail. */
   const importDlg = () => { const box = h('div.imp', {}), maps = {}; let table = null, fileRows = [];
     const KEYS = ['name', 'phone', 'email', 'source', 'notes', 'tags', 'status'], RE = { status: /(مرحله|حاله|status|stage)/, name: /(اسم|name|عميل|client)/, phone: /(هاتف|تليفون|موبايل|جوال|محمول|رقم|phone|mobile|tel|cell)/, email: /(بريد|ايميل|email|mail)/, source: /(مصدر|source)/, notes: /(ملاحظ|note|تعليق|comment)/, tags: /(وسم|وسوم|اوسم|تصنيف|tag|label)/ };
