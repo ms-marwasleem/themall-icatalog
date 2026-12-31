@@ -92,3 +92,16 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 
 ## Tabs carry no frame
 Main tabs, inner tabs and sub-tabs are only tabs (active = tint + gold line on the tab). Nothing frames the content under a tab and no line runs under a tab row; content uses the full page width. Only parts (cards, tables, titled sections) have frames. Rule lives once at the end of `css/system.css`.
+
+## Sizes follow the device, not the way it is held
+
+Text (`--fs-s/b/h`), controls (`--ctl-h`, `--pill-h`, `--btn-h`) and the `--fz-N` ladder are built from one device unit `--du` (tokens.css):
+
+| Device | `--du` | Text profile |
+|---|---|---|
+| Desktop / wall screen (mouse) | `1rem` (unchanged) | base |
+| Touch phone (short side < 600px) | short side / 40 | small (phone) |
+| Touch tablet (short side >= 600px) | short side / 82 | base |
+
+A phone therefore keeps the same font, button, chip and field sizes in portrait and in landscape, and so does a tablet.
+Only the arrangement of elements may change with the orientation (layout rules keep using `orientation`); never size a font or a control per orientation.

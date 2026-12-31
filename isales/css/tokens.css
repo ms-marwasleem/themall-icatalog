@@ -15,9 +15,9 @@
   color-scheme:dark; --mark:#9CC8F2;
   --unit-idle:.22; --unit-match:.5; --unit-selected:1;
   /* the only three text sizes of the tool and the dashboard: small (hints, buttons), body (reading), heading */
-  --fs-s:max(1.3rem,12px); --fs-b:max(1.5rem,14px); --fs-h:max(1.9rem,17px);
+  --fs-s:max(calc(var(--du)*1.3),12px); --fs-b:max(calc(var(--du)*1.5),14px); --fs-h:max(calc(var(--du)*1.9),17px);
   --menu-shadow:0 .8rem 2.4rem rgba(0,0,0,.35);
-  --ctl-h:max(3.6rem,34px); --ctl-w:max(26rem,210px); /* text field: height never below 34px, same on every profile */
+  --ctl-h:max(calc(var(--du)*3.6),34px); --ctl-w:max(calc(var(--du)*26),210px); /* text field: height never below 34px, same on every profile */
   --r-panel:2rem; --r-btn:1.2rem; --r-nav:2.2rem;
   --font-ui:'Alexandria','Segoe UI',system-ui,sans-serif; --font-display:'Marcellus',serif;
   --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;
@@ -27,10 +27,13 @@
    Fluid type ladder --t-N = N/10 rem (scales with the screen); fixed ladder --tp-N = N px (documents, PDF, client page).
    Role sizes --fs-s/b/h (above) are for text; this ladder is for display numbers, icons and chrome. */
 :root{
-  --fz-10:1rem; --fz-11:1.1rem; --fz-12:1.2rem; --fz-13:1.3rem; --fz-14:1.4rem; --fz-15:1.5rem; --fz-16:1.6rem; --fz-18:1.8rem; --fz-19:1.9rem; --fz-20:2rem; --fz-22:2.2rem; --fz-23:2.3rem; --fz-24:2.4rem; --fz-26:2.6rem; --fz-28:2.8rem; --fz-30:3rem; --fz-32:3.2rem; --fz-36:3.6rem; --fz-42:4.2rem; --fz-46:4.6rem; --fz-50:5rem; --fz-54:5.4rem; --fz-60:6rem; --fz-80:8rem;
+  /* DEVICE UNIT: one length per device class, the same in portrait and landscape (STYLE.md "Sizes follow the device").
+     desktop = 1rem; touch phone = short side/40; touch tablet = short side/82. Text, controls and the --fz ladder are built from it. */
+  --du:1rem;
+  --fz-10:calc(var(--du)*1); --fz-11:calc(var(--du)*1.1); --fz-12:calc(var(--du)*1.2); --fz-13:calc(var(--du)*1.3); --fz-14:calc(var(--du)*1.4); --fz-15:calc(var(--du)*1.5); --fz-16:calc(var(--du)*1.6); --fz-18:calc(var(--du)*1.8); --fz-19:calc(var(--du)*1.9); --fz-20:calc(var(--du)*2); --fz-22:calc(var(--du)*2.2); --fz-23:calc(var(--du)*2.3); --fz-24:calc(var(--du)*2.4); --fz-26:calc(var(--du)*2.6); --fz-28:calc(var(--du)*2.8); --fz-30:calc(var(--du)*3); --fz-32:calc(var(--du)*3.2); --fz-36:calc(var(--du)*3.6); --fz-42:calc(var(--du)*4.2); --fz-46:calc(var(--du)*4.6); --fz-50:calc(var(--du)*5); --fz-54:calc(var(--du)*5.4); --fz-60:calc(var(--du)*6); --fz-80:calc(var(--du)*8);
   --fp-9:9px; --fp-12:12px; --fp-13:13px; --fp-14:14px; --fp-15:15px; --fp-16:16px; --fp-17:17px; --fp-18:18px; --fp-19:19px; --fp-20:20px; --fp-22:22px; --fp-24:24px; --fp-28:28px; --fp-34:34px; --fp-40:40px;
   /* component sizes that clamp between fixed pixels */
-  --fs-nav:clamp(12px,1.55rem,15px); --fs-letter:clamp(14px,2rem,19px); --fs-fchip:clamp(12px,1.4rem,14px); --fs-micro:clamp(9px,1.2rem,11px); --fs-share-inf:clamp(10px,3.15vw,13.5px); --fs-tab-phone:max(1.4rem,13px); --fs-tab:max(1.5rem,14px); --em-strike:.62em; --em-note:.78em; --em-xs:.85em; --em-sm:.9em; --em-md:.95em;
+  --fs-nav:clamp(12px,calc(var(--du)*1.55),15px); --fs-letter:clamp(14px,calc(var(--du)*2),19px); --fs-fchip:clamp(12px,calc(var(--du)*1.4),14px); --fs-micro:clamp(9px,calc(var(--du)*1.2),11px); --fs-share-inf:clamp(10px,3.15vw,13.5px); --fs-tab-phone:max(calc(var(--du)*1.4),13px); --fs-tab:max(calc(var(--du)*1.5),14px); --em-strike:.62em; --em-note:.78em; --em-xs:.85em; --em-sm:.9em; --em-md:.95em;
   /* palette: documents (sheet, PDF, client page), brand navy, feedback colours */
   --amber:#b8651b;
   --bad:#de5454;
@@ -142,3 +145,7 @@
 :root[data-theme=light] .home .sc b{color:#1B2236}
 :root[data-theme=light] .home .sc span{color:#4E5870}
 :root[data-theme=light] .home .sc .ic svg{color:#8F6410}
+
+/* touch devices: the size follows the real screen (its short side), never the way it is held */
+@media (pointer:coarse) and (max-width:599px), (pointer:coarse) and (max-height:599px){:root{--du:calc(min(100vw,100vh)/40)}}
+@media (pointer:coarse) and (min-width:600px) and (min-height:600px){:root{--du:calc(min(100vw,100vh)/82)}}
