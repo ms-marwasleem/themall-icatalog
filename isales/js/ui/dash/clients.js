@@ -20,11 +20,12 @@ import { xlsx, download } from '../xlsx.js';
 import { readTable } from '../xlsxRead.js';
 import { taskDlg } from './tasks.js';
 import { waList } from '../../core/templates.js';
-import { takePreset } from './dashnav.js';
+import { takePreset, onTabReset } from './dashnav.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
 let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+onTabReset(() => { fView = 'list'; fTag = ''; fTemp = ''; fTab = 'list'; fStatus = ''; fKind = ''; fEmp = ''; fOverdue = false; fUnit = ''; });
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const stColor = k => ({ reserved: v('viz-gold'), sold: v('viz-red'), available: v('viz-green') }[k] || v('viz-grey'));
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };

@@ -1,3 +1,4 @@
+import { onTabReset } from './dashnav.js';
 import { h, s } from '../dom.js';
 import { tipHead } from './layout.js';
 import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
@@ -18,6 +19,7 @@ const CURS = [
 const uid = p => p + Math.random().toString(36).slice(2, 8);
 const FEAT_ICONS = ['store', 'layers', 'wc', 'escalator', 'play', 'mosque', 'car', 'fountain', 'food', 'plaza', 'cinema', 'elevator', 'star', 'home', 'pin'], PLACE_KINDS = ['mosque', 'school', 'metro', 'hospital', 'club', 'pin'];
 let selPlace = null;
+onTabReset(() => { selPlace = null; });
 
 /** The admin points the red needle at the real north on the ground-floor plan. The compass is then drawn on every floor plan and in client files. */
 function northSetter(pr, save, P) {

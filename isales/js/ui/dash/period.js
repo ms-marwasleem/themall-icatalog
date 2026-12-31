@@ -1,3 +1,4 @@
+import { onTabReset } from './dashnav.js';
 import { h } from '../dom.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, listPriceOf, locName } from '../../data/db.js';
@@ -8,8 +9,11 @@ import { store, refresh, isOverdue } from '../../clients.js';
 // One time filter (last week / last month / custom / all + employee) shared by the Overview and the Reports tab.
 // All numbers come from data already on the device (unit table, activity log, quotes cache, clients cache), so it works offline.
 export const DAY = 864e5;
+const made = [];
 export const P = { range: 'all', from: '', to: '', emp: '' };
-export const mkPeriod = (range = 'all') => ({ range, from: '', to: '', emp: '' });
+export const mkPeriod = (range = 'all') => { const o = { range, from: '', to: '', emp: '' }; made.push([o, range]); return o; };
+made.push([P, 'all']);
+onTabReset(() => made.forEach(([o, r]) => Object.assign(o, { range: r, from: '', to: '', emp: '' })));
 /** [from, to] in ms for a period state (0 / Infinity when open-ended). */
 export const bounds = S => { const now = Date.now(); return [S.range === 'w' ? now - 7 * DAY : S.range === 'm' ? now - 30 * DAY : S.range === 'custom' && S.from ? new Date(S.from + 'T00:00').getTime() : 0, S.range === 'custom' && S.to ? new Date(S.to + 'T23:59:59').getTime() : Infinity]; };
 const lg = () => getLang() === 'en' ? 'en' : 'ar';

@@ -1,3 +1,4 @@
+import { onTabReset } from './dashnav.js';
 import { h, s } from '../dom.js';
 import { tipHead } from './layout.js';
 import { getLang } from '../../i18n.js';
@@ -43,6 +44,7 @@ const nf = n => (+n || 0).toLocaleString('en-US');
 const COL = { c: PIE_COLORS[0], i: PIE_COLORS[2] };
 const dayShort = k => { const [y, m, d] = k.split('-').map(Number); return fmtDate(new Date(y, m - 1, d)).replace(/\s\d{4}$/, ''); };
 let range = 3650, cache = null;
+onTabReset(() => { range = 3650; });
 
 /** Line chart of daily visits, one line per tool (plain SVG, values readable through the table-like legend and tooltips). */
 function lineChart(rows, S) {

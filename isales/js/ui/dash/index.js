@@ -5,7 +5,7 @@ import { perfPage, unitsStatsPage, quotesStatsPage, clientsStatsPage } from './s
 import { settingsPage } from './settings.js';
 import { globalSearch } from './gsearch.js';
 import { N } from './strings2.js';
-import { setNav } from './dashnav.js';
+import { setNav, resetTabs } from './dashnav.js';
 import { employees } from './employees.js';
 import { unitsPage } from './units.js';
 import { maintPage, plansPage } from './plans.js';
@@ -57,7 +57,7 @@ export function dashboard(user, { nav } = {}) {
   const bar = h('div.chips.adm-tabs'), inner = h('div.chips.inner-tabs'), body = h('div.adm-body'), N_ = () => N().sec;
   const sumBadge = g => g.tabs.reduce((a, k) => a + badge(k, user), 0);
   // Sections are drawn twice from the same list: a vertical menu under the user card (desktop / tablet) and a strip on top (portrait phone). Inner tabs sit above the page.
-  const open = k => { tab = lastTab = k; try { sessionStorage.setItem('isales.dashtab', k); } catch (e) {} draw(); window.AppUpdater?.transition(); };
+  const open = k => { resetTabs(); tab = lastTab = k; try { sessionStorage.setItem('isales.dashtab', k); } catch (e) {} draw(); body.scrollTop = 0; window.AppUpdater?.transition(); };
   const drawBar = () => { const D = dt(), cur = secOf(user, tab), g0 = groups.find(g => g.id === cur);
     const goSec = g => () => open(g.tabs.includes(tab) ? tab : g.tabs[0]);
     bar.replaceChildren(...groups.map(g => { const n = sumBadge(g); return h('button.pill' + (cur === g.id ? '.on' : ''), { onclick: goSec(g) }, N_()[g.id], n ? h('b.dot', {}, String(n)) : null); }));
@@ -68,7 +68,7 @@ export function dashboard(user, { nav } = {}) {
     inner.hidden = !inner.childNodes.length;
     requestAnimationFrame(() => [bar, inner].forEach(r => r.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))); };
   const draw = () => { drawBar();
-    const page = PAGES[tab]({ user, go: k => { tab = lastTab = k; draw(); }, redraw: draw });
+    const page = PAGES[tab]({ user, go: k => open(k), redraw: draw });
     body.replaceChildren(page);
   };
   const can = k => tabs.includes(k);
@@ -80,7 +80,7 @@ export function dashboard(user, { nav } = {}) {
   const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } drawBar(); });
   const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),
     h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open iCATALOG' : 'افتح iCATALOG')) : null;
-  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title), globalSearch({ user, go: k => { tab = lastTab = k; draw(); }, can })), demo, bar, h('div.tpanel', {}, inner, body));
-  root.openProfile = () => { tab = lastTab = 'profile'; draw(); };
+  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title), globalSearch({ user, go: k => open(k), can })), demo, bar, h('div.tpanel', {}, inner, body));
+  root.openProfile = () => { resetTabs(); tab = lastTab = 'profile'; draw(); body.scrollTop = 0; };
   return root;
 }

@@ -1,3 +1,4 @@
+import { onTabReset } from './dashnav.js';
 import { h } from '../dom.js';
 import { frame } from './layout.js';
 import { actionMenu } from './actionmenu.js';
@@ -141,7 +142,9 @@ function groupStatus(c, key, label, head, order, multi) {
   return { head: [head, T.h.avail, T.h.reserved, T.h.soldU, T.h.total, T.h.availV + ` (${T.egp})`], rows: [...m].filter(([, o]) => o.available[0] + o.reserved[0] + o.sold[0]).map(([k, o]) => [label(k), o.available[0], o.reserved[0], o.sold[0], o.available[0] + o.reserved[0] + o.sold[0], o.available[1]]) };
 }
 
-let sel = new Set(['dKpi', 'dTeam', 'dWeek', 'salesSum', 'qSum', 'cSum', 'uFloor', 'tPerf']);
+const SEL0 = ['dKpi', 'dTeam', 'dWeek', 'salesSum', 'qSum', 'cSum', 'uFloor', 'tPerf'];
+let sel = new Set(SEL0);
+onTabReset(() => { sel = new Set(SEL0); });
 const periodText = () => { const T = R(); return P.range === 'custom' ? `${T.from} ${P.from ? fmtDate(new Date(P.from + 'T12:00')) : '—'} ${T.to} ${P.to ? fmtDate(new Date(P.to + 'T12:00')) : '—'}` : T.r[P.range]; };
 async function buildReport(user) {
   const T = R(), c = await collect(user), out = [];

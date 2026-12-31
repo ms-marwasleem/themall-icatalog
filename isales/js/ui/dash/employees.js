@@ -1,4 +1,4 @@
-import { takePreset } from './dashnav.js';
+import { takePreset, onTabReset } from './dashnav.js';
 import { pageHead } from './layout.js';
 import { h } from '../dom.js';
 import { db, addUser, updateUser, deleteUser, adminResetPassword, addTitle, updateTitle, deleteTitle, isAdmin, isSuper } from '../../data/db.js';
@@ -93,6 +93,7 @@ function titlesTable({ user }) {
 }
 
 let sub = 'list';
+onTabReset(() => { sub = 'list'; });
 /** Employees tab: the employees table (admin), each employee's activity, and the movement log. Managers see the two logs of their reps. */
 export function employees({ user, redraw }) {
   const D = dt(), admin = isAdmin(user), canList = jobChoices(user, db.titles, db.users).length > 0, subs = [...(canList ? ['list'] : []), ...(admin ? ['titles'] : []), 'moves'];
