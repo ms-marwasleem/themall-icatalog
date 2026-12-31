@@ -110,6 +110,8 @@
   /* data-visualisation + marks used by charts, compass and canvas drawings (js/ui/palette.js reads them by name) */
   --viz-gold:var(--gold-bright); --viz-green:var(--ok); --viz-red:var(--bad); --viz-grey:#9CA2B2;
   --viz-blue:#5B9BE6; --viz-purple:#B07CE0; --viz-orange:#E8894A; --viz-cyan:#4DC3C7; --viz-teal:#3FB5C9; --viz-violet:#B58AE0; --viz-line:#5fc9b0;
+  /* client stages: the five pre-contract stages are one blue ramp (light to dark = closer to a deal); reservation gold, contract green, loss red */
+  --viz-st1:#A9D0F5; --viz-st2:#83B8EE; --viz-st3:#5B9BE6; --viz-st4:#3F7FD0; --viz-st5:#2D65B5;
   --compass-tail:#B7BECB; --white-a06:rgba(255,255,255,.06); --white-a07:rgba(255,255,255,.07); --navy-a45:rgba(8,14,28,.45); --navy-a85:rgba(8,14,28,.85);
   /* offline / pending-changes pill */
   --sync-bg:#2a3350; --sync-ink:#f3d28a; --sync-line:#f3d28a55; --fp-10:10px; --fp-11:11px;

@@ -7,7 +7,7 @@ import { v } from './ui/palette.js';
 /** The sales pipeline, in order: new -> contact (interested) -> viewing -> negotiation -> reservation -> contract (sold); notint = lost (always with a reason). */
 export const STATUSES = ['new', 'interested', 'quoted', 'viewing', 'negotiating', 'reserved', 'sold', 'notint'];
 export const LOST = ['price', 'competitor', 'postponed', 'location', 'payment', 'noanswer', 'other'];
-export const STATUS_COLOR = { new: v('viz-blue'), interested: v('viz-gold'), quoted: v('viz-teal'), viewing: v('viz-violet'), negotiating: v('viz-orange'), reserved: v('viz-grey'), sold: v('viz-green'), notint: v('viz-red') };
+export const STATUS_COLOR = { new: v('viz-st1'), interested: v('viz-st2'), quoted: v('viz-st3'), viewing: v('viz-st4'), negotiating: v('viz-st5'), reserved: v('viz-gold'), sold: v('viz-green'), notint: v('viz-red') };
 const LS = 'isales.clients.v1', OB = 'isales.clients.outbox.v1';
 const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
