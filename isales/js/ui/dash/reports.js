@@ -220,7 +220,7 @@ export function reportsPage({ user }) {
       } catch (e) { console.error(e); toast(T.fail, true); }
     };
     root.replaceChildren(...frame(dt().tabs.reports, [periods], [...cards,
-      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), actionMenu(T.exp, [perm(user, 'exportData') && { label: T.pdf, onclick: () => go('pdf') }, perm(user, 'exportData') && { label: T.xls, onclick: () => go('xls') }])), preview], [T.intro, all ? T.scopeAll : T.scopeOwn].join(' ')));
+      preview], [T.intro, all ? T.scopeAll : T.scopeOwn].join(' '), [h('button.btn.primary.sm', { onclick: () => go('show') }, T.show), actionMenu(T.exp, [perm(user, 'exportData') && { label: T.pdf, onclick: () => go('pdf') }, perm(user, 'exportData') && { label: T.xls, onclick: () => go('xls') }])]));
   };
   const renderPrev = rep => preview.replaceChildren(h('div.card2', {}, h('h4', {}, `${T.rTitle} · ${rep.meta.period}`), h('div.sub.dim', {}, `${T.emp}: ${rep.meta.who} · ${T.created}: ${fmtDate(rep.meta.at, true)}`)),
     ...rep.sections.map(s => h('div.card2', {}, h('h4', {}, s.title), ...s.blocks.map(b => h('div.rp-blk', {}, h('h5', {}, b.title, b.snap ? h('small.dim', {}, ' · ' + T.snapshot) : null),
