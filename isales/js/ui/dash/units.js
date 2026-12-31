@@ -7,11 +7,13 @@ import { formDlg, ask, notice, toast } from '../dialog.js';
 import { t, getLang } from '../../i18n.js';
 import { X } from './strings.js';
 import { takePreset } from './dashnav.js';
+import { locationNames } from './locations.js';
+let locOpen = false;
 
 const STAT = ['available', 'reserved', 'sold'], ACTS = ['shop', 'restaurant', 'office', 'clothes', 'homeware', 'electronics', 'mobiles'];
 const nf = n => Math.round(n).toLocaleString('en-US');
 /** Units table: status, area, dimensions (W x L), price/m2, position, activity. Each cell is editable only if the user's permissions allow it. */
-export function unitsPage({ user }) {
+export function unitsPage({ user, redraw }) {
   const D = dt(), U = D.un, T = t(); const PH = X().ph;
   const admin = isAdmin(user);
   const canArea = can(user, 'area'), canPrice = can(user, 'price'), canStatus = STAT.some(s => can(user, 'status:' + s)), canPhase = can(user, 'phases');
@@ -38,5 +40,6 @@ export function unitsPage({ user }) {
     return commit(u, { [c.key]: v });
   };
   const tbl = dtable({ cols, rows: () => Object.values(db.units), searchKeys: ['code'], searchPh: U.searchUnits, onEdit, count: U.cnt, initial: takePreset('units') });
-  return h('div.ued', {}, tbl);
+  const locBtn = admin ? h('button.pill.sm' + (locOpen ? '.on' : ''), { type: 'button', onclick: () => { locOpen = !locOpen; redraw(); } }, U.manageLoc) : null;
+  return h('div.ued', {}, locBtn ? h('div.dt-bar', {}, locBtn) : null, locOpen && admin ? h('div.card2', {}, locationNames({ user, redraw })) : null, tbl);
 }

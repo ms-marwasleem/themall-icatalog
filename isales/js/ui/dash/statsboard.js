@@ -22,7 +22,7 @@ export const dsec = (title, filter, ...body) => h('div.cpage.dsec', {}, ...frame
 
 const nf = n => Math.round(n).toLocaleString('en-US');
 const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : nf(n);
-const kpiCard = (l, v, sub, cls) => h('div.kpi' + (cls ? '.' + cls : ''), {}, h('div.kl', {}, l), h('div.kv', {}, h('bdi', {}, String(v))), sub ? h('div.ks', {}, sub) : null);
+const kpiCard = (l, v, sub, cls) => h('div.kpi' + (cls ? '.' + cls : ''), {}, h('div.kl', {}, l), h('div.kv', {}, ...(Array.isArray(v) ? [h('bdi', {}, String(v[0])), h('small.ku', {}, ' ' + v[1])] : [h('bdi', {}, String(v))])), sub ? h('div.ks', {}, sub) : null);
 
 /** First inner tab: sales performance (same period filter as the Reports tab). A rep sees his own numbers only. */
 export function perfPage(ctx) {
@@ -65,14 +65,20 @@ export function unitsStatsPage({ redraw }) {
 
 /** Third inner tab: quote statistics (sent, opened, open rate, … from the shared quotes, then which units / floors / activities were quoted most). */
 export function quotesStatsPage(ctx) {
-  const { user } = ctx, S = X().qt, extra = h('div.kpis', {}), box = h('div.kbox', {}, extra);
+  const { user } = ctx, S = X().qt, extra = h('div.kpis', {}), more = h('div.ibox', {}), box = h('div.kbox', {}, extra, more);
   const readCache = () => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')) || []; } catch { return []; } };
   const paint = shares => {
     const [since, until] = bounds(QS), all = perm(user, 'viewTeamQuotes') || isAdmin(user);
     const list = shares.filter(s => (all || s.uid === user.id) && s.created >= since && s.created <= until && (!QS.emp || s.uid === QS.emp));
     const opened = list.filter(s => s.opens > 0), late = list.filter(s => !s.opens && Date.now() - s.created > 2 * DAY), day1 = opened.filter(s => s.first_open - s.created <= DAY);
     const ck = s => s.client_id || s.cphone || s.cname || '', pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—', gaps = opened.map(s => s.first_open - s.created).filter(x => x >= 0);
-    const dur = ms => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
+    const top = (m, n = 20) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n), sentU = new Map(), openU = new Map(), chM = new Map();
+    for (const s of list) { for (const c of s.codes || []) { sentU.set(c, (sentU.get(c) || 0) + 1); if (s.opens) openU.set(c, (openU.get(c) || 0) + 1); } const k = s.ch || '', o = chM.get(k) || [0, 0]; o[0]++; if (s.opens) o[1]++; chM.set(k, o); }
+    const po = { other: S.other, empty: S.empty };
+    const emps = [...new Set(list.map(s => s.uid))].map(id => { const m = list.filter(s => s.uid === id), o = m.filter(s => s.opens); return { name: userById(id)?.name || '—', sent: m.length, clients: new Set(m.map(ck).filter(Boolean)).size, units: m.reduce((n, s) => n + s.n, 0), opened: o.length, rate: m.length ? o.length / m.length : 0, opens: m.reduce((n, s) => n + s.opens, 0), last: Math.max(0, ...m.map(s => s.last_open || 0)) }; }).sort((a, b) => b.sent - a.sent);
+    const empTable = all ? h('div.card2', {}, h('h4', {}, S.byEmp), dtable({ cols: [{ key: 'name', label: S.emp, type: 'ro', w: '14rem' }, { key: 'sent', label: S.sent, type: 'ro', w: '9rem' }, { key: 'units', label: S.units, type: 'ro', w: '9rem' }, { key: 'clients', label: S.clients, type: 'ro', w: '9rem' }, { key: 'opened', label: S.opened, type: 'ro', w: '9rem' }, { key: 'rate', label: S.rate, type: 'ro', get: r => pct(r.opened, r.sent), sort: r => r.rate, w: '9rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' }, { key: 'last', label: S.last, type: 'ro', get: r => r.last ? fmtDate(r.last, true) : '—', sort: r => r.last, w: '15rem' }], rows: () => emps, searchKeys: ['name'], onEdit: () => {}, count: n => String(n) })) : null;
+    more.replaceChildren(h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, S.topSent), pie(top(sentU), po)), h('div.card2', {}, h('h4', {}, S.topOpened), pie(top(openU), po)), h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), po))), empTable);
+    const dur = ms => ms < 36e5 ? [Math.max(1, Math.round(ms / 6e4)), S.min] : ms < DAY ? [Math.round(ms / 36e5), S.hr] : [Math.round(ms / DAY * 10) / 10, S.day];
     extra.replaceChildren(...[[S.sent, list.length], [S.units, list.reduce((n, s) => n + s.n, 0)], [S.clients, new Set(list.map(ck).filter(Boolean)).size], [S.opened, opened.length], [S.notOpened, list.length - opened.length], [S.rate, pct(opened.length, list.length)], [S.late, late.length], [S.day1, day1.length], [S.avg, gaps.length ? dur(gaps.reduce((a, b) => a + b, 0) / gaps.length) : '—']].map(([l, v]) => kpiCard(l, v)));
   };
   paint(readCache());
@@ -91,7 +97,7 @@ export function clientsStatsPage({ user, go }) {
     if (!f.all) return root.replaceChildren(...frame(N().tab.sclients, [filter], [h('div.empty', {}, store.loaded ? T.empty : Q.load)]));
     const n = k => list.filter(c => c.status === k).length, idx = k => STATUSES.indexOf(k), active = STATUSES.filter(k => k !== 'notint');
     const reached = k => list.filter(c => c.status !== 'notint' && idx(c.status) >= idx(k)).length;
-    const late = list.filter(isOverdue).sort((a, b) => a.follow - b.follow), temps = TEMPS.map(k => [C.temp[k], list.filter(c => temperature(c)?.k === k).length]);
+    const late = list.filter(isOverdue).sort((a, b) => a.follow - b.follow), temps = TEMPS.map(k => [X().cr.temp[k], list.filter(c => temperature(c)?.k === k).length]);
     const stages = h('div.card2', {}, h('h4', {}, T.funnel), ...STATUSES.map(k => h('div.funrow', {}, h('span.pill.sm.stv', { style: { '--sc': STATUS_COLOR[k] } }, h('i'), C.st[k]), h('div.funbar', {}, h('i', { style: { width: n(k) / f.all * 100 + '%', background: STATUS_COLOR[k] } })), h('b', {}, String(n(k))))));
     const steps = h('div.card2', {}, h('h4', {}, Q.steps), ...active.slice(1).map((k, i) => h('div.funrow', {}, h('span.sub', {}, `${C.st[active[i]]} ← ${C.st[k]}`), h('div.funbar', {}, h('i', { style: { width: (reached(active[i]) ? reached(k) / reached(active[i]) * 100 : 0) + '%', background: STATUS_COLOR[k] } })), h('b', {}, pct(reached(k), reached(active[i]))))));
     const split = h('div.card2', {}, h('h4', {}, Q.split), pie([[T.lead, f.lead], [T.opp, f.opp], [T.lost, f.lost]], { empty: S.empty }));

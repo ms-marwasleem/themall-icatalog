@@ -18,31 +18,20 @@ import { errMsg, dt } from './dt.js';
 import { whatsappUrl } from '../phone.js';
 
 const DAY = 864e5;
-let fTab = 'quotes', FS = mkPeriod('all'), fCard = '', cache = (() => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')); } catch { return null; } })();
-const dur = (ms, S) => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
+let FS = mkPeriod('all'), cache = (() => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')); } catch { return null; } })();
+const dur = (ms, S) => ms < 36e5 ? [Math.max(1, Math.round(ms / 6e4)), S.min] : ms < DAY ? [Math.round(ms / 36e5), S.hr] : [Math.round(ms / DAY * 10) / 10, S.day];
 const top = (m, n = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 
-/** Price quotes: statistics of the quotes (client links) the employees sent. An employee sees his own, managers and the admin see everyone's. Cards filter the table. */
+/** Price quotes: statistics of the quotes (client links) the employees sent. An employee sees his own, managers and the admin see everyone's.  Statistics (cards, charts, per-employee table) live in the Statistics section only. */
 export function linksPage({ user }) {
   const S = X().qt, C = X().cl, root = h('div.cpage', {}, h('div.sub.dim', {}, S.load));
   const all = perm(user, 'viewTeamQuotes'), canEdit = () => true;
   const draw = shares => {
     const [since, until] = bounds(FS);
     const list = shares.filter(s => s.created >= since && s.created <= until && (!FS.emp || s.uid === FS.emp)), nm = id => userById(id)?.name || '—';
-    const opened = list.filter(s => s.opens > 0), late = list.filter(s => !s.opens && Date.now() - s.created > 2 * DAY), day1 = opened.filter(s => s.first_open - s.created <= DAY);
-    const ck = s => s.client_id || s.cphone || s.cname || '', nClients = a => new Set(a.map(ck).filter(Boolean)).size, unitsSent = list.reduce((n, s) => n + s.n, 0), pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
-    const firstGaps = opened.map(s => s.first_open - s.created).filter(x => x >= 0);
-    const sentU = new Map(), openU = new Map(); for (const s of list) for (const c of s.codes) { sentU.set(c, (sentU.get(c) || 0) + 1); if (s.opens) openU.set(c, (openU.get(c) || 0) + 1); }
-    const chM = new Map(); for (const s of list) { const k = s.ch || ''; const o = chM.get(k) || [0, 0]; o[0]++; if (s.opens) o[1]++; chM.set(k, o); }
+    const ck = s => s.client_id || s.cphone || s.cname || '';
     const chips = periodFilter(FS, () => draw(cache), { emps: all ? [...new Set(shares.map(s => s.uid))].map(id => ({ id, name: nm(id) })) : null });
-    // cards: [filter key | '' (no filter), label, value]
-    const cards = [['', S.sent, list.length], ['', S.units, unitsSent], ['', S.clients, nClients(list)], ['opened', S.opened, opened.length], ['notOpened', S.notOpened, list.length - opened.length], ['opened', S.rate, pct(opened.length, list.length)], ['late', S.late, late.length], ['day1', S.day1, day1.length], ['', S.avg, firstGaps.length ? dur(firstGaps.reduce((a, b) => a + b, 0) / firstGaps.length, S) : '—']];
-    const kpi = ([key, l, v], i) => h('button.kpi.kbtn' + (key && fCard === key ? '.on' : '') + (key ? '' : '.static'), { onclick: key ? () => { fCard = fCard === key ? '' : key; draw(cache); } : null }, h('div.kl', {}, l), h('div.kv', {}, String(v)));
-    const match = { opened: s => s.opens > 0, notOpened: s => !s.opens, late: s => !s.opens && Date.now() - s.created > 2 * DAY, day1: s => s.opens > 0 && s.first_open - s.created <= DAY }[fCard];
-    const rows = match ? list.filter(match) : list;
-    const emps = [...new Set(list.map(s => s.uid))].map(id => { const m = list.filter(s => s.uid === id), o = m.filter(s => s.opens); return { id, name: nm(id), sent: m.length, clients: nClients(m), units: m.reduce((n, s) => n + s.n, 0), opened: o.length, rate: m.length ? o.length / m.length : 0, opens: m.reduce((n, s) => n + s.opens, 0), last: Math.max(0, ...m.map(s => s.last_open || 0)) }; }).sort((a, b) => b.sent - a.sent);
-    const empTable = all ? dtable({ cols: [{ key: 'name', label: S.emp, type: 'ro', w: '14rem' }, { key: 'sent', label: S.sent, type: 'ro', w: '9rem' }, { key: 'units', label: S.units, type: 'ro', w: '9rem' }, { key: 'clients', label: S.clients, type: 'ro', w: '9rem' }, { key: 'opened', label: S.opened, type: 'ro', w: '9rem' },
-      { key: 'rate', label: S.rate, type: 'ro', get: r => pct(r.opened, r.sent), sort: r => r.rate, w: '9rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' }, { key: 'last', label: S.last, type: 'ro', get: r => fmtDate(r.last, true), sort: r => r.last, w: '15rem' }], rows: () => emps, searchKeys: ['name'], onEdit: () => {}, count: n => String(n) }) : null;
+    const rows = list;
     const cols = [{ key: 'created', label: S.time, type: 'ro', get: s => fmtDate(s.created, true), sort: s => s.created, w: '16rem' },
       ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), w: '12rem' }] : []),
       { key: 'cname', label: S.client, type: 'ro', get: s => s.cname || '', w: '13rem' },
@@ -65,13 +54,7 @@ export function linksPage({ user }) {
       toast(C.saved); (cache || []).forEach(x => { if (x.id === s.id || (s.client_id && x.client_id === s.client_id)) x[col.key] = v; }); return { err: null };
     };
     const table = dtable({ cols, rows: () => rows, onEdit, count: n => String(n) });
-    const pieOpt = { other: S.other, empty: S.empty };
-    root.replaceChildren(...frame(dt().tabs.links, [chips], [
-      h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, S.topSent), pie(top(sentU, 20), pieOpt)), h('div.card2', {}, h('h4', {}, S.topOpened), pie(top(openU, 20), pieOpt)),
-        h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), pieOpt))),
-      h('div.kpis', {}, cards.map(kpi)),
-      all ? h('div.ctabs', {}, h('button.pill' + (fTab === 'quotes' ? '.on' : ''), { onclick: () => { fTab = 'quotes'; draw(cache); } }, S.quotes), h('button.pill' + (fTab === 'emps' ? '.on' : ''), { onclick: () => { fTab = 'emps'; draw(cache); } }, S.byEmp)) : h('h4.sech', {}, S.quotes),
-      ...(all && fTab === 'emps' ? [empTable] : [table, fCard ? h('div.fnote', {}, h('span', {}, S.filtered), h('button.pill.sm', { onclick: () => { fCard = ''; draw(cache); } }, S.clearFilter)) : null])].filter(Boolean), S.expiry));
+    root.replaceChildren(...frame(dt().tabs.links, [chips], [table], S.expiry));
   };
   (async () => { if (cache) draw(cache); const r = await listShares(); if (r.shares) { cache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(cache)); } catch { /* full */ } draw(cache); } else if (!cache) root.replaceChildren(h('div.sub.dim', {}, S.fail)); })();
   return root;
