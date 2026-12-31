@@ -25,6 +25,7 @@ import { taskDlg } from './tasks.js';
 import { waList } from '../../core/templates.js';
 import { takePreset, onTabReset } from './dashnav.js';
 import { alertName, alertDot } from './alerts.js';
+import { withCount } from '../../core/format.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
@@ -178,10 +179,10 @@ export function clientsPage({ user }) {
     const mine = ranged(), moved = movedToMe(user), late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
     /* one compact filter row: stage (with the all / prospects / actual groups), temperature, tag, employee */
     const stageVal = fStatus ? 's:' + fStatus : fKind ? 'k:' + fKind : '', stageSel = h('select.dsel.sm', { 'aria-label': R.stageFilter, onchange: e => { const [t, k] = e.target.value.split(':'); fStatus = t === 's' ? k : ''; fKind = t === 'k' ? k : ''; draw(); } },
-      h('option', { value: '', selected: !stageVal }, C.all + ' ' + mine.length),
-      h('option', { value: 'k:lead', selected: stageVal === 'k:lead' }, R.kLead + ' ' + mine.filter(c => LEAD.includes(c.status)).length),
-      h('option', { value: 'k:opp', selected: stageVal === 'k:opp' }, R.kOpp + ' ' + mine.filter(c => OPP.includes(c.status)).length),
-      ...STATUSES.map(k => h('option', { value: 's:' + k, selected: stageVal === 's:' + k }, '— ' + C.st[k] + ' ' + cnt(k)))),
+      h('option', { value: '', selected: !stageVal }, withCount(C.all, mine.length)),
+      h('option', { value: 'k:lead', selected: stageVal === 'k:lead' }, withCount(R.kLead, mine.filter(c => LEAD.includes(c.status)).length)),
+      h('option', { value: 'k:opp', selected: stageVal === 'k:opp' }, withCount(R.kOpp, mine.filter(c => OPP.includes(c.status)).length)),
+      ...STATUSES.map(k => h('option', { value: 's:' + k, selected: stageVal === 's:' + k }, '\u00A0\u00A0\u00A0' + withCount(C.st[k], cnt(k))))),
       chips = h('div.chips.fsel', {}, stageSel,
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
@@ -213,7 +214,7 @@ export function clientsPage({ user }) {
         h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, h('button.pill.sm', { onclick: () => clientCard(c) }, C.timeline))); return d; };
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
         ondrop: e => { e.preventDefault(); col.classList.remove('over'); const c = store.list.find(x => x.id === e.dataTransfer.getData('text/plain')); if (c && canEdit(c)) changeStatus(c, k); } },
-        h('div.khead', {}, h('i'), h('b', {}, C.st[k]), h('span.dim', {}, String(list.length))), h('div.kbody', {}, ...(list.length ? list.slice(0, MAXCARD).map(card) : [h('div.sub.dim', {}, R.noCards)]), list.length > MAXCARD ? h('div.sub.dim', {}, '+' + (list.length - MAXCARD)) : null)); return col; });
+        h('div.khead', {}, h('i'), h('b', {}, C.st[k]), h('span.dim', {}, `(${list.length})`)), h('div.kbody', {}, ...(list.length ? list.slice(0, MAXCARD).map(card) : [h('div.sub.dim', {}, R.noCards)]), list.length > MAXCARD ? h('div.sub.dim', {}, '+' + (list.length - MAXCARD)) : null)); return col; });
     return h('div.kboard-wrap', {}, h('div.kboard', {}, ...cols));
   }
   /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */

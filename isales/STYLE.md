@@ -129,3 +129,8 @@ Cards show the number big and the scale + currency small (`moneyParts` in dash/s
 - Landscape: bottom nav buttons share the free width (`minmax(0,1fr)`, ellipsis on the label), never overlap the icon; home tiles grow with their label instead of cutting it; account side rows wrap by word, not by letter; the global search never gets narrower than 210px.
 - Stage-board client card: name at START, temperature (dot + word, no frame) at END; phone at START, date at END of the next line; actions at END. No red frame for overdue or hot clients: an alert is a badge (see alerts), not a border.
 - A heading with nothing of its own to introduce is deleted (the client card no longer has a floating «timeline» heading).
+
+## Counts next to a name (2026-12-31)
+- A number beside a name is always in brackets and always built by `withCount(label, n)` (js/core/format.js): «الكل (2)», «عميل جديد (1)». Never «الكل 2», never a bare bold number.
+- Grouped choices (stage filter): group rows (الكل / محتملون / فعليون) first, their stages under them with a small indent, no dash.
+- «الكل (n)» in the clients filter = the clients in the chosen period; the employee / temperature / tag / unit filters narrow the table further (the table header says how many rows are shown).

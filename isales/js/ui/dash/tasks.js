@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { alertDot } from './alerts.js';
+import { withCount } from '../../core/format.js';
 import { frame } from './layout.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById } from '../../data/db.js';
@@ -35,7 +36,7 @@ export function tasksPage({ user }) {
       h('div.acts', {}, t.cphone ? h('a.pill.sm', { href: 'tel:' + t.cphone }, R.tCall) : null, t.cphone ? h('a.pill.sm.wa', { href: whatsappUrl(t.cphone), target: '_blank', rel: 'noopener' }, R.tWa) : null,
         !t.done && own ? h('button.pill.sm', { onclick: () => editTask(user, t, { due: endOfDay(now() + DAY) }) }, R.tDay) : null,
         own ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(R.taskDel, R.taskDelMsg, R.taskDel)) deleteTask(user, t); } }, R.taskDel) : null)); };
-  const section = (title, list, cls = '', key = '') => list.length ? h('div.card2.tsec' + cls, {}, h('h4', {}, `${title} · ${list.length}`, key ? alertDot(key, user) : null), ...list.map(row)) : null;
+  const section = (title, list, cls = '', key = '') => list.length ? h('div.card2.tsec' + cls, {}, h('h4', {}, withCount(title, list.length), key ? alertDot(key, user) : null), ...list.map(row)) : null;
   function draw() {
     const list = tasks.list.filter(t => scope === 'all' || t.uid === user.id), open = list.filter(t => !t.done), eod = today();
     const over = open.filter(t => endOfDay(t.due) < now()), td = open.filter(t => !over.includes(t) && t.due <= eod), soon = open.filter(t => t.due > eod), done = list.filter(t => t.done);
