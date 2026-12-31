@@ -123,6 +123,7 @@ export async function authorize(env, actor, cur, inc) {
     { const ph = inc.project.photos || [], fx = x => typeof x?.src === 'string' && x.src.startsWith('assets/');
       if (ph.filter(x => !fx(x)).length > IMG_MAX_PHOTOS) return 'photoLimit';
       const have = new Set(ph.map(x => x.id)); if ((cur.project.photos || []).some(x => fx(x) && !have.has(x.id))) return 'fixedPhoto'; }
+    if (inc.project.plan?.northDeg !== cur.project.plan?.northDeg && actor.superAdmin !== true) return 'denied'; // the real north of the project is set by the design company (super admin) only
     if (!inc.users.some(u => u.role === 'admin' && u.active)) return 'lastAdmin';
     if (!same(inc.titles || [], cur.titles || [])) { const t = titlesErr(inc.titles || [], inc.users); if (t) return t; } // job titles: the project admin only (the general manager and everyone else are refused below)
     else { const t = titlesErr(inc.titles || [], inc.users); if (t) return t; }
