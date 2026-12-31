@@ -261,3 +261,11 @@ input[type=range]::-moz-range-thumb {
   flex:0 0 auto;
   max-width:100%;
 }
+
+.chips.fsel {
+  gap:.6rem;
+  margin-bottom:.6rem;
+}
+.chips.fsel .dsel {
+  flex:0 0 auto;
+}

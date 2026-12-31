@@ -107,7 +107,6 @@
   padding:0 8px 10px;
   overflow-y:auto;
   overflow-x:hidden;
-  touch-action:pan-y;
 }
 .kcard {
   border:1px solid var(--panel-border);
@@ -168,4 +167,9 @@
   gap:1rem;
   align-items:baseline;
   flex-wrap:wrap;
+}
+
+/* swiping sideways works from anywhere inside the clients table or the stage board (cards and columns included) */
+.kboard, .kboard *, .dt-wrap, .dt-wrap * {
+  touch-action:pan-x pan-y;
 }

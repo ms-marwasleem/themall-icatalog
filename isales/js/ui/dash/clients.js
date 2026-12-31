@@ -174,10 +174,13 @@ export function clientsPage({ user }) {
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
     const mine = ranged(), moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
-    const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus && !fKind ? '.on' : ''), { onclick: () => { fStatus = ''; fKind = ''; draw(); } }, C.all + ' ' + mine.length),
-      h('button.pill.sm' + (fKind === 'lead' ? '.on' : ''), { onclick: () => { fKind = fKind === 'lead' ? '' : 'lead'; fStatus = ''; draw(); } }, R.kLead + ' ' + mine.filter(c => LEAD.includes(c.status)).length),
-      h('button.pill.sm' + (fKind === 'opp' ? '.on' : ''), { onclick: () => { fKind = fKind === 'opp' ? '' : 'opp'; fStatus = ''; draw(); } }, R.kOpp + ' ' + mine.filter(c => OPP.includes(c.status)).length),
-      ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; fKind = ''; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
+    /* one compact filter row: stage (with the all / prospects / actual groups), temperature, tag, employee */
+    const stageVal = fStatus ? 's:' + fStatus : fKind ? 'k:' + fKind : '', stageSel = h('select.dsel.sm', { 'aria-label': R.stageFilter, onchange: e => { const [t, k] = e.target.value.split(':'); fStatus = t === 's' ? k : ''; fKind = t === 'k' ? k : ''; draw(); } },
+      h('option', { value: '', selected: !stageVal }, C.all + ' ' + mine.length),
+      h('option', { value: 'k:lead', selected: stageVal === 'k:lead' }, R.kLead + ' ' + mine.filter(c => LEAD.includes(c.status)).length),
+      h('option', { value: 'k:opp', selected: stageVal === 'k:opp' }, R.kOpp + ' ' + mine.filter(c => OPP.includes(c.status)).length),
+      ...STATUSES.map(k => h('option', { value: 's:' + k, selected: stageVal === 's:' + k }, '— ' + C.st[k] + ' ' + cnt(k)))),
+      chips = h('div.chips.fsel', {}, stageSel,
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
@@ -193,8 +196,8 @@ export function clientsPage({ user }) {
     const trange = periodFilter(CS, draw);
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
-    const listPane = [chips, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...frame(D.tabs.clients, [bar, trange, tabs].filter(Boolean), [fView === 'board' && fTab === 'list' ? null : charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro + (fView === 'board' ? ' ' + R.boardHint : ''), [sIn, addB, menu]));
+    const listPane = [chips, bar, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
+    root.replaceChildren(...frame(D.tabs.clients, [trange, tabs].filter(Boolean), [fView === 'board' && fTab === 'list' ? null : charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro + (fView === 'board' ? ' ' + R.boardHint : ''), [sIn, addB, menu]));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
