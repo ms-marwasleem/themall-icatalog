@@ -16,8 +16,8 @@ const D = {
     go: { phases: 'الانتقال إلى مراحل الطرح', ppm: 'الانتقال إلى سعر المتر', plans: 'الانتقال إلى خطط السداد', project: 'الانتقال إلى بيانات المشروع', units: 'الانتقال إلى الوحدات', employees: 'الانتقال إلى الموظفين', locations: 'الانتقال إلى المواقع' },
     set: { intro: 'الإعدادات العامة التي يعتمدها جميع الموظفين ما لم يعدّل الموظف نسخته الخاصة من حسابه.' },
     tp: { mineTitle: 'قوالب رسائلي', mineIntro: 'عدّل صياغة رسائلك الخاصة. إن لم تعدّلها تُستخدم النسخة الأصلية التي حددها المدير العام.', defTitle: 'القوالب الافتراضية للرسائل', defIntro: 'الصياغة التي يستخدمها كل موظف ما لم يعدّل قالبه من صفحة حسابه.',
-      waMine: 'رسائل المتابعة عبر واتساب', waDef: 'رسائل المتابعة عبر واتساب (الافتراضية)', quoteWa: 'رسالة إرسال عرض السعر عبر واتساب', quoteMail: 'رسالة إرسال عرض السعر عبر البريد الإلكتروني', custom: 'معدّل', original: 'الأصلي', reset: 'رجوع للأصلي', resetTitle: 'الرجوع للأصلي', resetMsg: 'سيُحذف قالبك الخاص وتُستخدم النسخة الأصلية. هل تريد المتابعة؟', lang: { ar: 'العربية', en: 'English' },
-      quoteVars: 'المتغيرات: {name} اسم العميل، {project} اسم المشروع، {count} عدد الوحدات، {link} رابط العرض، {employee} اسم الموظف. اترك الحقل فارغًا لاستخدام الصياغة الأصلية.' }
+      waMine: 'رسائل المتابعة', waDef: 'رسائل المتابعة (الافتراضية)', quoteWa: 'رسالة إرسال عرض السعر عبر واتساب', quoteMail: 'رسالة إرسال عرض السعر عبر البريد الإلكتروني', custom: 'معدّل', original: 'الأصلي', reset: 'رجوع للأصلي', resetTitle: 'الرجوع للأصلي', resetMsg: 'سيُحذف قالبك الخاص وتُستخدم النسخة الأصلية. هل تريد المتابعة؟', lang: { ar: 'العربية', en: 'English' },
+      quoteVars: ['{name} اسم العميل', '{project} اسم المشروع', '{count} عدد الوحدات', '{link} رابط العرض', '{employee} اسم الموظف', 'اترك الحقل فارغًا لاستخدام الصياغة الأصلية.'] }
   },
   en: {
     sec: { overview: 'Statistics', crm: 'Clients & sales', project: 'Project', pricing: 'Pricing', team: 'Team & admin' },
@@ -34,8 +34,8 @@ const D = {
     go: { phases: 'Go to launch phases', ppm: 'Go to price per m²', plans: 'Go to payment plans', project: 'Go to project data', units: 'Go to units', employees: 'Go to employees', locations: 'Go to locations' },
     set: { intro: 'Company-wide settings used by every employee unless he edits his own copy in his account.' },
     tp: { mineTitle: 'My message templates', mineIntro: 'Edit the wording of your own messages. If you do not, the original wording set by the general manager is used.', defTitle: 'Default message templates', defIntro: 'The wording every employee uses unless he edits his own template from his account page.',
-      waMine: 'WhatsApp follow-up messages', waDef: 'WhatsApp follow-up messages (default)', quoteWa: 'Quote message sent by WhatsApp', quoteMail: 'Quote message sent by e-mail', custom: 'Edited', original: 'Original', reset: 'Back to original', resetTitle: 'Back to the original', resetMsg: 'Your own template will be deleted and the original used. Continue?', lang: { ar: 'Arabic', en: 'English' },
-      quoteVars: 'Variables: {name} client name, {project} project, {count} number of units, {link} quote link, {employee} employee name. Leave empty to use the original wording.' }
+      waMine: 'Follow-up messages', waDef: 'Follow-up messages (default)', quoteWa: 'Quote message sent by WhatsApp', quoteMail: 'Quote message sent by e-mail', custom: 'Edited', original: 'Original', reset: 'Back to original', resetTitle: 'Back to the original', resetMsg: 'Your own template will be deleted and the original used. Continue?', lang: { ar: 'Arabic', en: 'English' },
+      quoteVars: ['{name} client name', '{project} project name', '{count} number of units', '{link} quote link', '{employee} employee name', 'Leave empty to use the original wording.'] }
   }
 };
 export const N = () => D[getLang() === 'en' ? 'en' : 'ar'];

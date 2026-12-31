@@ -54,3 +54,47 @@
   color:var(--gold);
   outline:0;
 }
+/* Row actions (rowActions in js/ui/dash/actionmenu.js): «اختر الإجراء» drop-down + trash icon */
+.racts {
+  align-items:center;
+  flex-wrap:nowrap;
+  gap:.8rem;
+}
+.rsel {
+  display:inline-flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  height:max(3rem,26px);
+  min-width:max(13rem,110px);
+  padding:0 1.1rem;
+  border-radius:1rem;
+  border:1px solid rgba(var(--ov),.2);
+  background:rgba(var(--ov),.05);
+  color:var(--text);
+  font:inherit;
+  font-size:var(--d-s);
+  white-space:nowrap;
+  cursor:pointer;
+}
+.rsel:hover, .rsel:focus-visible {
+  border-color:var(--gold);
+  outline:0;
+}
+.ibtn.trash {
+  background:transparent;
+  border-color:var(--bad-a55);
+  color:var(--danger-text);
+  cursor:pointer;
+}
+.amenu-pop.float {
+  position:fixed;
+  inset:auto;
+  display:flex;
+  z-index:200;
+}
+a.amenu-it {
+  display:flex;
+  align-items:center;
+  text-decoration:none;
+}

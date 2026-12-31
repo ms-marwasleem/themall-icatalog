@@ -1,6 +1,7 @@
 import { currencyWord } from '../../core/currency.js';
 import { h } from '../dom.js';
 import { pageHead, tipHead, goLink } from './layout.js';
+import { rowActions, trashBtn } from './actionmenu.js';
 import { db, saveMaintenance, savePlan, deletePlan, movePlan, setDefaultPlan, isAdmin, can, planPayTotalPct } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { toggle } from './toggle.js';
@@ -23,14 +24,12 @@ export function plansPage({ user, redraw }) {
     (x.type || 'pct') === 'pct' ? numIn(x.pct, v => save(p, c => c.payments[i].pct = v), { w: '7rem', suffix: P.payPct }) : numIn(x.amt, v => save(p, c => c.payments[i].amt = v), { w: '10rem', suffix: db.project.currency[getLang()] }),
     x.mode === 'once' ? txtIn(x.due || '', v => save(p, c => c.payments[i].due = v.trim()), { w: '24rem', ph: `${P.due} ${P.duePh}` }) : null,
     x.mode === 'every' ? [selIn(x.every || 'yearly', PAYF.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.payments[i].every = v); redraw(); return r; }), h('small.dim', {}, P.autoTimes(payCount(x, p)))] : null,
-    h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(x.name)) return; const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }, '✕'));
+    trashBtn({ what: x.name, run: () => { const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }));
   const card = (p, i, list) => {
     const isDef = db.project.defaultPlanId === p.id, restPct = p.kind === 'cash' ? 0 : Math.round((100 - p.down - planPayTotalPct(p)) * 100) / 100;
     return h('div.plcard' + (isDef ? '.on' : ''), {},
-      h('div.plh', {}, h('b', {}, title(p)), h('span.sub', {}, p.kind === 'cash' ? P.cash : P.inst), isDef ? h('span.pill.on.sm', {}, P.def + ' ✓') : null, h('div.acts.end.plact', {},
-        h('button.pill.sm', { disabled: i === 0, onclick: () => { movePlan(user, p.id, -1); } }, '▲'), h('button.pill.sm', { disabled: i === list.length - 1, onclick: () => { movePlan(user, p.id, 1); } }, '▼'),
-        admin && !isDef ? h('button.pill.sm', { onclick: () => { setDefaultPlan(user, p.id); toast(D.saved); } }, P.makeDef) : null,
-        h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg, D.delete)) return; const r = deletePlan(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, D.delete))),
+      h('div.plh', {}, h('b', {}, title(p)), h('span.sub', {}, p.kind === 'cash' ? P.cash : P.inst), isDef ? h('span.pill.on.sm', {}, P.def + ' ✓') : null, rowActions([i > 0 && { label: '▲ ' + (getLang() === 'en' ? 'Move up' : 'تحريك لأعلى'), onclick: () => { movePlan(user, p.id, -1); } }, i < list.length - 1 && { label: '▼ ' + (getLang() === 'en' ? 'Move down' : 'تحريك لأسفل'), onclick: () => { movePlan(user, p.id, 1); } }, admin && !isDef && { label: P.makeDef, onclick: () => { setDefaultPlan(user, p.id); toast(D.saved); } }],
+          { what: title(p), title: P.delTitle, msg: P.delMsg, run: () => { const r = deletePlan(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } })),
       p.kind === 'cash' ? h('div.estate', {}, h('span.sub', {}, P.cashNote))
         : h('div.plbody', {}, fld(P.years, numIn(p.years, v => save(p, c => c.years = Math.round(v)))), fld(P.down, numIn(p.down, v => save(p, c => c.down = v), { suffix: '%' })),
           fld(P.freq, selIn(p.freq, FREQ.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.freq = v); redraw(); return r; }))),

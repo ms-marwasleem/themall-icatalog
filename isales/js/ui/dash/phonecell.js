@@ -29,16 +29,19 @@ export function phoneCell(phone, editable, save) {
 
 /** Several numbers / e-mails in ONE cell: the first one with an arrow (like the employees column); the arrow opens the others, each on its own line, and "+" adds one.
  *  A new entry is saved on Enter or when the field loses focus (an empty field is dropped). Every number has a call icon and a WhatsApp icon; every e-mail a mail icon. */
-export function multiCell({ kind, id, main, extras, editable, open, adding, redraw, saveMain, saveExtras, valid, flags = {}, setFlag }) {
-  const C = X().cl, ph = kind === 'phone', ic = (n, href, title, cls = '', on = true) => { const a = h('a.ibtn' + cls, { href: on ? href : null, title, 'aria-label': title, target: n === 'whatsapp' ? '_blank' : null, rel: 'noopener' }); a.innerHTML = icon(n); if (!on) a.setAttribute('aria-disabled', 'true'); return a; };
+export function multiCell({ kind, id, main, extras, editable, open, adding, redraw, saveMain, saveExtras, valid, flags = {}, setFlag, onMsg }) {
+  const C = X().cl, ph = kind === 'phone', ic = (n, href, title, cls = '', on = true, v = '') => { const a = h('a.ibtn' + cls, { href: on ? href : null, title, 'aria-label': title, target: n === 'whatsapp' ? '_blank' : null, rel: 'noopener' }); a.innerHTML = icon(n); if (!on) a.setAttribute('aria-disabled', 'true');
+    // WhatsApp / e-mail icons open the template list (onMsg) instead of going straight to the app
+    else if (onMsg && (n === 'whatsapp' || n === 'mail')) a.addEventListener('click', e => { e.preventDefault(); onMsg(n === 'mail' ? 'mail' : 'wa', v, a); });
+    return a; };
   const field = (v, save, fresh) => penField({ value: v || '', editable, placeholder: fresh ? (ph ? C.phone : C.email) : '—', inputmode: ph ? 'tel' : 'email', valid, open: !!fresh, onSave: x => save(x, x === null), onCancel: fresh ? () => { adding.delete(id); redraw(); } : null });
   const flagOf = v => flags[phoneKey(v)] ?? 3; // 1 = calls, 2 = WhatsApp; a number with no stored flag keeps both
   /** A number's call / WhatsApp icons: lit = usable (tap to call / open WhatsApp), dim = off (tap to switch on). Press and hold (or right-click) a lit icon to switch it off. */
   const flagIcon = (v, n, bit, href, title, cls) => { const fl = flagOf(v), on = !!(fl & bit); if (!v) return ic(n, '', title, cls, false);
-    if (on) { const a = ic(n, href, title, cls, true); if (editable && setFlag) { let t = null; const off = e => { e.preventDefault(); ask(title, C.flagOff, C.confOk).then(y => y && setFlag(v, fl & ~bit)); }; a.addEventListener('contextmenu', off); a.addEventListener('touchstart', () => { t = setTimeout(() => off({ preventDefault() {} }), 650); }, { passive: true }); ['touchend', 'touchmove', 'touchcancel'].forEach(ev => a.addEventListener(ev, () => clearTimeout(t), { passive: true })); } return a; }
+    if (on) { const a = ic(n, href, title, cls, true, v); if (editable && setFlag) { let t = null; const off = e => { e.preventDefault(); ask(title, C.flagOff, C.confOk).then(y => y && setFlag(v, fl & ~bit)); }; a.addEventListener('contextmenu', off); a.addEventListener('touchstart', () => { t = setTimeout(() => off({ preventDefault() {} }), 650); }, { passive: true }); ['touchend', 'touchmove', 'touchcancel'].forEach(ev => a.addEventListener(ev, () => clearTimeout(t), { passive: true })); } return a; }
     if (fl !== 0 && !isOpen) return null; // collapsed table: only the switched-on icons show; open the arrow (or add a number) to switch the others on
     const b = h('button.ibtn.off' + cls, { type: 'button', title: C.flagOn + ' ' + title, 'aria-label': C.flagOn + ' ' + title, disabled: !editable || !setFlag, onclick: () => setFlag(v, fl | bit) }); b.innerHTML = icon(n); return b; };
-  const line = (v, save, fresh) => h('div.pcell', {}, field(v, save, fresh), ...(ph ? [flagIcon(v, 'phone', 1, 'tel:' + v, C.call, ''), flagIcon(v, 'whatsapp', 2, whatsappUrl(v || ''), C.wa, '.wa')] : [ic('mail', 'mailto:' + v, C.email, '', !!v)]));
+  const line = (v, save, fresh) => h('div.pcell', {}, field(v, save, fresh), ...(ph ? [flagIcon(v, 'phone', 1, 'tel:' + v, C.call, ''), flagIcon(v, 'whatsapp', 2, whatsappUrl(v || ''), C.wa, '.wa')] : [ic('mail', 'mailto:' + v, C.email, '', !!v, v)]));
   const isOpen = open.has(id) || adding.has(id), more = extras.length > 0;
   const upd = async (i, x) => { const list = extras.slice(); if (x) list[i] = x; else list.splice(i, 1); const r = await saveExtras(list); if (r !== false) redraw(); return r; };
   const tools = [more ? h('button.stf-btn' + (isOpen ? '.on' : ''), { type: 'button', 'aria-expanded': String(isOpen), title: C.moreStaff, onclick: () => { open.has(id) ? open.delete(id) : open.add(id); adding.delete(id); redraw(); } }, String(extras.length), h('i', {}, '▾')) : null,

@@ -1,6 +1,7 @@
 import { onTabReset } from './dashnav.js';
 import { h, s } from '../dom.js';
 import { tipHead, tools } from './layout.js';
+import { trashBtn } from './actionmenu.js';
 import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
 import { uploadImage } from '../../sync.js';
 import { geometry } from '../../data/units-geometry.js';
@@ -8,7 +9,7 @@ import { compass } from '../compass.js';
 import { icon } from '../icons.js';
 import { dt, errMsg } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
-import { ask, formDlg, toast } from '../dialog.js';
+import { ask, formDlg, toast, askDelete } from '../dialog.js';
 import { CURRENCIES } from '../../core/currency.js';
 import { getLang } from '../../i18n.js';
 import { col } from '../palette.js';
@@ -80,7 +81,7 @@ export function projectPage({ user, redraw }) {
   const featRow = x => h('div.payrow', {}, iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
     txtIn(x.name?.ar || '', v => v.trim() ? setHl(x.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameAr }), txtIn(x.name?.en || '', v => v.trim() ? setHl(x.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameEn, dir: 'ltr' }),
     numIn(x.id === 'units' && !x.manual ? autoCount(x.id) : x.n, v => v >= 0 ? setHl(x.id, x.id === 'units' ? { n: Math.round(v), manual: true } : { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
-    h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.featDel, P.featDelMsg(nm(x)), D.delete)) return; done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } }, D.delete));
+    trashBtn({ what: nm(x), title: P.featDel, msg: P.featDelMsg(nm(x)), run: () => { done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } }));
   const addFeat = () => formDlg(P.featAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'n', label: P.featN, type: 'number', value: 1 }, ],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.n >= 0)) return D.errors.numBad; const r = save({ highlights: [...pr.highlights, { id: uid('f'), icon: 'star', n: Math.round(v.n), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add });
 
@@ -89,7 +90,7 @@ export function projectPage({ user, redraw }) {
     txtIn(l.name?.ar || '', v => v.trim() ? setLm(l.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '14rem', ph: P.featNameAr }), txtIn(l.name?.en || '', v => v.trim() ? setLm(l.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '14rem', ph: P.featNameEn, dir: 'ltr' }),
     txtIn(l.type ?? P.kinds[l.kind || 'pin'] ?? '', v => setLm(l.id, { type: v.trim() }), { w: '12rem', ph: P.placeKind }),
     numIn(l.km, v => v >= 0 ? setLm(l.id, { km: v }) : { err: 'numBad' }, { w: '8rem', suffix: P.km }), numIn(l.min, v => v >= 0 ? setLm(l.id, { min: Math.round(v) }) : { err: 'numBad' }, { w: '8rem', suffix: P.min }),
-    h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.placeDel, P.placeDelMsg(nm(l)), D.delete)) return; done(save({ landmarks: pr.landmarks.filter(y => y.id !== l.id) })); redraw(); } }, D.delete));
+    trashBtn({ what: nm(l), title: P.placeDel, msg: P.placeDelMsg(nm(l)), run: () => { done(save({ landmarks: pr.landmarks.filter(y => y.id !== l.id) })); redraw(); } }));
   const addPlace = () => formDlg(P.placeAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'type', label: P.placeKind, type: 'text', value: '' }, { key: 'km', label: P.km, type: 'number', value: 1 }, { key: 'min', label: P.min, type: 'number', value: 5 }],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.km >= 0 && v.min >= 0)) return D.errors.numBad; const id = uid('lm'); const r = save({ landmarks: [...pr.landmarks, { id, kind: 'pin', type: String(v.type || '').trim(), x: 50, y: 50, km: v.km, min: Math.round(v.min), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); selPlace = id; toast(D.saved); }, { okLabel: D.add });
   if (selPlace && !pr.landmarks.some(l => l.id === selPlace)) selPlace = null;
@@ -106,7 +107,7 @@ export function projectPage({ user, redraw }) {
       try { const r = addPhoto(user, await shrink(f)); if (r.err) { toast(errMsg(r.err), true); break; } toast(D.saved); } catch (x) { toast(errMsg(x.code || 'badField'), true); if (x.code === 'photoLimit' || x.code === 'photoTotal') break; } } } });
   const photo = p => h('div.phcard', {}, h('img', { src: p.src, alt: '', loading: 'lazy' }),
     h('button.star' + (p.home ? '.on' : ''), { title: p.home ? P.starOn : P.starOff, onclick: () => { const r = setPhotoHome(user, p.id, !p.home); r.err ? toast(errMsg(r.err), true) : null; } }, h('span', { html: icon('star') })),
-    isFixedPhoto(p) ? null : h('button.del', { onclick: async () => { if (!await ask(P.photoDel, P.photoDelMsg, D.delete)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
+    isFixedPhoto(p) ? null : h('button.del', { onclick: async () => { if (!await askDelete('', P.photoDel, P.photoDelMsg)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
 
   return h('div.cpage', {},
     h('div.card2', {}, h('h4', {}, dt().tabs.project), fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),

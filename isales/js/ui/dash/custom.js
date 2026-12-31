@@ -21,8 +21,8 @@ export function customPage({ user, redraw }) {
   if (!yrs.includes(exYears)) exYears = yrs.includes(5) ? 5 : yrs[0];
   const exLine = exYears === 1 ? C.year1 : C.yearEx(exYears, Math.round(cfg.yearPct * (exYears - 1) * 100) / 100);
   const exPick = h('div.plbody', {}, fld(C.exFor, h('select.dsel.sm', { onchange: e => { exYears = +e.target.value; redraw(); } }, yrs.map(y => h('option', { value: y, selected: y === exYears }, String(y))))), h('div.sub.dim', {}, exLine));
-  return h('div.cpage', {}, 
-    h('div.card2', {}, tipHead('h4', C.yearsT, [C.intro, C.yearsHint]),
+  return h('div.cpage', {}, h('h4.sech', {}, C.title), h('p.sub.dim', {}, C.intro),
+    h('div.card2', {}, tipHead('h4', C.yearsT, C.yearsHint),
       h('div.plbody', {}, fld(C.yearsMin, numIn(cfg.years.min, v => save(c => c.years.min = Math.round(v)), { w: '8rem' })), fld(C.yearsMax, numIn(cfg.years.max, v => save(c => c.years.max = Math.round(v)), { w: '8rem' }))),
       tipHead('h4', C.yearT, C.yearHint), h('div.plbody', {}, fld(C.yearPct, numIn(cfg.yearPct, v => save(c => c.yearPct = v), { suffix: '%' }))), exPick),
     h('div.card2', {}, tipHead('h4', C.down, C.downIntro), h('div.plbody', {}, fld(C.downMin, numIn(cfg.down.min, v => save(c => c.down.min = v), { suffix: '%' })), fld(C.downMax, numIn(cfg.down.max, v => save(c => c.down.max = v), { suffix: '%' })), fld(C.def, numIn(cfg.down.def, v => save(c => c.down.def = v), { suffix: '%' }))),
