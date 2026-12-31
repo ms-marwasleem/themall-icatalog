@@ -28,6 +28,6 @@ export function customPage({ user, redraw }) {
     h('div.card2', {}, tipHead('h4', C.down, C.downIntro), h('div.plbody', {}, fld(C.downMin, numIn(cfg.down.min, v => save(c => c.down.min = v), { suffix: '%' })), fld(C.downMax, numIn(cfg.down.max, v => save(c => c.down.max = v), { suffix: '%' })), fld(C.def, numIn(cfg.down.def, v => save(c => c.down.def = v), { suffix: '%' }))),
       tipHead('h4', C.downDropT, C.downDropHint), h('div.plbody', {}, fld(C.downDropA, numIn(cfg.downDrop.perPct, v => save(c => c.downDrop.perPct = v), { suffix: '%' })), fld(C.downDropB, numIn(cfg.downDrop.dropPct, v => save(c => c.downDrop.dropPct = v), { suffix: '%' })))),
     h('div.card2', {}, tipHead('h4', C.freq, C.freqHint), checks(FREQ, cfg.frequencies, f => P.freqs[f], (c, v) => { c.frequencies = v; })),
-    h('div.card2', {}, h('h4', {}, C.extras), checks(KINDS, cfg.extras.kinds, kindLbl, (c, v) => { c.extras.kinds = v; }))
+    h('div.card2', {}, tipHead('h4', C.extras, C.extrasHint), checks(KINDS, cfg.extras.kinds, kindLbl, (c, v) => { c.extras.kinds = v; }))
 )
 }
