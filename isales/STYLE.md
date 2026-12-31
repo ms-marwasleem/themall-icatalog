@@ -57,3 +57,6 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 - **KPI cards**: tokens `--kl-fs` (label, a notch under a note) and `--ku-fs` (unit next to a number: يوم، جنيه مصري، مليون). A value may be `[number, unit]`; the unit renders small on the same line (`kpiCard` in statsboard.js, links.js).
 - **Account buttons** («حسابي» / «تسجيل خروج»): tab height (`3.4rem`), `--d-s`, weight 400.
 - **Sales chart** («المبيعات خلال الفترة»): step follows the chosen period (days ≤31 d, weeks ≤120 d, months beyond).
+
+## No duplicates (2026-12-31)
+- One home per piece of data. Unit location NAMES: managed from the Units table («إدارة أسماء المواقع», admin); which unit sits where: the location column of the Units table. Quote/client statistics (cards, charts, per-employee table): Statistics section only; CRM «عروض الأسعار» is the table of sent quotes, CRM has no statistics page. Do not add a page that re-edits or re-counts something another page already owns; use a shortcut (`goLink`) instead.

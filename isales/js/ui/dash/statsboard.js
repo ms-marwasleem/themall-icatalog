@@ -65,13 +65,19 @@ export function unitsStatsPage({ redraw }) {
 
 /** Third inner tab: quote statistics (sent, opened, open rate, … from the shared quotes, then which units / floors / activities were quoted most). */
 export function quotesStatsPage(ctx) {
-  const { user } = ctx, S = X().qt, extra = h('div.kpis', {}), box = h('div.kbox', {}, extra);
+  const { user } = ctx, S = X().qt, extra = h('div.kpis', {}), more = h('div.ibox', {}), box = h('div.kbox', {}, extra, more);
   const readCache = () => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')) || []; } catch { return []; } };
   const paint = shares => {
     const [since, until] = bounds(QS), all = perm(user, 'viewTeamQuotes') || isAdmin(user);
     const list = shares.filter(s => (all || s.uid === user.id) && s.created >= since && s.created <= until && (!QS.emp || s.uid === QS.emp));
     const opened = list.filter(s => s.opens > 0), late = list.filter(s => !s.opens && Date.now() - s.created > 2 * DAY), day1 = opened.filter(s => s.first_open - s.created <= DAY);
     const ck = s => s.client_id || s.cphone || s.cname || '', pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—', gaps = opened.map(s => s.first_open - s.created).filter(x => x >= 0);
+    const top = (m, n = 20) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n), sentU = new Map(), openU = new Map(), chM = new Map();
+    for (const s of list) { for (const c of s.codes || []) { sentU.set(c, (sentU.get(c) || 0) + 1); if (s.opens) openU.set(c, (openU.get(c) || 0) + 1); } const k = s.ch || '', o = chM.get(k) || [0, 0]; o[0]++; if (s.opens) o[1]++; chM.set(k, o); }
+    const po = { other: S.other, empty: S.empty };
+    const emps = [...new Set(list.map(s => s.uid))].map(id => { const m = list.filter(s => s.uid === id), o = m.filter(s => s.opens); return { name: userById(id)?.name || '—', sent: m.length, clients: new Set(m.map(ck).filter(Boolean)).size, units: m.reduce((n, s) => n + s.n, 0), opened: o.length, rate: m.length ? o.length / m.length : 0, opens: m.reduce((n, s) => n + s.opens, 0), last: Math.max(0, ...m.map(s => s.last_open || 0)) }; }).sort((a, b) => b.sent - a.sent);
+    const empTable = all ? h('div.card2', {}, h('h4', {}, S.byEmp), dtable({ cols: [{ key: 'name', label: S.emp, type: 'ro', w: '14rem' }, { key: 'sent', label: S.sent, type: 'ro', w: '9rem' }, { key: 'units', label: S.units, type: 'ro', w: '9rem' }, { key: 'clients', label: S.clients, type: 'ro', w: '9rem' }, { key: 'opened', label: S.opened, type: 'ro', w: '9rem' }, { key: 'rate', label: S.rate, type: 'ro', get: r => pct(r.opened, r.sent), sort: r => r.rate, w: '9rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' }, { key: 'last', label: S.last, type: 'ro', get: r => r.last ? fmtDate(r.last, true) : '—', sort: r => r.last, w: '15rem' }], rows: () => emps, searchKeys: ['name'], onEdit: () => {}, count: n => String(n) })) : null;
+    more.replaceChildren(h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, S.topSent), pie(top(sentU), po)), h('div.card2', {}, h('h4', {}, S.topOpened), pie(top(openU), po)), h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), po))), empTable);
     const dur = ms => ms < 36e5 ? [Math.max(1, Math.round(ms / 6e4)), S.min] : ms < DAY ? [Math.round(ms / 36e5), S.hr] : [Math.round(ms / DAY * 10) / 10, S.day];
     extra.replaceChildren(...[[S.sent, list.length], [S.units, list.reduce((n, s) => n + s.n, 0)], [S.clients, new Set(list.map(ck).filter(Boolean)).size], [S.opened, opened.length], [S.notOpened, list.length - opened.length], [S.rate, pct(opened.length, list.length)], [S.late, late.length], [S.day1, day1.length], [S.avg, gaps.length ? dur(gaps.reduce((a, b) => a + b, 0) / gaps.length) : '—']].map(([l, v]) => kpiCard(l, v)));
   };
