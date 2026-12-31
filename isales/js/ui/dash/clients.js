@@ -185,6 +185,7 @@ export function clientsPage({ user }) {
       ...STATUSES.map(k => h('option', { value: 's:' + k, selected: stageVal === 's:' + k }, '\u00A0\u00A0\u00A0' + withCount(C.st[k], cnt(k))))),
       chips = h('div.chips.fsel', {}, stageSel,
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
+      tipBox([R.tempIntro, ...TEMPS.map(k => h('div', {}, h('b', { style: { color: TEMP_COLOR[k] } }, '● '), R.tempHelp[k]))]),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const sIn = h('input.numin.dsearch', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });

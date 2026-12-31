@@ -4,7 +4,7 @@ const D = {
   ar: {
     cr: { tabTasks: 'المهام',
       after: 'بعد', flagOff: 'هل تريد إلغاء تفعيل هذه الخاصية لهذا الرقم؟', flagOn: 'تفعيل',
-      tempCol: 'درجة الاهتمام', tempAll: 'كل الدرجات', temp: { hot: 'ساخن', warm: 'دافئ', cold: 'بارد' }, tempNone: '—',
+      tempCol: 'درجة الاهتمام', tempAll: 'كل درجات الاهتمام', tempHelp: { hot: 'ساخن: عميل جاد ومتفاعل (٥ نقاط فأكثر)، كأن يكون في مرحلة الحجز أو التفاوض أو المعاينة، أو فتح عروضه مؤخرًا.', warm: 'دافئ: اهتمام متوسط (من نقطتين إلى ٤ نقاط)، كأن يكون قد وصله عرض أو تواصل معه الفريق.', cold: 'بارد: تفاعل ضعيف أو منقطع (أقل من نقطتين)، كعميل جديد لم يفتح العروض أو طالت مدة انقطاعه.' }, temp: { hot: 'ساخن', warm: 'دافئ', cold: 'بارد' }, tempNone: '—',
       tempIntro: 'تُحسب درجة الاهتمام تلقائيًا من تفاعل العميل: مرحلته، وفتحه للعروض (عددها وسرعتها وحداثتها)، وعدد العروض، ومرات الاتصال، وطول مدة الانقطاع. العملاء المتعاقدون والخاسرون بلا درجة.',
       why: { quoted: 'أُرسل إليه عرض سعر', reserved: 'حجز الوحدة', negotiating: 'يفاوض', viewing: 'في مرحلة المعاينة', contacted: 'تم التواصل معه', opened: 'فتح عرضًا', openedMany: 'فتح العروض أكثر من مرة', recentOpen: 'فتح عرضًا خلال يومين', weekOpen: 'فتح عرضًا هذا الأسبوع', fastOpen: 'فتح العرض خلال ساعة', notOpened: 'لم يفتح العروض منذ أكثر من يومين', called: 'تم الاتصال به', manyOffers: 'أُرسل له 3 عروض أو أكثر', stale: 'لا نشاط منذ أكثر من أسبوعين' },
       viewList: 'القائمة', viewBoard: 'لوحة المراحل', boardHint: 'اسحب البطاقة إلى مرحلة أخرى لتغيير مرحلة العميل. على الهاتف اختر المرحلة من القائمة داخل البطاقة.', moveTo: 'نقل إلى المرحلة', noCards: 'لا يوجد عملاء', stageN: n => `${n} عميل`,
@@ -43,7 +43,7 @@ const D = {
   en: {
     cr: { tabTasks: 'Tasks',
       after: 'after', flagOff: 'Switch this feature off for this number?', flagOn: 'Turn on',
-      tempCol: 'Interest', tempAll: 'All levels', temp: { hot: 'Hot', warm: 'Warm', cold: 'Cold' }, tempNone: '—',
+      tempCol: 'Interest', tempAll: 'All interest levels', tempHelp: { hot: 'Hot: a serious, engaged client (5+ points), e.g. reserving, negotiating, at a viewing, or who opened his quotes recently.', warm: 'Warm: medium interest (2 to 4 points), e.g. received a quote or was contacted by the team.', cold: 'Cold: weak or silent (under 2 points), e.g. a new client who has not opened quotes or has been silent for long.' }, temp: { hot: 'Hot', warm: 'Warm', cold: 'Cold' }, tempNone: '—',
       tempIntro: 'Interest is calculated automatically from what the client did: stage, quotes opened (how many, how fast, how recently), quotes sent, calls and how long he has been silent. Sold and lost clients have no level.',
       why: { quoted: 'A quote was sent to him', reserved: 'Reserved a unit', negotiating: 'Negotiating', viewing: 'At the viewing stage', contacted: 'Has been contacted', opened: 'Opened a quote', openedMany: 'Opened quotes several times', recentOpen: 'Opened a quote in the last 2 days', weekOpen: 'Opened a quote this week', fastOpen: 'Opened the quote within an hour', notOpened: 'Has not opened quotes for over 2 days', called: 'Was called', manyOffers: '3 or more quotes sent', stale: 'No activity for over 2 weeks' },
       viewList: 'List', viewBoard: 'Pipeline board', boardHint: 'Drag a card to another stage to change the client’s stage. On a phone pick the stage from the list inside the card.', moveTo: 'Move to stage', noCards: 'No clients', stageN: n => `${n} clients`,

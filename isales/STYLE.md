@@ -134,3 +134,4 @@ Cards show the number big and the scale + currency small (`moneyParts` in dash/s
 - A number beside a name is always in brackets and always built by `withCount(label, n)` (js/core/format.js): «الكل (2)», «عميل جديد (1)». Never «الكل 2», never a bare bold number.
 - Grouped choices (stage filter): group rows (الكل / محتملون / فعليون) first, their stages under them with a small indent, no dash.
 - «الكل (n)» in the clients filter = the clients in the chosen period; the employee / temperature / tag / unit filters narrow the table further (the table header says how many rows are shown).
+- Interest level (hot / warm / cold): the name is «درجة الاهتمام» everywhere (column, badge, stats, filter «كل درجات الاهتمام»), from strings.js (`tempCol`, `tempAll`, `temp`); the «i» beside the filter explains each colour (`tempHelp`) and how it is counted.
