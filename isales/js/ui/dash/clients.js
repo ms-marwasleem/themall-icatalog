@@ -198,7 +198,7 @@ export function clientsPage({ user }) {
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, bar, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...frame(D.tabs.clients, [trange, tabs].filter(Boolean), [fView === 'board' && fTab === 'list' ? null : charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro + (fView === 'board' ? ' ' + R.boardHint : ''), [sIn, addB, menu]));
+    root.replaceChildren(...frame(D.tabs.clients, [trange, tabs].filter(Boolean), [fTab === 'stats' ? charts : null, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro + (fView === 'board' ? ' ' + R.boardHint : ''), [sIn, addB, menu]));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
