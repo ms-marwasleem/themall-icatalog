@@ -127,3 +127,16 @@ table.dt th{background:var(--sa);z-index:4}
 .card2.dbox{border:0;background:none;box-shadow:none;padding:0;border-radius:0}
 .sgrid .card2>h4,.perf-c .card2>h4,.ch-card h4{font-size:var(--d-b);font-weight:400;line-height:1.5}
 .acc-side .myacc,.acc-side .logout,.account .acc-side .myacc,.account .acc-side .logout{height:max(3.4rem,32px)!important;min-height:0!important;font-size:var(--d-s)!important;font-weight:400!important;padding:0 1.2rem!important;line-height:1}
+
+/* ===== Tabs are only tabs: no frame around the content under a tab, no line under the tab rows (one rule for every section and level).
+   Only the parts themselves (cards, tables, titled sections) keep a frame. The active tab is marked by colour + a gold line on the tab itself. ===== */
+.dash .tpanel,.dash .inner-tabs:not([hidden])+.adm-body,.dash .ctabs+*,.dash .ftabs+*{border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+.dash .tpanel>.adm-body,.dash .inner-tabs:not([hidden])+.adm-body{padding:1rem 0 0!important}
+.dash .ctabs+*,.dash .ftabs+*{padding-top:1rem!important}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs){margin:0!important;padding:0 0 .2rem!important;gap:.4rem}
+.dash .adm-tabs{margin-bottom:.6rem!important}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab){border:0!important;border-radius:1rem!important;background:transparent;box-shadow:none}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill,.ftab):hover{background:rgba(var(--ov),.07)}
+.dash :is(.adm-tabs,.inner-tabs,.ctabs,.ftabs)>:is(.pill.on,.ftab.on){background:rgba(var(--ov),.08)!important;box-shadow:inset 0 -.25rem 0 var(--gold)!important;border-radius:1rem 1rem .3rem .3rem!important}
+/* the outer page card around the dashboard gives the width back as well */
+.acc-main.panel:has(.dash){border:0;background:none;box-shadow:none;padding-inline:0}

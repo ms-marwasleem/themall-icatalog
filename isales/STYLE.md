@@ -64,3 +64,6 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 ## Pricing section (2026-12-31)
 - Own section «التسعير» with four inner tabs: خطط السداد (`plansPage`), دفعة الصيانة (`maintPage`, admin), أسعار المتر (`ppmPage`), الخطة المخصصة (`customPage`, heading «إعدادات الخطة المخصصة»). A tab's own title is the heading; no extra wrapper frame around a table.
 - Custom plan: the years-effect shows ONE example for the year count picked in its small selector.
+
+## Tabs carry no frame
+Main tabs, inner tabs and sub-tabs are only tabs (active = tint + gold line on the tab). Nothing frames the content under a tab and no line runs under a tab row; content uses the full page width. Only parts (cards, tables, titled sections) have frames. Rule lives once at the end of `css/system.css`.
