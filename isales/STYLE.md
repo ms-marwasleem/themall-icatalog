@@ -60,3 +60,7 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 
 ## No duplicates (2026-12-31)
 - One home per piece of data. Unit location NAMES: managed from the Units table («إدارة أسماء المواقع», admin); which unit sits where: the location column of the Units table. Quote/client statistics (cards, charts, per-employee table): Statistics section only; CRM «عروض الأسعار» is the table of sent quotes, CRM has no statistics page. Do not add a page that re-edits or re-counts something another page already owns; use a shortcut (`goLink`) instead.
+
+## Pricing section (2026-12-31)
+- Own section «التسعير» with four inner tabs: خطط السداد (`plansPage`), دفعة الصيانة (`maintPage`, admin), أسعار المتر (`ppmPage`), الخطة المخصصة (`customPage`, heading «إعدادات الخطة المخصصة»). A tab's own title is the heading; no extra wrapper frame around a table.
+- Custom plan: the years-effect shows ONE example for the year count picked in its small selector.

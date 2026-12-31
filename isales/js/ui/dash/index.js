@@ -8,7 +8,7 @@ import { N } from './strings2.js';
 import { setNav } from './dashnav.js';
 import { employees } from './employees.js';
 import { unitsPage } from './units.js';
-import { plansPage } from './plans.js';
+import { maintPage, plansPage } from './plans.js';
 import { ppmPage } from './ppm.js';
 import { customPage } from './custom.js';
 import { projectPage } from './project.js';
@@ -28,10 +28,10 @@ import { icon } from '../icons.js';
 import { perm } from '../../core/permissions.js';
 import { badgeCount, taskBadge, onTasks, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { sperf: perfPage, sunits: unitsStatsPage, squotes: quotesStatsPage, sclients: clientsStatsPage, settings: settingsPage, pricing: pricingPage, employees, units: unitsPage, ppm: ppmPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
+const PAGES = { sperf: perfPage, sunits: unitsStatsPage, squotes: quotesStatsPage, sclients: clientsStatsPage, settings: settingsPage, maint: maintPage, employees, units: unitsPage, ppm: ppmPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
 /** Pages a user may open (flat list, from the permissions). The dashboard groups them into sections below. */
 const flatTabs = user => {
-  if (isAdmin(user)) return ['sperf', 'sunits', 'squotes', 'sclients', 'employees', 'units', 'ppm', 'phases', 'plans', 'custom', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
+  if (isAdmin(user)) return ['sperf', 'sunits', 'squotes', 'sclients', 'employees', 'units', 'ppm', 'phases', 'plans', 'maint', 'custom', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
   const p = k => perm(user, k), mgr = user.role === 'manager';
   return ['sperf', ...(perm(user, 'viewOverview') ? ['sunits'] : []), 'squotes', 'sclients', ...(mgr ? ['employees'] : []), 'units', ...(p('managePhases') ? ['phases'] : []), ...(p('editPrice') ? ['ppm'] : []), ...(p('managePlans') ? ['plans'] : []),
     ...(p('sendToClient') || p('viewTeamQuotes') ? ['links'] : []), 'clients', 'tasks', 'inquiries', ...(p('viewReports') ? ['reports'] : [])];
@@ -40,23 +40,16 @@ const flatTabs = user => {
 export const GROUPS = [
   { id: 'overview', tabs: ['sperf', 'sunits', 'squotes', 'sclients'] },
   { id: 'crm', tabs: ['clients', 'tasks', 'links', 'inquiries'] },
-  { id: 'project', tabs: ['units', 'phases', 'pricing', 'project'] },
+  { id: 'project', tabs: ['units', 'phases', 'project'] },
+  { id: 'pricing', tabs: ['plans', 'maint', 'ppm', 'custom'] },
   { id: 'team', tabs: ['employees', 'reports', 'settings'] }
 ];
-const PRICING = ['plans', 'ppm', 'custom'];
-export const tabsFor = user => { const f = flatTabs(user), out = [];
-  for (const k of f) { if (PRICING.includes(k)) { if (!out.includes('pricing')) out.push('pricing'); } else out.push(k); }
-  return out; };
+export const tabsFor = user => flatTabs(user);
 export const groupsFor = user => { const t = tabsFor(user); return GROUPS.map(g => ({ id: g.id, tabs: g.tabs.filter(k => t.includes(k)) })).filter(g => g.tabs.length); };
 const secOf = (user, tab) => groupsFor(user).find(g => g.tabs.includes(tab))?.id || null;
-/** Payment plans, price per m² and the custom plan: one page, one card per part the user may use. */
-function pricingPage(ctx) {
-  const { user } = ctx, D = dt(), P = N().pricing, f = flatTabs(user), part = (k, fn, label) => f.includes(k) ? h('section.prsec', {}, h('h3.sech', {}, label), fn(ctx)) : null;
-  return h('div.prpage', {}, part('plans', plansPage, P.plans), part('ppm', ppmPage, P.ppm), part('custom', customPage, P.custom));
-}
 let lastTab = (() => { try { return sessionStorage.getItem('isales.dashtab'); } catch (e) { return null; } })();
 /** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */
-const badge = (k, user) => k === 'ppm' || k === 'pricing' ? ppmMissing() : k === 'units' && isAdmin(user) ? unitsIncomplete() : k === 'employees' ? pendingFor(user) : k === 'clients' ? badgeCount(user) : k === 'tasks' ? taskBadge(user) : k === 'inquiries' ? inquiryBadge(user) : 0;
+const badge = (k, user) => k === 'ppm' ? ppmMissing() : k === 'units' && isAdmin(user) ? unitsIncomplete() : k === 'employees' ? pendingFor(user) : k === 'clients' ? badgeCount(user) : k === 'tasks' ? taskBadge(user) : k === 'inquiries' ? inquiryBadge(user) : 0;
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
 export function dashboard(user, { nav } = {}) {
   const groups = groupsFor(user), tabs = groups.flatMap(g => g.tabs); let tab = tabs.includes(lastTab) || lastTab === 'profile' ? lastTab : tabs[0];
@@ -68,7 +61,7 @@ export function dashboard(user, { nav } = {}) {
     const goSec = g => () => open(g.tabs.includes(tab) ? tab : g.tabs[0]);
     bar.replaceChildren(...groups.map(g => { const n = sumBadge(g); return h('button.pill' + (cur === g.id ? '.on' : ''), { onclick: goSec(g) }, N_()[g.id], n ? h('b.dot', {}, String(n)) : null); }));
     nav?.replaceChildren(...groups.map(g => { const n = sumBadge(g);
-      return h('button.snav' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), 'aria-current': cur === g.id ? 'page' : null }, h('i', { html: icon(g.id === 'overview' ? 'overview' : g.id === 'crm' ? 'clients' : g.id === 'project' ? 'project' : 'employees') }), h('span', {}, N_()[g.id]), n ? h('b.dot', {}, String(n)) : null); }));
+      return h('button.snav' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), 'aria-current': cur === g.id ? 'page' : null }, h('i', { html: icon(g.id === 'overview' ? 'overview' : g.id === 'crm' ? 'clients' : g.id === 'project' ? 'project' : g.id === 'pricing' ? 'ppm' : 'employees') }), h('span', {}, N_()[g.id]), n ? h('b.dot', {}, String(n)) : null); }));
     const label = k => D.tabs[k] || N().tab[k] || k;
     inner.replaceChildren(...(g0 && g0.tabs.length > 1 ? g0.tabs.map(k => { const n = badge(k, user); return h('button.pill.sm' + (tab === k ? '.on' : ''), { onclick: () => open(k) }, label(k), n ? h('b.dot', {}, String(n)) : null); }) : []));
     inner.hidden = !inner.childNodes.length;
@@ -78,8 +71,7 @@ export function dashboard(user, { nav } = {}) {
     body.replaceChildren(page);
   };
   const can = k => tabs.includes(k);
-  const real = k => PRICING.includes(k) ? 'pricing' : k;
-  setNav(k => open(real(k)), k => can(real(k)));
+  setNav(k => open(k), k => can(k));
   const off = onChange(() => { if (!document.contains(body)) return off(); if (body.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; draw(); });
   draw();
   startPolling(); startInquiries(); const offI = onInquiries(() => { if (!document.contains(body)) { offI(); stopInquiries(); return; } drawBar(); });
