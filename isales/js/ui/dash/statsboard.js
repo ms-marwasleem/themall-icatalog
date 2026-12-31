@@ -38,7 +38,7 @@ export function perfPage(ctx) {
     bar.replaceChildren(periodBar(user, draw));
     if (periodBad()) return perf.replaceChildren(h('div.sub.dim', {}, PL().bad));
     const c = await collect(user, { fresh: false });
-    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv', {}, k[1], k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))), h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))));
+    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv', {}, h('bdi', {}, k[1]), k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))), h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))));
   };
   draw(); drawTeam(); if (!store.loaded) refresh();
   const off = onClients(() => { if (!document.contains(team)) return off?.(); drawTeam(); });

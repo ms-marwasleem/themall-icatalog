@@ -37,8 +37,11 @@
   flex-direction:column;
   gap:1.2rem;
 }
-.perf-k .kv small.ku {
+.kv small.ku {
   font-size:var(--d-s);
+  white-space:normal;
+  display:inline-block;
+  vertical-align:baseline;
   color:var(--text-3);
 }
 .perf-c {

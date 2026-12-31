@@ -42,7 +42,7 @@ const TX = {
     },
     row: { sold: 'عمليات البيع', reserved: 'عمليات الحجز', sentQ: 'عروض أسعار أُرسلت', unitsQ: 'وحدات أُرسلت', clientsQ: 'عملاء أُرسل لهم', openedQ: 'عروض أسعار فُتحت', notOpenedQ: 'عروض أسعار لم تُفتح', rateQ: 'نسبة الفتح', avgOpen: 'متوسط الوقت حتى أول فتح', newC: 'عملاء جدد', convRate: 'نسبة التحويل إلى بيع', lateNow: 'متابعات متأخرة حاليًا', unspecified: 'غير محدد', none: 'بدون', stockAvail: 'قيمة الوحدات المتاحة', stockRes: 'قيمة الوحدات المحجوزة', stockSold: 'قيمة الوحدات المباعة', stockAll: 'القيمة الإجمالية' },
     note: { value: 'القيمة محسوبة بالسعر الحالي للوحدة بالخطة الافتراضية.', ppm: 'متوسط سعر المتر = إجمالي أسعار الوحدات ÷ إجمالي مساحاتها.', act: 'الوحدة التي لها أكثر من نشاط تُحسب ضمن كل نشاط منها.' },
-    min: 'دقيقة', hr: 'ساعة', day: 'يوم', egp: 'جنيه مصري', op: { sold: 'بيع', reserved: 'حجز', available: 'إتاحة' }
+    min: 'دقيقة', hr: 'ساعة', day: 'يوم', egp: 'جنيه', op: { sold: 'بيع', reserved: 'حجز', available: 'إتاحة' }
   },
   en: {
     title: 'Reports', intro: 'Tick what the report should contain, choose the period, then view it or download it.',
@@ -84,7 +84,7 @@ const nm = (id, fallback) => userById(id)?.name || fallback || '—';
 /** The checkable items. build(c) returns one block or a list of blocks: { title?, head, rows, note? }. */
 const SECTIONS = () => { const T = R(), S = ST(); return [
   { id: 'dash', items: [
-    { id: 'dKpi', build: c => ({ head: [T.h.item, T.h.value], rows: kpiData(c).map(k => [k[0], k[3] != null ? Math.round(k[3]) : +k[1]]), note: `${S.egp}` }) },
+    { id: 'dKpi', build: c => ({ head: [T.h.item, T.h.value], rows: kpiData(c).map(k => [k[0], k[3] != null ? Math.round(k[3]) : +k[1]]), note: `${ST().egp}` }) },
     { id: 'dTeam', all: true, build: c => { const r = teamRows(c); return { head: [T.h.emp, T.h.sold, T.h.soldV + ` (${T.egp})`], rows: r.map(x => [x.name, x.n, Math.round(x.v)]), chart: () => barChart(r) }; } },
     { id: 'dWeek', build: c => { const p = weekPoints(c); return { head: [T.h.week, T.h.sold, T.h.soldV + ` (${T.egp})`], rows: p.map(x => [fmtDate(x.at), x.n, Math.round(x.v)]), chart: () => lineChart(p) }; } }
   ] },
