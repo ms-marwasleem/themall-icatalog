@@ -1,3 +1,4 @@
+import { currencyWord } from '../../core/currency.js';
 import { h } from '../dom.js';
 import { askLinkClient } from './clientLink.js';
 import { db, updateUnit, can, isAdmin, listPriceOf, phaseOf, heldByPhase } from '../../data/db.js';
@@ -26,7 +27,7 @@ export function unitsPage({ user, redraw }) {
     { key: 'area', label: U.area, unit: T.m2, type: 'num', nofilter: true, editable: () => canArea, w: '10rem' },
     { key: 'w', label: U.w, unit: U.m, type: 'num', get: u => u.dims[0], nofilter: true, editable: () => canArea, w: '9rem' },
     { key: 'l', label: U.l, unit: U.m, type: 'num', get: u => u.dims[1], nofilter: true, editable: () => canArea, w: '9rem' },
-    { key: 'price', label: U.price, unit: db.project.currency[getLang() === 'en' ? 'en' : 'ar'], type: 'ro', get: u => nf(listPriceOf(u)), sort: u => listPriceOf(u), nofilter: true, w: '13rem' },
+    { key: 'price', label: U.price, unit: currencyWord(db.project.currency, getLang() === 'en' ? 'en' : 'ar'), type: 'ro', get: u => nf(listPriceOf(u)), sort: u => listPriceOf(u), nofilter: true, w: '13rem' },
     { key: 'phase', label: PH.col, type: 'select', get: u => phaseOf(u)?.id || '', editable: () => canPhase, options: () => [{ value: '', label: PH.noPhase }, ...db.project.phases.map(p => ({ value: p.id, label: p.name }))], w: '12rem' },
     { key: 'loc', label: U.pos, type: 'select', get: u => u.loc || '', editable: () => admin, options: () => [{ value: '', label: U.noLoc, disabled: true }, ...db.project.locations.map(l => ({ value: l.id, label: l[getLang()] || l.ar }))], w: '10rem' },
     { key: 'acts', label: U.acts, type: 'node', sort: u => u.acts.join(), fopts: () => ACTS.map(a => ({ value: a, label: T.actNames[a] })), fmatch: (u, f) => u.acts.includes(f), ftext: u => u.acts.map(a => T.actNames[a]).join(' '), render: u => { const txt = u.acts.map(a => T.actNames[a]).join('، ') || '—'; return admin ? h('button.pill', { onclick: () => formDlg(`${u.code} · ${U.pickActs}`, [{ key: 'a', label: '', type: 'checks', value: u.acts, options: ACTS.map(a => ({ value: a, label: T.actNames[a] })) }], v => { if (!v.a.length) return D.errors.numBad; const r = updateUnit(user, u.code, { acts: v.a }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save }) }, txt) : h('span.ro', {}, txt); }, w: '16rem' }

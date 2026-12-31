@@ -1,3 +1,4 @@
+import { currencyWord } from '../../core/currency.js';
 import { h } from '../dom.js';
 import { pageHead, tipHead, goLink } from './layout.js';
 import { db, saveMaintenance, savePlan, deletePlan, movePlan, setDefaultPlan, isAdmin, can, planPayTotalPct } from '../../data/db.js';
@@ -50,7 +51,7 @@ export function plansPage({ user, redraw }) {
 export function maintPage({ user, redraw }) {
   const D = dt(), P_ = db.project, admin = isAdmin(user);
   if (!admin) return h('div.empty', {}, D.errors.denied);
-  const C = D.cp, M = JSON.parse(JSON.stringify(P_.maintenance || { on: false, type: 'pct', pct: 5, amt: 0, due: '' })), cur = P_.currency[getLang()];
+  const C = D.cp, M = JSON.parse(JSON.stringify(P_.maintenance || { on: false, type: 'pct', pct: 5, amt: 0, due: '' })), cur = currencyWord(P_.currency, getLang());
   const msave = mut => { mut(M); const r = saveMaintenance(user, M); if (r.err) { setTimeout(redraw, 0); return r; } return { msg: D.saved }; };
   return h('div.cpage', {}, tipHead('h4.sech', C.maint, C.maintHint, toggle(M.on, on => { msave(c => c.on = on); redraw(); }, C.maintOn)),
     M.on ? h('div.plbody', {}, h('div.fpair', {}, fld(C.val, selIn(M.type, [['pct', C.byPct], ['amt', C.byAmt]], v => { const r = msave(c => { c.type = v; if (v === 'pct') c.pct ||= 5; else c.amt ||= 10000; }); redraw(); return r; })),

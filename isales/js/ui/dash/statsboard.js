@@ -1,3 +1,4 @@
+import { currencyWord } from '../../core/currency.js';
 import { onTabReset } from './dashnav.js';
 import { h } from '../dom.js';
 import { db, isAdmin, userById, listPriceOf, effStatus } from '../../data/db.js';
@@ -49,7 +50,7 @@ let mode = 'floors', selFloor = '', selPhase = '';
 onTabReset(() => { mode = 'floors'; selFloor = ''; selPhase = ''; });
 /** Second inner tab: units sold / reserved / available. Nested tabs: by floors | by launch phases; under each one tab per floor / phase defined in the dashboard data. */
 export function unitsStatsPage({ redraw }) {
-  const D = dt(), T = t(), S = N().ustat, PH = X().ph, en = getLang() === 'en', cur = db.project.currency[en ? 'en' : 'ar'];
+  const D = dt(), T = t(), S = N().ustat, PH = X().ph, en = getLang() === 'en', cur = currencyWord(db.project.currency, en ? 'en' : 'ar');
   const floors = db.project.floors || [], phs = [...db.project.phases.filter(p => p.open), ...db.project.phases.filter(p => !p.open)];
   const all = Object.values(db.units), freeN = all.filter(u => !u.phase).length;
   const items = mode === 'floors' ? floors.map(f => ({ id: f.code, name: T.floorNames[f.code] || f.code, pick: u => u.floor === f.code }))

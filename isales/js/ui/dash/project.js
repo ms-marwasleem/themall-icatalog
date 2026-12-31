@@ -9,13 +9,11 @@ import { icon } from '../icons.js';
 import { dt, errMsg } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
 import { ask, formDlg, toast } from '../dialog.js';
+import { CURRENCIES } from '../../core/currency.js';
 import { getLang } from '../../i18n.js';
 import { col } from '../palette.js';
 
-const CURS = [
-  { en: 'EGP', ar: 'ج.م', name: { ar: 'جنيه مصري', en: 'Egyptian pound' } }, { en: 'USD', ar: 'دولار', name: { ar: 'دولار أمريكي', en: 'US dollar' } }, { en: 'EUR', ar: 'يورو', name: { ar: 'يورو', en: 'Euro' } },
-  { en: 'SAR', ar: 'ر.س', name: { ar: 'ريال سعودي', en: 'Saudi riyal' } }, { en: 'AED', ar: 'د.إ', name: { ar: 'درهم إماراتي', en: 'UAE dirham' } }, { en: 'KWD', ar: 'د.ك', name: { ar: 'دينار كويتي', en: 'Kuwaiti dinar' } },
-  { en: 'QAR', ar: 'ر.ق', name: { ar: 'ريال قطري', en: 'Qatari riyal' } }, { en: 'BHD', ar: 'د.ب', name: { ar: 'دينار بحريني', en: 'Bahraini dinar' } }, { en: 'OMR', ar: 'ر.ع', name: { ar: 'ريال عماني', en: 'Omani rial' } }];
+const CURS = CURRENCIES;
 const uid = p => p + Math.random().toString(36).slice(2, 8);
 const FEAT_ICONS = ['store', 'layers', 'wc', 'escalator', 'play', 'mosque', 'car', 'fountain', 'food', 'plaza', 'cinema', 'elevator', 'star', 'home', 'pin'], PLACE_KINDS = ['mosque', 'school', 'metro', 'hospital', 'club', 'pin'];
 let selPlace = null;
@@ -112,7 +110,7 @@ export function projectPage({ user, redraw }) {
 
   return h('div.cpage', {},
     h('div.card2', {}, h('h4', {}, dt().tabs.project), fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),
-      h('h4', {}, P.cur), h('div.plbody', {}, fld(P.cur, selIn(CURS.some(c => c.en === pr.currency.en) ? pr.currency.en : '_', [...(CURS.some(c => c.en === pr.currency.en) ? [] : [['_', `${pr.currency.ar} (${pr.currency.en})`]]), ...CURS.map(c => [c.en, getLang() === 'en' ? `${c.name.en} (${c.en})` : `${c.name.ar} (${c.ar})`])], v => { const c = CURS.find(x => x.en === v); return c ? save({ currency: { ar: c.ar, en: c.en } }) : undefined; })))),
+      h('h4', {}, P.cur), h('div.plbody', {}, fld(P.cur, selIn(CURS.some(c => c.en === pr.currency.en) ? pr.currency.en : '_', [...(CURS.some(c => c.en === pr.currency.en) ? [] : [['_', `${pr.currency.ar} (${pr.currency.en})`]]), ...CURS.map(c => [c.en, getLang() === 'en' ? `${c.name} (${c.en})` : `${c.ar} (${c.en})`])], v => { const c = CURS.find(x => x.en === v); return c ? save({ currency: { ar: c.ar, en: c.en } }) : undefined; })))),
     h('div.card2', {}, h('h4', {}, P.plan), h('div.plbody', {}, fld(P.frontSide, selIn(pr.plan.frontSide, ['top', 'bottom', 'left', 'right'].map(k => [k, P.sides[k]]), v => save({ plan: { ...pr.plan, frontSide: v } })))),
       tipHead('h4', P.streetsT, P.streetsHint),
       h('div.plbody', {}, [['front', P.streetFront], ['right', P.streetRight], ['left', P.streetLeft], ['back', P.streetBack]].map(([k, lb]) => h('div', {}, fld(lb + ' · ' + P.curAr, txtIn(pr.plan.streets[k].ar, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], ar: v } } } }), { w: '16rem' })), fld(lb + ' · ' + P.curEn, txtIn(pr.plan.streets[k].en, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], en: v } } } }), { w: '16rem', dir: 'ltr' }))))),

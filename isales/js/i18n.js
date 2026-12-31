@@ -1,3 +1,4 @@
+import { currencyWord } from './core/currency.js';
 const D = {
   ar: {
     home: 'الرئيسية', gallery: 'معرض الصور', location: 'موقع المشروع', floors: 'الأدوار', calc: 'الحاسبة',
@@ -89,6 +90,6 @@ export function useLang(l) { lang = l; document.documentElement.lang = l; docume
 export function setLang(l) { lang = l; try { localStorage.setItem('isales.lang', l); } catch (e) {} document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; }
 export const t = () => D[lang];
 /** Currency comes from the dashboard (per project). */
-export function setCurrency(c) { D.ar.egp = c.ar; D.en.egp = c.en; }
+export function setCurrency(c) { D.ar.egp = currencyWord(c, 'ar'); D.en.egp = currencyWord(c, 'en'); }
 /** Floor names come from the project data; every `T.floorNames[code]` reads them. */
 export function setFloors(list) { for (const l of ['ar', 'en']) { const o = D[l].floorNames; for (const k of Object.keys(o)) delete o[k]; for (const f of list || []) o[f.code] = f.name?.[l] || f.name?.ar || f.code; } }
