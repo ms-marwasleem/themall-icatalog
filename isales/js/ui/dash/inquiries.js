@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { frame } from './layout.js';
+import { dtable } from './table.js';
 import { dt } from './dt.js';
 import { db, userById } from '../../data/db.js';
 import { getLang } from '../../i18n.js';
@@ -25,7 +26,7 @@ const L = {
 /** Employees: open requests to take. Admin / managers: the report (read only). */
 export function inquiriesPage({ user }) {
   const T = L[getLang() === 'en' ? 'en' : 'ar'], rep = user.role === 'rep';
-  let f = rep ? 'new' : 'all';
+  let f = rep ? 'new' : 'all', mtable = null;
   const root = h('div.cpage', {}, h('div.sub.dim', {}, T.load));
   const nm = id => userById(id)?.name || '—';
   const draw = () => {
@@ -44,10 +45,12 @@ export function inquiriesPage({ user }) {
       x.msg ? h('div.sub', {}, x.msg) : null,
       h('div.acts', {}, x.status === 'new' ? h('button.btn.primary.sm', { onclick: () => take(x) }, T.take) : null,
         h('a.btn.sm', { href: 'tel:' + x.phone }, T.call), h('a.btn.sm', { href: whatsappUrl(x.phone, ''), target: '_blank', rel: 'noopener' }, T.wa)));
-    const table = () => h('div.dt-wrap', {}, h('table.dt', {}, h('thead', {}, h('tr', {}, [T.date, T.unit, T.client, T.phone, T.msg, T.status].map(c => h('th', {}, c)))),
-      h('tbody', {}, rows.map(x => h('tr', {}, h('td', {}, fmtDate(x.created, true)), h('td', {}, unitCell(x)), h('td', {}, x.name), h('td', { dir: 'ltr' }, x.phone), h('td', {}, x.msg || '—'), h('td', {}, stateCell(x)))))));
-    root.replaceChildren(...frame(dt().tabs.inquiries, [h('div.chips', {}, chip('all', T.all, all.length), chip('new', T.new, nNew), chip('done', T.done, nDone))], [
-      !inq.loaded && !all.length ? h('div.sub.dim', {}, inq.error ? T.needServer : T.load) : !rows.length ? h('div.sub.dim', {}, T.empty) : rep ? h('div.apprs', {}, rows.slice(0, 200).map(card)) : table()], rep ? T.hintRep : T.hintMgr, rep ? null : h('button.btn.sm', { type: 'button', onclick: exportXlsx }, T.export)));
+    const cols = [{ key: 'created', label: T.date, type: 'ro', get: x => fmtDate(x.created, true), sort: x => x.created, w: '14rem' }, { key: 'unit', label: T.unit, type: 'node', ftext: x => x.unit || T.general, sort: x => x.unit || '', render: unitCell, w: '9rem' },
+      { key: 'name', label: T.client, type: 'ro', w: '13rem' }, { key: 'phone', label: T.phone, type: 'node', ftext: x => x.phone, render: x => h('span', { dir: 'ltr' }, x.phone), w: '13rem' }, { key: 'msg', label: T.msg, type: 'ro', get: x => x.msg || '—', w: '22rem' },
+      { key: 'status', label: T.status, type: 'node', render: stateCell, sort: x => x.status, fval: x => x.status, ftext: x => x.status === 'new' ? T.new : T.done, fopts: () => [{ value: 'new', label: withCount(T.new, nNew) }, { value: 'done', label: withCount(T.done, nDone) }], w: '11rem' }];
+    const table = () => { if (!mtable) mtable = dtable({ cols, rows: () => inq.list, count: n => String(n) }); else mtable.refresh(); return mtable; };
+    root.replaceChildren(...frame(dt().tabs.inquiries, [rep ? h('div.chips', {}, chip('all', T.all, all.length), chip('new', T.new, nNew), chip('done', T.done, nDone)) : null].filter(Boolean), [
+      !inq.loaded && !all.length ? h('div.sub.dim', {}, inq.error ? T.needServer : T.load) : !(rep ? rows : all).length ? h('div.sub.dim', {}, T.empty) : rep ? h('div.apprs', {}, rows.slice(0, 200).map(card)) : table()], rep ? T.hintRep : T.hintMgr, rep ? null : h('button.btn.sm', { type: 'button', onclick: exportXlsx }, T.export)));
   };
   const off = onInquiries(() => { if (!document.contains(root)) return off(); draw(); });
   draw(); refreshInquiries();

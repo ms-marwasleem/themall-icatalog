@@ -30,12 +30,12 @@ export function linksPage({ user }) {
   const all = perm(user, 'viewTeamQuotes'), canEdit = () => true;
   const draw = shares => {
     const [since, until] = bounds(FS);
-    const list = shares.filter(s => s.created >= since && s.created <= until && (!FS.emp || s.uid === FS.emp)), nm = id => userById(id)?.name || '—';
+    const list = shares.filter(s => s.created >= since && s.created <= until), nm = id => userById(id)?.name || '—';
     const ck = s => s.client_id || s.cphone || s.cname || '';
-    const chips = periodFilter(FS, () => draw(cache), { emps: all ? [...new Set(shares.map(s => s.uid))].map(id => ({ id, name: nm(id) })) : null });
+    const chips = periodFilter(FS, () => draw(cache));
     const rows = list;
     const cols = [{ key: 'created', label: S.time, type: 'ro', get: s => fmtDate(s.created, true), sort: s => s.created, w: '16rem' },
-      ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), w: '12rem' }] : []),
+      ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), fopts: () => [...new Set(shares.map(x => x.uid))].map(id => ({ value: id, label: nm(id) })), fval: s => s.uid, w: '12rem' }] : []),
       { key: 'cname', label: S.client, type: 'ro', get: s => s.cname || '', w: '13rem' },
       { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: '17rem', ftext: s => s.cphone || '', render: s => phoneCell(s.cphone, false, () => false) },
       { key: 'meet', label: S.meet, type: 'ro', get: s => s.meet ? C.meetT[s.meet] : '', w: '10rem' },
