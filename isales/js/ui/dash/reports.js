@@ -1,5 +1,7 @@
+import { onTabReset } from './dashnav.js';
 import { h } from '../dom.js';
 import { frame } from './layout.js';
+import { actionMenu } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, listPriceOf, locName } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
@@ -21,7 +23,7 @@ const TX = {
     title: 'التقارير', intro: 'حدّد العناصر التي تريد تضمينها في التقرير، ثم اختر الفترة الزمنية، ثم اعرض التقرير أو نزّله.',
     scopeOwn: 'يتضمن التقرير أعمالك أنت فقط.', scopeAll: 'يتضمن التقرير أعمال الفريق كله.',
     period: 'الفترة الزمنية', r: { all: 'الكل', w: '7 أيام', m: '30 يومًا', custom: 'تحديد فترة' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين',
-    selAll: 'تحديد الكل', selNone: 'إلغاء التحديد', show: 'عرض التقرير', pdf: 'تنزيل PDF', xls: 'تصدير Excel', none: 'اختر عنصرًا واحدًا على الأقل لتضمينه في التقرير.', busy: 'جارٍ إعداد الملف…', fail: 'تعذر إعداد الملف', empty: 'لا توجد بيانات في هذه الفترة', snapshot: 'الحالة الحالية', cont: 'تابع',
+    selAll: 'تحديد الكل', selNone: 'إلغاء التحديد', show: 'عرض التقرير', exp: 'تصدير', pdf: 'تنزيل PDF', xls: 'تصدير Excel', none: 'اختر عنصرًا واحدًا على الأقل لتضمينه في التقرير.', busy: 'جارٍ إعداد الملف…', fail: 'تعذر إعداد الملف', empty: 'لا توجد بيانات في هذه الفترة', snapshot: 'الحالة الحالية', cont: 'تابع',
     rTitle: 'تقرير iSALES', created: 'تاريخ الإعداد', by: 'أعدّه', summarySheet: 'ملخص التقرير', unitsFor: 'الوحدات المشمولة', sections: 'الأقسام المضمّنة',
     sec: { dash: 'مؤشرات الأداء والرسوم البيانية', sales: 'المبيعات والحجوزات', quotes: 'عروض الأسعار', clients: 'العملاء', units: 'الوحدات', team: 'نشاط الفريق' },
     it: {
@@ -40,13 +42,13 @@ const TX = {
     },
     row: { sold: 'عمليات البيع', reserved: 'عمليات الحجز', sentQ: 'عروض أسعار أُرسلت', unitsQ: 'وحدات أُرسلت', clientsQ: 'عملاء أُرسل لهم', openedQ: 'عروض أسعار فُتحت', notOpenedQ: 'عروض أسعار لم تُفتح', rateQ: 'نسبة الفتح', avgOpen: 'متوسط الوقت حتى أول فتح', newC: 'عملاء جدد', convRate: 'نسبة التحويل إلى بيع', lateNow: 'متابعات متأخرة حاليًا', unspecified: 'غير محدد', none: 'بدون', stockAvail: 'قيمة الوحدات المتاحة', stockRes: 'قيمة الوحدات المحجوزة', stockSold: 'قيمة الوحدات المباعة', stockAll: 'القيمة الإجمالية' },
     note: { value: 'القيمة محسوبة بالسعر الحالي للوحدة بالخطة الافتراضية.', ppm: 'متوسط سعر المتر = إجمالي أسعار الوحدات ÷ إجمالي مساحاتها.', act: 'الوحدة التي لها أكثر من نشاط تُحسب ضمن كل نشاط منها.' },
-    min: 'دقيقة', hr: 'ساعة', day: 'يوم', egp: 'جنيه مصري', op: { sold: 'بيع', reserved: 'حجز', available: 'إتاحة' }
+    min: 'دقيقة', hr: 'ساعة', day: 'يوم', egp: 'جنيه', op: { sold: 'بيع', reserved: 'حجز', available: 'إتاحة' }
   },
   en: {
     title: 'Reports', intro: 'Tick what the report should contain, choose the period, then view it or download it.',
     scopeOwn: 'The report covers your own work only.', scopeAll: 'The report covers the whole team.',
     period: 'Period', r: { all: 'All', w: '7 days', m: '30 days', custom: 'Custom range' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees',
-    selAll: 'Select all', selNone: 'Clear', show: 'View report', pdf: 'Download PDF', xls: 'Export Excel', none: 'Tick at least one item to include in the report.', busy: 'Preparing the file…', fail: 'Could not prepare the file', empty: 'No data in this period', snapshot: 'Current state', cont: 'cont.',
+    selAll: 'Select all', selNone: 'Clear', show: 'View report', exp: 'Export', pdf: 'Download PDF', xls: 'Export Excel', none: 'Tick at least one item to include in the report.', busy: 'Preparing the file…', fail: 'Could not prepare the file', empty: 'No data in this period', snapshot: 'Current state', cont: 'cont.',
     rTitle: 'iSALES report', created: 'Created', by: 'Prepared by', summarySheet: 'Report summary', unitsFor: 'Units included', sections: 'Included sections',
     sec: { dash: 'Key figures and charts', sales: 'Sales and reservations', quotes: 'Price quotes', clients: 'Clients', units: 'Units', team: 'Team activity' },
     it: {
@@ -82,7 +84,7 @@ const nm = (id, fallback) => userById(id)?.name || fallback || '—';
 /** The checkable items. build(c) returns one block or a list of blocks: { title?, head, rows, note? }. */
 const SECTIONS = () => { const T = R(), S = ST(); return [
   { id: 'dash', items: [
-    { id: 'dKpi', build: c => ({ head: [T.h.item, T.h.value], rows: kpiData(c).map(k => [k[0], k[3] != null ? Math.round(k[3]) : +k[1]]), note: `${S.egp}` }) },
+    { id: 'dKpi', build: c => ({ head: [T.h.item, T.h.value], rows: kpiData(c).map(k => [k[0], k[3] != null ? Math.round(k[3]) : +k[1]]), note: `${ST().egp}` }) },
     { id: 'dTeam', all: true, build: c => { const r = teamRows(c); return { head: [T.h.emp, T.h.sold, T.h.soldV + ` (${T.egp})`], rows: r.map(x => [x.name, x.n, Math.round(x.v)]), chart: () => barChart(r) }; } },
     { id: 'dWeek', build: c => { const p = weekPoints(c); return { head: [T.h.week, T.h.sold, T.h.soldV + ` (${T.egp})`], rows: p.map(x => [fmtDate(x.at), x.n, Math.round(x.v)]), chart: () => lineChart(p) }; } }
   ] },
@@ -140,7 +142,9 @@ function groupStatus(c, key, label, head, order, multi) {
   return { head: [head, T.h.avail, T.h.reserved, T.h.soldU, T.h.total, T.h.availV + ` (${T.egp})`], rows: [...m].filter(([, o]) => o.available[0] + o.reserved[0] + o.sold[0]).map(([k, o]) => [label(k), o.available[0], o.reserved[0], o.sold[0], o.available[0] + o.reserved[0] + o.sold[0], o.available[1]]) };
 }
 
-let sel = new Set(['dKpi', 'dTeam', 'dWeek', 'salesSum', 'qSum', 'cSum', 'uFloor', 'tPerf']);
+const SEL0 = ['dKpi', 'dTeam', 'dWeek', 'salesSum', 'qSum', 'cSum', 'uFloor', 'tPerf'];
+let sel = new Set(SEL0);
+onTabReset(() => { sel = new Set(SEL0); });
 const periodText = () => { const T = R(); return P.range === 'custom' ? `${T.from} ${P.from ? fmtDate(new Date(P.from + 'T12:00')) : '—'} ${T.to} ${P.to ? fmtDate(new Date(P.to + 'T12:00')) : '—'}` : T.r[P.range]; };
 async function buildReport(user) {
   const T = R(), c = await collect(user), out = [];
@@ -216,7 +220,7 @@ export function reportsPage({ user }) {
       } catch (e) { console.error(e); toast(T.fail, true); }
     };
     root.replaceChildren(...frame(dt().tabs.reports, [periods], [...cards,
-      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), ...(perm(user, 'exportData') ? [h('button.btn', { onclick: () => go('pdf') }, T.pdf), h('button.btn', { onclick: () => go('xls') }, T.xls)] : [])), preview], [T.intro, all ? T.scopeAll : T.scopeOwn].join(' ')));
+      h('div.chips.rp-go', {}, h('button.btn.primary', { onclick: () => go('show') }, T.show), actionMenu(T.exp, [perm(user, 'exportData') && { label: T.pdf, onclick: () => go('pdf') }, perm(user, 'exportData') && { label: T.xls, onclick: () => go('xls') }])), preview], [T.intro, all ? T.scopeAll : T.scopeOwn].join(' ')));
   };
   const renderPrev = rep => preview.replaceChildren(h('div.card2', {}, h('h4', {}, `${T.rTitle} · ${rep.meta.period}`), h('div.sub.dim', {}, `${T.emp}: ${rep.meta.who} · ${T.created}: ${fmtDate(rep.meta.at, true)}`)),
     ...rep.sections.map(s => h('div.card2', {}, h('h4', {}, s.title), ...s.blocks.map(b => h('div.rp-blk', {}, h('h5', {}, b.title, b.snap ? h('small.dim', {}, ' · ' + T.snapshot) : null),

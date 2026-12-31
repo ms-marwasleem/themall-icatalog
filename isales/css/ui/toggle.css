@@ -1,0 +1,39 @@
+/* On/off switch (js/ui/dash/toggle.js) */
+.tgl {
+  flex:none;
+  position:relative;
+  width:max(5.2rem,46px);
+  height:var(--ctl-h);
+  max-height:max(3rem,28px);
+  padding:0;
+  border-radius:99px;
+  border:1px solid var(--panel-border);
+  background:rgba(var(--ov),.08);
+  cursor:pointer;
+  transition:background .2s ease, border-color .2s ease;
+}
+.tgl i {
+  position:absolute;
+  inset-block:15%;
+  aspect-ratio:1;
+  inset-inline-start:8%;
+  border-radius:50%;
+  background:var(--text-2);
+  transition:inset-inline-start .2s ease, background .2s ease;
+}
+.tgl.on {
+  background:rgba(var(--gold-rgb),.25);
+  border-color:var(--gold);
+}
+.tgl.on i {
+  inset-inline-end:8%;
+  inset-inline-start:auto;
+  background:var(--gold);
+}
+.tgl:focus-visible {
+  outline:2px solid var(--gold);
+  outline-offset:2px;
+}
+@media (prefers-reduced-motion:reduce) {
+  .tgl, .tgl i { transition:none; }
+}

@@ -43,7 +43,7 @@ b.dot {
   gap:1.2rem;
 }
 .dlg.form {
-  max-height:90vh;
+  max-height:100%;
   overflow:auto;
   gap:1.2rem;
   scrollbar-width:thin;

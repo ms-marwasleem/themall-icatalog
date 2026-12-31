@@ -1,9 +1,11 @@
+import { currencyWord } from '../../core/currency.js';
 import { h } from '../dom.js';
-import { tipBox, tipHead, goLink } from './layout.js';
+import { pageHead, tipHead, goLink } from './layout.js';
 import { db, saveMaintenance, savePlan, deletePlan, movePlan, setDefaultPlan, isAdmin, can, planPayTotalPct } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
+import { toggle } from './toggle.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
-import { formDlg, ask, toast } from '../dialog.js';
+import { formDlg, ask, toast, askDelete } from '../dialog.js';
 import { payCount } from '../../core/plan.js';
 import { getLang } from '../../i18n.js';
 
@@ -21,7 +23,7 @@ export function plansPage({ user, redraw }) {
     (x.type || 'pct') === 'pct' ? numIn(x.pct, v => save(p, c => c.payments[i].pct = v), { w: '7rem', suffix: P.payPct }) : numIn(x.amt, v => save(p, c => c.payments[i].amt = v), { w: '10rem', suffix: db.project.currency[getLang()] }),
     x.mode === 'once' ? txtIn(x.due || '', v => save(p, c => c.payments[i].due = v.trim()), { w: '24rem', ph: `${P.due} ${P.duePh}` }) : null,
     x.mode === 'every' ? [selIn(x.every || 'yearly', PAYF.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.payments[i].every = v); redraw(); return r; }), h('small.dim', {}, P.autoTimes(payCount(x, p)))] : null,
-    h('button.pill.sm.danger', { onclick: () => { const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }, '✕'));
+    h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(x.name)) return; const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }, '✕'));
   const card = (p, i, list) => {
     const isDef = db.project.defaultPlanId === p.id, restPct = p.kind === 'cash' ? 0 : Math.round((100 - p.down - planPayTotalPct(p)) * 100) / 100;
     return h('div.plcard' + (isDef ? '.on' : ''), {},
@@ -42,18 +44,17 @@ export function plansPage({ user, redraw }) {
     { key: 'freq', label: P.freq, type: 'select', value: 'monthly', options: FREQ.map(f => ({ value: f, label: P.freqs[f] })) },
   ], v => { const plan = v.kind === 'cash' ? { kind: 'cash', years: 0 } : { kind: 'installment', years: Math.round(v.years), down: v.down, freq: v.freq, payments: [] };
     const r = savePlan(user, plan); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add }) }, '+ ' + P.add);
-  return h('div.plans', {}, h('div.dt-bar', {}, tipBox([P.hint, goLink('ppm')]), addBtn), ...P_.plans.map(card));
+  return h('div.plans', {}, pageHead(D.tabs.plans, [P.hint, goLink('ppm')], addBtn), ...P_.plans.map(card));
 }
 
 /** Maintenance payment (deposit): its own page, applies to every plan. Admin only. */
 export function maintPage({ user, redraw }) {
   const D = dt(), P_ = db.project, admin = isAdmin(user);
   if (!admin) return h('div.empty', {}, D.errors.denied);
-  const C = D.cp, M = JSON.parse(JSON.stringify(P_.maintenance || { on: false, type: 'pct', pct: 5, amt: 0, due: '' })), cur = P_.currency[getLang()];
+  const C = D.cp, M = JSON.parse(JSON.stringify(P_.maintenance || { on: false, type: 'pct', pct: 5, amt: 0, due: '' })), cur = currencyWord(P_.currency, getLang());
   const msave = mut => { mut(M); const r = saveMaintenance(user, M); if (r.err) { setTimeout(redraw, 0); return r; } return { msg: D.saved }; };
-  return h('div.cpage', {}, tipHead('h4.sech', C.maint, C.maintHint),
-    h('div.plbody', {}, fld(C.maintOn, selIn(M.on ? '1' : '0', [['1', C.on], ['0', C.off]], v => { const r = msave(c => c.on = v === '1'); redraw(); return r; })),
-      M.on ? [fld(C.val, selIn(M.type, [['pct', C.byPct], ['amt', C.byAmt]], v => { const r = msave(c => { c.type = v; if (v === 'pct') c.pct ||= 5; else c.amt ||= 10000; }); redraw(); return r; })),
-        fld(M.type === 'pct' ? '%' : cur, numIn(M.type === 'pct' ? M.pct : M.amt, v => msave(c => c[M.type] = v), { w: '10rem' })),
-        fld(C.due, txtIn(M.due || '', v => msave(c => c.due = v.trim()), { w: '20rem', ph: C.duePh }))] : null));
+  return h('div.cpage', {}, tipHead('h4.sech', C.maint, C.maintHint, toggle(M.on, on => { msave(c => c.on = on); redraw(); }, C.maintOn)),
+    M.on ? h('div.plbody', {}, h('div.fpair', {}, fld(C.val, selIn(M.type, [['pct', C.byPct], ['amt', C.byAmt]], v => { const r = msave(c => { c.type = v; if (v === 'pct') c.pct ||= 5; else c.amt ||= 10000; }); redraw(); return r; })),
+        fld(M.type === 'pct' ? '%' : cur, numIn(M.type === 'pct' ? M.pct : M.amt, v => msave(c => c[M.type] = v), { w: '10rem' }))),
+      fld(C.due, txtIn(M.due || '', v => msave(c => c.due = v.trim()), { w: '20rem', ph: C.duePh }))) : null);
 }

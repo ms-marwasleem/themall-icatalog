@@ -50,6 +50,14 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 - Page frame: title and filters / intro / tabs OUTSIDE the rectangle, all information (cards, charts, tables) INSIDE one `.card2.dbox` (`frame()` in `dash/layout.js`).
 - Check: `node scripts/check-align.mjs` walks every dashboard tab at phone, tablet and desktop sizes and reports any action button that is not at the END of its row.
 
+## Page titles, title-row tools, menus, switches (2026-12-31)
+- **Every dashboard page has a title** from the shared component (`frame()` or `pageHead()` in `dash/layout.js`), with the «i» always right next to it, never alone.
+- A page with ONE section has ONE page title. A page made of several sections stacked under each other (project details, custom plan) has NO page title: it starts straight with the section titles (each `tipHead('h4', …)`), and the page explanation goes into the first section's «i».
+- **Title row** = title + «i» at the START; search field, primary action («+ إضافة …») and the action menu at the END, in one group (`frame(…, tools)` / `pageHead(title, tip, …tools)`). Text fields use `.numin.dsearch` (height `--ctl-h`, text `--fs-b`, width `--ctl-w`).
+- **Several secondary actions** (export, import, templates, sources, fields) go into ONE drop-down: `actionMenu(label, items)` in `dash/actionmenu.js` (css `ui/actionmenu.css`). Items the user has no permission for are simply not passed. The primary action stays a button beside it.
+- **On/off** settings use `toggle(on, onSet, label)` (`dash/toggle.js`, css `ui/toggle.css`), placed in the title row; never an «enabled / disabled» drop-down.
+- **Unit locations** have one data source (`db.project.locations`), one management window (`manageLocationsDlg`, opened by the small button above the units table and the price-per-m² table) and one tab «مواقع الوحدات» (same component inline). Any change redraws every open view.
+
 ## Rules
 1. Add new sizes/colours as tokens first, then use them.
 2. Scroll only where the content needs it: vertical panels use `overflow-x:hidden; touch-action:pan-y`; tables scroll in both directions.
@@ -84,3 +92,28 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 
 ## Tabs carry no frame
 Main tabs, inner tabs and sub-tabs are only tabs (active = tint + gold line on the tab). Nothing frames the content under a tab and no line runs under a tab row; content uses the full page width. Only parts (cards, tables, titled sections) have frames. Rule lives once at the end of `css/system.css`.
+
+## Sizes follow the device, not the way it is held
+
+Text (`--fs-s/b/h`), controls (`--ctl-h`, `--pill-h`, `--btn-h`) and the `--fz-N` ladder are built from one device unit `--du` (tokens.css):
+
+| Device | `--du` | Text profile |
+|---|---|---|
+| Desktop / wall screen (mouse) | `1rem` (unchanged) | base |
+| Touch phone (short side < 600px) | short side / 40 | small (phone) |
+| Touch tablet (short side >= 600px) | short side / 82 | base |
+
+A phone therefore keeps the same font, button, chip and field sizes in portrait and in landscape, and so does a tablet.
+Only the arrangement of elements may change with the orientation (layout rules keep using `orientation`); never size a font or a control per orientation.
+
+## Back / close returns to the same point
+
+Anything the user opens from the dashboard or the tool and can leave again (a quote preview, a client timeline, a dialog) opens as a pop-up over the page, with the shared ✕ (`.dlg-x`) and tap-outside to close, so closing leaves the page exactly as it was (tab, scroll, filters, open card). Never open such a view with a link to a new page: in the installed app its back button lands on the start screen. The quote preview uses `dash/quoteview.js` (iframe of `/s/<id>?view=1&embed=1`; the public client page itself is unchanged).
+
+## Chips versus tabs
+
+Tabs (underlined, `.adm-tabs / .inner-tabs / .ctabs`) are for sections of a page. A choice that only filters the same content (floors, launch phases, modes) is a chip bar: `div.chips.chipbar` with `button.pill.sm(.on)`: one row, scrolls sideways when long, starts at the reading edge (controls.css).
+
+## Money in the dashboard
+
+Cards show the number big and the scale + currency small (`moneyParts` in dash/salescharts.js). The currency word is short and without the country («جنيه», «ريال», «درهم»), from one place (`curWord`).

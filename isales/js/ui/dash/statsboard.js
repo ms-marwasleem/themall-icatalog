@@ -1,3 +1,5 @@
+import { currencyWord } from '../../core/currency.js';
+import { onTabReset } from './dashnav.js';
 import { h } from '../dom.js';
 import { db, isAdmin, userById, listPriceOf, effStatus } from '../../data/db.js';
 import { t, getLang } from '../../i18n.js';
@@ -37,7 +39,7 @@ export function perfPage(ctx) {
     bar.replaceChildren(periodBar(user, draw));
     if (periodBad()) return perf.replaceChildren(h('div.sub.dim', {}, PL().bad));
     const c = await collect(user, { fresh: false });
-    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv', {}, k[1], k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))), h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))));
+    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv', {}, h('bdi', {}, k[1]), k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))), h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))));
   };
   draw(); drawTeam(); if (!store.loaded) refresh();
   const off = onClients(() => { if (!document.contains(team)) return off?.(); drawTeam(); });
@@ -45,9 +47,10 @@ export function perfPage(ctx) {
 }
 
 let mode = 'floors', selFloor = '', selPhase = '';
+onTabReset(() => { mode = 'floors'; selFloor = ''; selPhase = ''; });
 /** Second inner tab: units sold / reserved / available. Nested tabs: by floors | by launch phases; under each one tab per floor / phase defined in the dashboard data. */
 export function unitsStatsPage({ redraw }) {
-  const D = dt(), T = t(), S = N().ustat, PH = X().ph, en = getLang() === 'en', cur = db.project.currency[en ? 'en' : 'ar'];
+  const D = dt(), T = t(), S = N().ustat, PH = X().ph, en = getLang() === 'en', cur = currencyWord(db.project.currency, en ? 'en' : 'ar');
   const floors = db.project.floors || [], phs = [...db.project.phases.filter(p => p.open), ...db.project.phases.filter(p => !p.open)];
   const all = Object.values(db.units), freeN = all.filter(u => !u.phase).length;
   const items = mode === 'floors' ? floors.map(f => ({ id: f.code, name: T.floorNames[f.code] || f.code, pick: u => u.floor === f.code }))
@@ -56,8 +59,8 @@ export function unitsStatsPage({ redraw }) {
   const stats = us => { const by = s => us.filter(u => effStatus(u) === s), sum = l => l.reduce((a, u) => a + listPriceOf(u), 0), pc = n => us.length ? Math.round(n / us.length * 100) + '%' : '—';
     return h('div.kpis', {}, kpiCard(D.ov.units, us.length), ['available', 'reserved', 'sold'].map(s => kpiCard(D.st[s], by(s).length, `${compact(sum(by(s)))} ${cur} · ${pc(by(s).length)}`, 'st-' + s))); };
   const cur_ = items.find(i => i.id === id), set = v => { if (mode === 'floors') selFloor = v; else selPhase = v; redraw(); };
-  const modes = h('div.ctabs', {}, ...['floors', 'phases'].map(m => h('button.pill' + (mode === m ? '.on' : ''), { onclick: () => { mode = m; redraw(); } }, S[m])));
-  const tabs = h('div.ftabs', { role: 'tablist' }, ...items.map(i => h('button.ftab' + (id === i.id ? '.on' : ''), { role: 'tab', 'aria-selected': String(id === i.id), onclick: () => set(i.id) }, i.name, i.note ? h('small', {}, ' · ' + i.note) : null)));
+  const modes = h('div.chips.chipbar', {}, ...['floors', 'phases'].map(m => h('button.pill.sm' + (mode === m ? '.on' : ''), { onclick: () => { mode = m; redraw(); } }, S[m])));
+  const tabs = h('div.chips.chipbar', { role: 'tablist' }, ...items.map(i => h('button.pill.sm' + (id === i.id ? '.on' : ''), { role: 'tab', 'aria-selected': String(id === i.id), onclick: () => set(i.id) }, i.name, i.note ? h('small', {}, ' · ' + i.note) : null)));
   const empty = !items.length ? (mode === 'phases' ? emptyState(PH.none, 'phases') : h('div.empty', {}, S.noFloors)) : null;
   // whole project on top (no «all» tab below), then by floors | by phases with one tab per floor / phase
   return h('div.cpage.dsec', {}, h('div.card2.dbox', {}, stats(all)), modes, empty ? h('div.ibox', {}, empty) : h('div.ibox', {}, tabs, h('div.ftabbody', {}, stats(all.filter(cur_.pick)))));

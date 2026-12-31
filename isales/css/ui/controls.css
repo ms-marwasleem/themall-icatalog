@@ -235,3 +235,55 @@ input[type=range]::-moz-range-thumb {
     gap:10px;
   }
 }
+
+/* Page search field (dashboard title row): one height and one text size on every profile */
+.numin.dsearch {
+  flex:0 1 var(--ctl-w);
+  min-width:0;
+  height:var(--ctl-h);
+  box-sizing:border-box;
+  padding:0 1.2rem;
+  font:inherit;
+  font-size:var(--fs-b);
+  line-height:1.2;
+  direction:inherit;
+  text-align:start;
+}
+
+/* Title-row tools (search, primary action, action menu): one group at the END of the title row */
+.ttools {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:1rem;
+  margin-inline-start:auto;
+  flex:0 0 auto;
+  max-width:100%;
+}
+
+.chips.fsel {
+  gap:.6rem;
+  margin-bottom:.6rem;
+}
+.chips.fsel .dsel {
+  flex:0 0 auto;
+}
+
+/* chip bar: a choice that only filters the content under it (floors, stages, modes). One row, scrolls sideways when long, starts at the reading edge. */
+.chips.chipbar {
+  flex-wrap:nowrap;
+  overflow-x:auto;
+  overflow-y:hidden;
+  justify-content:flex-start;
+  scrollbar-width:none;
+  touch-action:pan-x pan-y;
+  padding-bottom:.2rem;
+  margin-bottom:.8rem;
+}
+.chips.chipbar::-webkit-scrollbar {
+  display:none;
+}
+.chips.chipbar > .pill {
+  flex:none;
+}

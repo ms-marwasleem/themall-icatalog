@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { tipBox } from './layout.js';
+import { pageHead } from './layout.js';
 import { db, can, addPhase, renamePhase, setPhaseOpen, setPhaseUnits, deletePhase } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { X } from './strings.js';
@@ -28,5 +28,5 @@ export function phasesPage({ user, redraw }) {
         h('button.pill.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg(ph.name, n), D.delete)) return; const r = deletePhase(user, ph.id); r.err ? toast(errMsg(r.err), true) : toast(P.saved); } }, P.del)));
   });
   const free = units().filter(u => !u.phase).length;
-  return h('div.cpage', {}, h('div.dt-bar', {}, tipBox(P.intro), addBtn), h('div.phgrid', {}, cards.length ? cards : h('div.empty', {}, P.none)), free && cards.length ? h('div.sub', {}, P.unassigned(free)) : null);
+  return h('div.cpage', {}, pageHead(D.tabs.phases || P.tab, P.intro, addBtn), h('div.phgrid', {}, cards.length ? cards : h('div.empty', {}, P.none)), free && cards.length ? h('div.sub', {}, P.unassigned(free)) : null);
 }

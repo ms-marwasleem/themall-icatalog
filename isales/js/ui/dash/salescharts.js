@@ -1,4 +1,5 @@
 import { h, s } from '../dom.js';
+import { currencyWord } from '../../core/currency.js';
 import { db, userById } from '../../data/db.js';
 import { getLang } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
@@ -9,15 +10,19 @@ import { col } from '../palette.js';
 const lg = () => getLang() === 'en' ? 'en' : 'ar';
 const TX = { ar: { m: 'مليون', k: 'ألف', egp: 'جنيه مصري', team: 'مبيعات الفريق', mine: 'مبيعاتك', week: 'المبيعات خلال الفترة', salesV: 'قيمة المبيعات في الفترة', soldU: 'وحدات بيعت', quotes: 'عروض أسعار أُرسلت', opened: 'عروض أسعار فتحها العملاء', unit: n => `${n} وحدة`, offer: n => `${n} عرض`, none: 'لا توجد مبيعات في هذه الفترة', all: 'الفترة كلها', who: 'الفريق كله' },
   en: { m: 'M', k: 'K', egp: 'EGP', team: 'Team sales', mine: 'Your sales', week: 'Sales over the period', salesV: 'Sales value in period', soldU: 'Units sold', quotes: 'Quotes sent', opened: 'Quotes opened by clients', unit: n => `${n} units`, offer: n => `${n} quotes`, none: 'No sales in this period', all: 'Whole period', who: 'Whole team' } };
-export const ST = () => TX[lg()];
+/** The currency word used in the dashboard: short, without the country («جنيه» not «جنيه مصري», «ريال» not «ريال سعودي»). */
+export const curWord = () => currencyWord(db.project?.currency, lg());
+export const ST = () => ({ ...TX[lg()], egp: curWord() });
 /** Money in millions (or thousands when small): 48.6 مليون */
 export function money(v) { const T = ST(), a = Math.abs(v), f = n => n.toLocaleString('en-US', { maximumFractionDigits: 1 }); return a >= 1e6 ? `${f(v / 1e6)} ${T.m}` : a >= 1e3 ? `${f(v / 1e3)} ${T.k}` : f(v); }
 const wStart = at => { const d = new Date(at); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 1) % 7); return d.getTime(); }; // weeks start on Saturday
 
+/** Money split for a KPI card: the big number alone, and the small unit («مليون جنيه»). */
+export function moneyParts(v) { const T = ST(), a = Math.abs(v), f = n => n.toLocaleString('en-US', { maximumFractionDigits: 1 }); return a >= 1e6 ? [f(v / 1e6), T.m] : a >= 1e3 ? [f(v / 1e3), T.k] : [f(v), '']; }
 /** KPI numbers for the cards. */
 export function kpiData(c) {
   const T = ST(), sold = c.ev.sold, opened = c.shares.filter(x => x.opens > 0).length;
-  return [[T.salesV, money(sold.reduce((n, e) => n + e.price, 0)), T.egp, sold.reduce((n, e) => n + e.price, 0)], [T.soldU, String(sold.length), ''], [T.quotes, String(c.shares.length), ''], [T.opened, String(opened), '']];
+  return [[T.salesV, ...(([n, sc]) => [n, (sc + ' ' + T.egp).trim()])(moneyParts(sold.reduce((n, e) => n + e.price, 0))), sold.reduce((n, e) => n + e.price, 0)], [T.soldU, String(sold.length), ''], [T.quotes, String(c.shares.length), ''], [T.opened, String(opened), '']];
 }
 /** Sales value per employee (descending). */
 export function teamRows(c) {

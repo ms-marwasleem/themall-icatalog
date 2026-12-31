@@ -1,5 +1,5 @@
 import { h, pwWrap } from './dom.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import { latinDigits } from '../core/text.js';
 /** Small modal dialogs: confirm (ok/cancel), notice (ok only) and choice (list of options). Tap outside = cancel. */
 function open(body, onClose) {
@@ -7,6 +7,8 @@ function open(body, onClose) {
   function close() { bg.remove(); onClose?.(); }
   document.body.append(bg); return close;
 }
+/** modal(body, onClose): opens a custom dialog (same shell as the others); returns close(). */
+export const modal = open;
 export function notice(title, msg) {
   const T = t(); let close;
   close = open([h('h3', {}, title), msg ? h('p', {}, msg) : null, h('div.btn-row', {}, h('button.btn.primary', { onclick: () => close() }, T.ok))]);
@@ -50,7 +52,7 @@ export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } 
   });
   const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(latinDigits(el.value).replace(',', '.')) : el.value]; }));
   const submit = () => { const r = onSubmit(read()); if (typeof r === 'string' && r) { errBox.textContent = r; errBox.hidden = false; } else close(); };
-  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg.form', {}, h('h3', {}, title), note ? h('p', {}, note) : null, rows, errBox,
+  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg.form', {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), h('h3', {}, title), note ? h('p', {}, note) : null, rows, errBox,
     h('div.btn-row', {}, h('button.btn', { onclick: () => close() }, cancelLabel || T.cancel), onSubmit ? h('button.btn.primary', { onclick: submit }, okLabel || T.confirm) : null)));
   close = () => bg.remove(); document.body.append(bg);
   const first = bg.querySelector('input.numin,textarea'); if (first && !fields.some(f => f.noFocus)) setTimeout(() => first.focus(), 30);
@@ -64,3 +66,6 @@ export function ask(title, msg, okLabel) {
   return new Promise(res => { let done = false, close; const fin = v => { if (!done) { done = true; res(v); } };
     close = open([h('h3', {}, title), h('p', {}, msg), h('div.btn-row', {}, h('button.btn', { onclick: () => close() }, T.cancel), h('button.btn.primary', { onclick: () => { fin(true); close(); } }, okLabel || T.confirm))], () => fin(false)); });
 }
+
+/** The ONE «are you sure you want to delete?» pop-up: every deletion in the project goes through it (or through `ask` with a message that ends with this question). */
+export const askDelete = what => { const en = getLang() === 'en'; return ask(en ? 'Confirm delete' : 'تأكيد الحذف', [what, en ? 'Are you sure you want to delete?' : 'هل أنت متأكد من الحذف؟'].filter(Boolean).join(' '), en ? 'Delete' : 'حذف'); };

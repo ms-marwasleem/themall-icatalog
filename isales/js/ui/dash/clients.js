@@ -1,29 +1,34 @@
 import { h } from '../dom.js';
 import { frame, tipBox } from './layout.js';
+import { actionMenu } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
-import { db, isAdmin, userById, logClient } from '../../data/db.js';
+import { db, isAdmin, userById, logClient, saveQuoteTpl, saveWaTemplates } from '../../data/db.js';
+import { openQuote } from './quoteview.js';
+import { DEFAULT_QUOTE } from '../../core/templates.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
 import { dt, errMsg } from './dt.js';
 import { listShares } from '../../sync.js';
 import { X } from './strings.js';
+import { N } from './strings2.js';
 import { dtable, penCell } from './table.js';
 import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
 import { multiCell, confirmChange } from './phonecell.js';
 import { v } from '../palette.js';
-import { formDlg, ask, notice, toast } from '../dialog.js';
+import { formDlg, ask, notice, toast, askDelete } from '../dialog.js';
 import { whatsappUrl, phoneValid, emailValid, phoneKey } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
 import { readTable } from '../xlsxRead.js';
 import { taskDlg } from './tasks.js';
 import { waList } from '../../core/templates.js';
-import { takePreset } from './dashnav.js';
+import { takePreset, onTabReset } from './dashnav.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
 let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+onTabReset(() => { fView = 'list'; fTag = ''; fTemp = ''; fTab = 'list'; fStatus = ''; fKind = ''; fEmp = ''; fOverdue = false; fUnit = ''; });
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const stColor = k => ({ reserved: v('viz-gold'), sold: v('viz-red'), available: v('viz-green') }[k] || v('viz-grey'));
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
@@ -63,7 +68,7 @@ export function clientsPage({ user }) {
       h('div.cc-head', {}, h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, c.origin === 'catalog' ? 'iCATALOG' : C.viaStaff), sourceName(c.source) ? h('span.pill.sm', {}, sourceName(c.source)) : null),
       row(C.phone, (c.phones || [c.phone]).filter(Boolean).join('، ')), row(C.email, (c.emails || [c.email]).filter(Boolean).join('، ')), row(C.meet, C.meetT[c.meeting || '']), row(C.staffCol, (c.staff || []).map(nm).join('، ')),
       h('h5', {}, C.interest), h('div.uchips', {}, ...(codes.length ? codes.map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])),
-      h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('a.pill.sm', { href: '/s/' + sh.id + '?view=1', target: '_blank', rel: 'noopener' }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
+      h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('button.pill.sm', { onclick: () => openQuote(sh.id) }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
       h('h5', {}, C.timeline), h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)])));
   };
   /** "Employee" column: one name, or "more than one employee" with an arrow that opens, under the row, every employee with the dates of what he did. */
@@ -75,7 +80,7 @@ export function clientsPage({ user }) {
       box.replaceChildren(...[...by].map(([name, list]) => h('div.stf', {}, h('b', {}, name + ' · ' + C.stfN(list.length)), ...list.map(i => h('small', {}, h('bdi', {}, fmtDate(i.at, true)), ' — ' + i.text))))); });
     return h('div.stf-cell', {}, h('button.stf-btn' + (on ? '.on' : ''), { type: 'button', 'aria-expanded': String(on), onclick: () => { on ? openStaff.delete(c.id) : openStaff.add(c.id); draw(); } }, C.moreStaff, h('i', {}, '▾')), on ? box : null); };
   const sourcesDlg = () => { let list = (db.project.clientSources || []).map(s => ({ ...s }));
-    const box = h('div.srcs'), paint = () => box.replaceChildren(...list.map((s, i) => h('div.srow', {}, h('input.numin.sm', { value: s.ar, placeholder: C.source + ' (ar)', onchange: e => { s.ar = e.target.value; } }), h('input.numin.sm', { value: s.en, dir: 'ltr', placeholder: 'English', onchange: e => { s.en = e.target.value; } }), h('button.pill.sm.danger', { onclick: () => { list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 's' + Math.random().toString(36).slice(2, 7), ar: '', en: '' }); paint(); } }, '+ ' + C.srcAdd)); paint();
+    const box = h('div.srcs'), paint = () => box.replaceChildren(...list.map((s, i) => h('div.srow', {}, h('input.numin.sm', { value: s.ar, placeholder: C.source + ' (ar)', onchange: e => { s.ar = e.target.value; } }), h('input.numin.sm', { value: s.en, dir: 'ltr', placeholder: 'English', onchange: e => { s.en = e.target.value; } }), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 's' + Math.random().toString(36).slice(2, 7), ar: '', en: '' }); paint(); } }, '+ ' + C.srcAdd)); paint();
     formDlg(C.sources, [{ key: 'x', type: 'info', label: '', value: box }], () => { import('../../data/db.js').then(m => { const r = m.saveClientSources(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.srcIntro }); };
   const rulesDlg = () => { const R = db.project.clientRequired || {}, K = ['name', 'phone', 'source', 'meeting'], L = { name: C.name, phone: C.phone, source: C.source, meeting: C.meet };
     formDlg(C.rules, [{ key: 'req', type: 'checks', label: C.rulesReq, options: K.map(k => ({ value: k, label: L[k] })), value: K.filter(k => R[k]) }], v => { import('../../data/db.js').then(m => { const r = m.saveClientRules(user, v.req); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.rulesIntro }); };
@@ -106,8 +111,12 @@ export function clientsPage({ user }) {
     formDlg(R.wa, [{ key: 'a', type: 'info', label: R.waPick, value: sel }, { key: 'b', type: 'info', label: R.waPreview, value: ta }], () => { const txt = ta.value.trim(); if (!txt) return D.errors.nameEmpty; window.open(whatsappUrl(c.phone, txt), '_blank', 'noopener');
       write_wa(c, list.find(x => x.id === sel.value)?.name || ''); }, { okLabel: R.waSend, noFocus: true }); };
   const write_wa = (c, name) => { import('../../sync.js').then(m => m.api(`/client/${c.id}/wa`, { name })).then(() => { logClient(user, 'client.wa', c.name || c.phone, { tpl: name }); refresh(); }); };
-  const tplDlg = () => { let list = (db.project.waTemplates || []).map(x => ({ ...x })); const box = h('div.srcs.tpls'), paint = () => box.replaceChildren(...list.map((x, i) => h('div.trow2', {}, h('input.numin.sm', { value: x.name, placeholder: R.waName, onchange: e => { x.name = e.target.value; } }), h('textarea.numin.ta', { placeholder: R.waText, onchange: e => { x.text = e.target.value; } }, x.text), h('button.pill.sm.danger', { onclick: () => { list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 'w' + Math.random().toString(36).slice(2, 7), name: '', text: '' }); paint(); } }, '+ ' + R.waAdd)); paint();
-    formDlg(R.waEdit, [{ key: 'x', type: 'info', label: '', value: box }], () => { const m = import('../../data/db.js').then(m => { const r = m.saveWaTemplates(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: R.waIntro + ' ' + R.waVars }); };
+  const tplDlg = () => { let list = (db.project.waTemplates || []).map(x => ({ ...x }));
+    /* 1) the message sent together with the quote (WhatsApp + e-mail), always first and not deletable; the follow-ups come after it in the order of the client's journey */
+    const Tq = N().tp, qt = {}, qbox = h('div.qtpl', {}, h('h4.qtitle', {}, '1 · ' + R.quoteStep), h('div.sub.dim', {}, Tq.quoteVars),
+      ...['wa', 'mail'].map(k => h('div.qk', {}, h('b', {}, k === 'wa' ? Tq.quoteWa : Tq.quoteMail), ...['ar', 'en'].map(l => h('label.f', {}, h('span', {}, Tq.lang[l]), (qt[k + l] = h('textarea.numin.ta', { rows: 5, dir: l === 'ar' ? 'rtl' : 'ltr', placeholder: DEFAULT_QUOTE[l] }, db.project.quoteTpl?.[k]?.[l] || '')))))),
+      h('h4.qtitle', {}, R.followStep)); const box = h('div.srcs.tpls'), paint = () => box.replaceChildren(...list.map((x, i) => h('div.trow2', {}, h('input.numin.sm', { value: x.name, placeholder: R.waName, onchange: e => { x.name = e.target.value; } }), h('textarea.numin.ta', { placeholder: R.waText, onchange: e => { x.text = e.target.value; } }, x.text), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 'w' + Math.random().toString(36).slice(2, 7), name: '', text: '' }); paint(); } }, '+ ' + R.waAdd)); paint();
+    formDlg(R.waEdit, [{ key: 'q', type: 'info', label: '', value: qbox }, { key: 'x', type: 'info', label: '', value: box }], () => { for (const k of ['wa', 'mail']) { const r = saveQuoteTpl(user, k, { ar: qt[k + 'ar'].value, en: qt[k + 'en'].value }); if (r.err) return errMsg(r.err); } const r = saveWaTemplates(user, list); if (r.err) return errMsg(r.err); toast(C.saved); }, { okLabel: D.save, note: R.waIntro + ' ' + R.waVars }); };
   /** Import clients from an Excel / CSV file: pick the file, match its columns, the server merges duplicates by number / e-mail. */
   const importDlg = () => { const box = h('div.imp', {}), maps = {}; let table = null, fileRows = [];
     const KEYS = ['name', 'phone', 'email', 'source', 'notes', 'tags', 'status'], RE = { status: /(مرحله|حاله|status|stage)/, name: /(اسم|name|عميل|client)/, phone: /(هاتف|تليفون|موبايل|جوال|محمول|رقم|phone|mobile|tel|cell)/, email: /(بريد|ايميل|email|mail)/, source: /(مصدر|source)/, notes: /(ملاحظ|note|تعليق|comment)/, tags: /(وسم|وسوم|اوسم|تصنيف|tag|label)/ };
@@ -166,15 +175,19 @@ export function clientsPage({ user }) {
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
     const mine = ranged(), moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
-    const chips = h('div.chips', {}, h('button.pill.sm' + (!fStatus && !fKind ? '.on' : ''), { onclick: () => { fStatus = ''; fKind = ''; draw(); } }, C.all + ' ' + mine.length),
-      h('button.pill.sm' + (fKind === 'lead' ? '.on' : ''), { onclick: () => { fKind = fKind === 'lead' ? '' : 'lead'; fStatus = ''; draw(); } }, R.kLead + ' ' + mine.filter(c => LEAD.includes(c.status)).length),
-      h('button.pill.sm' + (fKind === 'opp' ? '.on' : ''), { onclick: () => { fKind = fKind === 'opp' ? '' : 'opp'; fStatus = ''; draw(); } }, R.kOpp + ' ' + mine.filter(c => OPP.includes(c.status)).length),
-      ...STATUSES.map(k => h('button.pill.sm.stp' + (fStatus === k ? '.on' : ''), { style: { '--sc': STATUS_COLOR[k] }, onclick: () => { fStatus = fStatus === k ? '' : k; fKind = ''; draw(); } }, h('i'), C.st[k] + ' ' + cnt(k))),
+    /* one compact filter row: stage (with the all / prospects / actual groups), temperature, tag, employee */
+    const stageVal = fStatus ? 's:' + fStatus : fKind ? 'k:' + fKind : '', stageSel = h('select.dsel.sm', { 'aria-label': R.stageFilter, onchange: e => { const [t, k] = e.target.value.split(':'); fStatus = t === 's' ? k : ''; fKind = t === 'k' ? k : ''; draw(); } },
+      h('option', { value: '', selected: !stageVal }, C.all + ' ' + mine.length),
+      h('option', { value: 'k:lead', selected: stageVal === 'k:lead' }, R.kLead + ' ' + mine.filter(c => LEAD.includes(c.status)).length),
+      h('option', { value: 'k:opp', selected: stageVal === 'k:opp' }, R.kOpp + ' ' + mine.filter(c => OPP.includes(c.status)).length),
+      ...STATUSES.map(k => h('option', { value: 's:' + k, selected: stageVal === 's:' + k }, '— ' + C.st[k] + ' ' + cnt(k)))),
+      chips = h('div.chips.fsel', {}, stageSel,
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
-    const sIn = h('input.numin.dt-s', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });
-    const bar = h('div.dt-bar.cbar', {}, sIn, h('div.vtoggle', {}, h('button.pill.sm' + (fView === 'list' ? '.on' : ''), { onclick: () => { fView = 'list'; draw(); } }, R.viewList), h('button.pill.sm' + (fView === 'board' ? '.on' : ''), { onclick: () => { fView = 'board'; draw(); } }, R.viewBoard)), h('div.acts', {}, store.more ? h('button.btn.sm', { onclick: async e => { e.target.disabled = true; await loadOlder(); CS.range = 'all'; draw(); } }, C.loadOlder) : null, perm(user, 'exportData') ? h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export) : null, perm(user, 'importClients') ? h('button.btn.sm', { onclick: importDlg }, R.import) : null, isAdmin(user) ? h('button.btn.sm', { onclick: tplDlg }, R.waEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add)));
+    const sIn = h('input.numin.dsearch', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });
+    const bar = h('div.dt-bar.cbar', {}, h('div.vtoggle', {}, h('button.pill.sm' + (fView === 'list' ? '.on' : ''), { onclick: () => { fView = 'list'; draw(); } }, R.viewList), h('button.pill.sm' + (fView === 'board' ? '.on' : ''), { onclick: () => { fView = 'board'; draw(); } }, R.viewBoard)), h('div.acts', {}, store.more ? h('button.btn.sm', { onclick: async e => { e.target.disabled = true; await loadOlder(); CS.range = 'all'; draw(); } }, C.loadOlder) : null));
+    const menu = actionMenu(C.actions, [perm(user, 'exportData') && { label: C.export, onclick: () => exportXlsx(visible()) }, perm(user, 'importClients') && { label: R.import, onclick: importDlg }, isAdmin(user) && { label: R.waEdit, onclick: tplDlg }, isAdmin(user) && { label: C.srcEdit, onclick: sourcesDlg }, isAdmin(user) && { label: C.rules, onclick: rulesDlg }]), addB = h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, C.overdue(late.length)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
@@ -184,8 +197,8 @@ export function clientsPage({ user }) {
     const trange = periodFilter(CS, draw);
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
-    const listPane = [chips, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...frame(D.tabs.clients, [bar, trange, tabs].filter(Boolean), [charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro));
+    const listPane = [chips, bar, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
+    root.replaceChildren(...frame(D.tabs.clients, [trange, tabs].filter(Boolean), [fTab === 'stats' ? charts : null, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro + (fView === 'board' ? ' ' + R.boardHint : ''), [sIn, addB, menu]));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
@@ -199,7 +212,7 @@ export function clientsPage({ user }) {
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
         ondrop: e => { e.preventDefault(); col.classList.remove('over'); const c = store.list.find(x => x.id === e.dataTransfer.getData('text/plain')); if (c && canEdit(c)) changeStatus(c, k); } },
         h('div.khead', {}, h('i'), h('b', {}, C.st[k]), h('span.dim', {}, String(list.length))), h('div.kbody', {}, ...(list.length ? list.slice(0, MAXCARD).map(card) : [h('div.sub.dim', {}, R.noCards)]), list.length > MAXCARD ? h('div.sub.dim', {}, '+' + (list.length - MAXCARD)) : null)); return col; });
-    return h('div.kboard-wrap', {}, tipBox(R.boardHint), h('div.kboard', {}, ...cols));
+    return h('div.kboard-wrap', {}, h('div.kboard', {}, ...cols));
   }
   /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */
   function unitCard(code) {

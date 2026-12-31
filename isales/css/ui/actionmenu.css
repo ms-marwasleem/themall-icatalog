@@ -1,0 +1,56 @@
+/* Action menu: one button that opens a list of secondary actions (js/ui/dash/actionmenu.js) */
+.amenu {
+  position:relative;
+  flex:none;
+}
+.amenu-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:.8rem;
+}
+.amenu-car {
+  width:.7rem;
+  height:.7rem;
+  border-right:2px solid currentColor;
+  border-bottom:2px solid currentColor;
+  transform:translateY(-.15rem) rotate(45deg);
+  transition:transform .2s ease;
+}
+.amenu.open .amenu-car {
+  transform:translateY(.15rem) rotate(225deg);
+}
+.amenu-pop {
+  position:absolute;
+  inset-block-start:calc(100% + .6rem);
+  inset-inline-end:0;
+  z-index:30;
+  min-width:max(20rem,170px);
+  display:none;
+  flex-direction:column;
+  padding:.5rem;
+  border-radius:var(--card-r);
+  border:1px solid var(--panel-border);
+  background:var(--panel-solid);
+  box-shadow:var(--menu-shadow);
+}
+.amenu.open .amenu-pop {
+  display:flex;
+}
+.amenu-it {
+  min-height:var(--ctl-h);
+  padding:0 1.2rem;
+  border:0;
+  border-radius:calc(var(--card-r) / 2);
+  background:transparent;
+  color:var(--text);
+  font:inherit;
+  font-size:var(--fs-b);
+  text-align:start;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.amenu-it:hover, .amenu-it:focus-visible {
+  background:rgba(var(--gold-rgb),.14);
+  color:var(--gold);
+  outline:0;
+}
