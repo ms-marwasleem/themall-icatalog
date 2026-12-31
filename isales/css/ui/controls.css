@@ -269,3 +269,21 @@ input[type=range]::-moz-range-thumb {
 .chips.fsel .dsel {
   flex:0 0 auto;
 }
+
+/* chip bar: a choice that only filters the content under it (floors, stages, modes). One row, scrolls sideways when long, starts at the reading edge. */
+.chips.chipbar {
+  flex-wrap:nowrap;
+  overflow-x:auto;
+  overflow-y:hidden;
+  justify-content:flex-start;
+  scrollbar-width:none;
+  touch-action:pan-x pan-y;
+  padding-bottom:.2rem;
+  margin-bottom:.8rem;
+}
+.chips.chipbar::-webkit-scrollbar {
+  display:none;
+}
+.chips.chipbar > .pill {
+  flex:none;
+}

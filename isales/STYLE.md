@@ -109,3 +109,11 @@ Only the arrangement of elements may change with the orientation (layout rules k
 ## Back / close returns to the same point
 
 Anything the user opens from the dashboard or the tool and can leave again (a quote preview, a client timeline, a dialog) opens as a pop-up over the page, with the shared ✕ (`.dlg-x`) and tap-outside to close, so closing leaves the page exactly as it was (tab, scroll, filters, open card). Never open such a view with a link to a new page: in the installed app its back button lands on the start screen. The quote preview uses `dash/quoteview.js` (iframe of `/s/<id>?view=1&embed=1`; the public client page itself is unchanged).
+
+## Chips versus tabs
+
+Tabs (underlined, `.adm-tabs / .inner-tabs / .ctabs`) are for sections of a page. A choice that only filters the same content (floors, launch phases, modes) is a chip bar: `div.chips.chipbar` with `button.pill.sm(.on)`: one row, scrolls sideways when long, starts at the reading edge (controls.css).
+
+## Money in the dashboard
+
+Cards show the number big and the scale + currency small (`moneyParts` in dash/salescharts.js). The currency word is short and without the country («جنيه», «ريال», «درهم»), from one place (`curWord`).
