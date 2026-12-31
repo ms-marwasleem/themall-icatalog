@@ -4,7 +4,7 @@ import { db, saveMaintenance, savePlan, deletePlan, movePlan, setDefaultPlan, is
 import { dt, errMsg } from './dt.js';
 import { toggle } from './toggle.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
-import { formDlg, ask, toast } from '../dialog.js';
+import { formDlg, ask, toast, askDelete } from '../dialog.js';
 import { payCount } from '../../core/plan.js';
 import { getLang } from '../../i18n.js';
 
@@ -22,7 +22,7 @@ export function plansPage({ user, redraw }) {
     (x.type || 'pct') === 'pct' ? numIn(x.pct, v => save(p, c => c.payments[i].pct = v), { w: '7rem', suffix: P.payPct }) : numIn(x.amt, v => save(p, c => c.payments[i].amt = v), { w: '10rem', suffix: db.project.currency[getLang()] }),
     x.mode === 'once' ? txtIn(x.due || '', v => save(p, c => c.payments[i].due = v.trim()), { w: '24rem', ph: `${P.due} ${P.duePh}` }) : null,
     x.mode === 'every' ? [selIn(x.every || 'yearly', PAYF.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.payments[i].every = v); redraw(); return r; }), h('small.dim', {}, P.autoTimes(payCount(x, p)))] : null,
-    h('button.pill.sm.danger', { onclick: () => { const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }, '✕'));
+    h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(x.name)) return; const r = save(p, c => c.payments.splice(i, 1)); done(r); redraw(); } }, '✕'));
   const card = (p, i, list) => {
     const isDef = db.project.defaultPlanId === p.id, restPct = p.kind === 'cash' ? 0 : Math.round((100 - p.down - planPayTotalPct(p)) * 100) / 100;
     return h('div.plcard' + (isDef ? '.on' : ''), {},

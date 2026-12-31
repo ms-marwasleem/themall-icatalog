@@ -4,7 +4,7 @@
 import { units as seedUnits } from './themall.units.js';
 import { project as seedProject, users as seedUsers } from './themall.project.js';
 import { payCount, PAY_FREQS } from '../core/plan.js';
-import { effPerms, rankOf, outranks, jobPerms, grantsAbove, levelRole, GM_ID, TITLE_LEVELS, PERM_KEYS } from '../core/permissions.js';
+import { jobsState, effPerms, rankOf, outranks, jobPerms, grantsAbove, levelRole, GM_ID, TITLE_LEVELS, PERM_KEYS } from '../core/permissions.js';
 
 const KEY = 'isales.db.v2';
 const subs = new Set();
@@ -89,6 +89,7 @@ function apply(doc) {
   fill(db.users, next);
   for (const k of ['audit', 'discounts', 'conflicts']) fill(db[k], doc[k]);
   fill(db.titles, doc.titles || []);
+  jobsState.hidden = db.project.hiddenJobs || [];
   fill(db.resets, doc.resets); fill(db.pendingEmail, doc.pendingEmail);
 }
 function read() {
@@ -273,8 +274,15 @@ export function updateTitle(actor, id, patch) {
 }
 export function deleteTitle(actor, id) {
   if (!isAdmin(actor)) return err('denied'); const t = db.titles.find(x => x.id === id); if (!t) return err('nf');
-  if (db.users.some(u => u.title === id)) return err('titleInUse');
+  for (const u of db.users) if (u.title === id) delete u.title; // the people stay (role and permissions unchanged), only the job title goes
   db.titles.splice(db.titles.indexOf(t), 1); log(actor, 'title.delete', t.name); commit(); return ok();
+}
+/** Delete a built-in job (general manager, sales manager, sales rep; never «admin»): it is hidden from the lists and removed from the accounts that carry it. Role and permissions of those accounts stay as they are. */
+export function deleteBuiltinJob(actor, key) {
+  if (!isAdmin(actor)) return err('denied'); if (!['gm', 'manager', 'rep'].includes(key)) return err('badTitle');
+  const hid = db.project.hiddenJobs ||= []; if (!hid.includes(key)) hid.push(key); jobsState.hidden = hid;
+  if (key === 'gm') for (const u of db.users) if (u.title === 'gm') delete u.title;
+  log(actor, 'title.delete', key); commit(); return ok();
 }
 
 /* ---------------- units ---------------- */

@@ -34,12 +34,14 @@ export const rankOf = (u, titles = []) => { if (u?.superAdmin === true) return 5
 /** May `actor` add or edit an account of this role / title? Never the actor's own level or above. */
 export const outranks = (actor, target, titles = []) => rankOf(actor, titles) > rankOf(target, titles);
 /** The jobs `actor` may give, highest first: [{ id, role, title, rank, name? }]. «admin» is offered to the hidden super admin only, the general manager only while the post is empty. */
+/** Built-in jobs (gm / manager / rep) the project admin has deleted: not offered any more, and shown as «no job title» on the accounts that still have that base role. Set by db.js. */
+export const jobsState = { hidden: [] };
 export function jobChoices(actor, titles = [], users = []) {
   const ar = rankOf(actor, titles), all = [
     { id: 'admin', role: 'admin', rank: RANK.admin }, { id: GM_ID, role: 'manager', title: GM_ID, rank: GM },
     ...titles.map(t => ({ id: t.id, role: levelRole(t.level), title: t.id, rank: LEVEL[t.level], name: t.name })),
     { id: 'manager', role: 'manager', rank: RANK.manager }, { id: 'rep', role: 'rep', rank: RANK.rep }];
-  return all.filter(j => j.rank < ar && !(j.id === GM_ID && users.some(u => u.title === GM_ID))).sort((a, b) => b.rank - a.rank);
+  return all.filter(j => j.rank < ar && !jobsState.hidden.includes(j.id) && !(j.id === GM_ID && users.some(u => u.title === GM_ID))).sort((a, b) => b.rank - a.rank);
 }
 /** Does `eff` give anything that the actor lacks and `old` did not already have? Only the project admin may give everything. */
 export function grantsAbove(actor, old, eff) {

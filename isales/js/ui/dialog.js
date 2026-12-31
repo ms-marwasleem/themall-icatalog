@@ -1,5 +1,5 @@
 import { h, pwWrap } from './dom.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import { latinDigits } from '../core/text.js';
 /** Small modal dialogs: confirm (ok/cancel), notice (ok only) and choice (list of options). Tap outside = cancel. */
 function open(body, onClose) {
@@ -66,3 +66,6 @@ export function ask(title, msg, okLabel) {
   return new Promise(res => { let done = false, close; const fin = v => { if (!done) { done = true; res(v); } };
     close = open([h('h3', {}, title), h('p', {}, msg), h('div.btn-row', {}, h('button.btn', { onclick: () => close() }, T.cancel), h('button.btn.primary', { onclick: () => { fin(true); close(); } }, okLabel || T.confirm))], () => fin(false)); });
 }
+
+/** The ONE «are you sure you want to delete?» pop-up: every deletion in the project goes through it (or through `ask` with a message that ends with this question). */
+export const askDelete = what => { const en = getLang() === 'en'; return ask(en ? 'Confirm delete' : 'تأكيد الحذف', [what, en ? 'Are you sure you want to delete?' : 'هل أنت متأكد من الحذف؟'].filter(Boolean).join(' '), en ? 'Delete' : 'حذف'); };
