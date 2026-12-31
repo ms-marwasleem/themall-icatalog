@@ -31,7 +31,7 @@ export function plansPage({ user, redraw }) {
         h('button.pill.sm', { disabled: i === 0, onclick: () => { movePlan(user, p.id, -1); } }, '▲'), h('button.pill.sm', { disabled: i === list.length - 1, onclick: () => { movePlan(user, p.id, 1); } }, '▼'),
         admin && !isDef ? h('button.pill.sm', { onclick: () => { setDefaultPlan(user, p.id); toast(D.saved); } }, P.makeDef) : null,
         h('button.pill.sm.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg, D.delete)) return; const r = deletePlan(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, D.delete))),
-      p.kind === 'cash' ? h('div.estate', {}, h('span.sub', {}, P.cashNote), goLink('ppm'))
+      p.kind === 'cash' ? h('div.estate', {}, h('span.sub', {}, P.cashNote))
         : h('div.plbody', {}, fld(P.years, numIn(p.years, v => save(p, c => c.years = Math.round(v)))), fld(P.down, numIn(p.down, v => save(p, c => c.down = v), { suffix: '%' })),
           fld(P.freq, selIn(p.freq, FREQ.map(f => [f, P.freqs[f]]), v => { const r = save(p, c => c.freq = v); redraw(); return r; }))),
       p.kind === 'cash' ? null : h('div.pays', {}, h('div.sub', {}, `${P.payments} · ${P.restPct(restPct)}`), p.freq === 'none' && Math.abs(restPct) > 0.01 ? h('div.warnline', {}, D.errors.plan100exact) : null,
