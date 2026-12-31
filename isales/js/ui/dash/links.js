@@ -1,3 +1,4 @@
+import { openQuote } from './quoteview.js';
 import { h } from '../dom.js';
 import { frame } from './layout.js';
 import { perm } from '../../core/permissions.js';
@@ -38,7 +39,7 @@ export function linksPage({ user }) {
       { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: '17rem', ftext: s => s.cphone || '', render: s => phoneCell(s.cphone, false, () => false) },
       { key: 'meet', label: S.meet, type: 'ro', get: s => s.meet ? C.meetT[s.meet] : '', w: '10rem' },
       { key: 'codes', label: S.unitsCol, type: 'ro', get: s => s.codes.map(k => k + (db.units[k] ? ' (' + t().fst[db.units[k].status] + ')' : '')).join(' · '), w: '26rem' },
-      { key: 'view', label: S.view, type: 'node', nofilter: true, w: '9rem', render: s => h('a.pill.sm', { href: '/s/' + s.id + '?view=1', target: '_blank', rel: 'noopener' }, S.view) }, { key: 'ch', label: S.ch, type: 'ro', get: s => S.chs[s.ch || ''], w: '11rem' },
+      { key: 'view', label: S.view, type: 'node', nofilter: true, w: '9rem', render: s => h('button.pill.sm', { onclick: () => openQuote(s.id) }, S.view) }, { key: 'ch', label: S.ch, type: 'ro', get: s => S.chs[s.ch || ''], w: '11rem' },
       { key: 'st', label: S.state, type: 'ro', fopts: () => [{ value: '1', label: '✓ ' + S.open }, { value: '0', label: S.no }], fval: s => s.opens ? '1' : '0', get: s => s.opens ? '✓ ' + S.open : S.no, sort: s => s.opens, w: '10rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' },
       { key: 'first_open', label: S.first, type: 'ro', get: s => fmtDate(s.first_open, true), sort: s => s.first_open || 0, w: '16rem' }, { key: 'last_open', label: S.last, type: 'ro', get: s => fmtDate(s.last_open, true), sort: s => s.last_open || 0, w: '16rem' }];
     const onEdit = async (s, col, v) => {

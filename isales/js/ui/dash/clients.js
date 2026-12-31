@@ -3,6 +3,7 @@ import { frame, tipBox } from './layout.js';
 import { actionMenu } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, logClient, saveQuoteTpl, saveWaTemplates } from '../../data/db.js';
+import { openQuote } from './quoteview.js';
 import { DEFAULT_QUOTE } from '../../core/templates.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
@@ -67,7 +68,7 @@ export function clientsPage({ user }) {
       h('div.cc-head', {}, h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, c.origin === 'catalog' ? 'iCATALOG' : C.viaStaff), sourceName(c.source) ? h('span.pill.sm', {}, sourceName(c.source)) : null),
       row(C.phone, (c.phones || [c.phone]).filter(Boolean).join('، ')), row(C.email, (c.emails || [c.email]).filter(Boolean).join('، ')), row(C.meet, C.meetT[c.meeting || '']), row(C.staffCol, (c.staff || []).map(nm).join('، ')),
       h('h5', {}, C.interest), h('div.uchips', {}, ...(codes.length ? codes.map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])),
-      h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('a.pill.sm', { href: '/s/' + sh.id + '?view=1', target: '_blank', rel: 'noopener' }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
+      h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('button.pill.sm', { onclick: () => openQuote(sh.id) }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
       h('h5', {}, C.timeline), h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)])));
   };
   /** "Employee" column: one name, or "more than one employee" with an arrow that opens, under the row, every employee with the dates of what he did. */

@@ -105,3 +105,7 @@ Text (`--fs-s/b/h`), controls (`--ctl-h`, `--pill-h`, `--btn-h`) and the `--fz-N
 
 A phone therefore keeps the same font, button, chip and field sizes in portrait and in landscape, and so does a tablet.
 Only the arrangement of elements may change with the orientation (layout rules keep using `orientation`); never size a font or a control per orientation.
+
+## Back / close returns to the same point
+
+Anything the user opens from the dashboard or the tool and can leave again (a quote preview, a client timeline, a dialog) opens as a pop-up over the page, with the shared ✕ (`.dlg-x`) and tap-outside to close, so closing leaves the page exactly as it was (tab, scroll, filters, open card). Never open such a view with a link to a new page: in the installed app its back button lands on the start screen. The quote preview uses `dash/quoteview.js` (iframe of `/s/<id>?view=1&embed=1`; the public client page itself is unchanged).
