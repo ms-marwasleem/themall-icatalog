@@ -41,9 +41,10 @@ export function multiCell({ kind, id, main, extras, editable, open, adding, redr
   const line = (v, save, fresh) => h('div.pcell', {}, field(v, save, fresh), ...(ph ? [flagIcon(v, 'phone', 1, 'tel:' + v, C.call, ''), flagIcon(v, 'whatsapp', 2, whatsappUrl(v || ''), C.wa, '.wa')] : [ic('mail', 'mailto:' + v, C.email, '', !!v)]));
   const isOpen = open.has(id) || adding.has(id), more = extras.length > 0;
   const upd = async (i, x) => { const list = extras.slice(); if (x) list[i] = x; else list.splice(i, 1); const r = await saveExtras(list); if (r !== false) redraw(); return r; };
-  const head = h('div.mline', {}, line(main, saveMain),
-    more ? h('button.stf-btn' + (isOpen ? '.on' : ''), { type: 'button', 'aria-expanded': String(isOpen), title: C.moreStaff, onclick: () => { open.has(id) ? open.delete(id) : open.add(id); adding.delete(id); redraw(); } }, String(extras.length), h('i', {}, '▾')) : null,
-    editable && (main || more) ? h('button.stf-btn.plus', { type: 'button', title: ph ? C.phonesX : C.emailsX, 'aria-label': ph ? C.phonesX : C.emailsX, onclick: () => { open.add(id); adding.add(id); redraw(); } }, '+') : null);
+  const tools = [more ? h('button.stf-btn' + (isOpen ? '.on' : ''), { type: 'button', 'aria-expanded': String(isOpen), title: C.moreStaff, onclick: () => { open.has(id) ? open.delete(id) : open.add(id); adding.delete(id); redraw(); } }, String(extras.length), h('i', {}, '▾')) : null,
+    editable && (main || more) ? h('button.stf-btn.plus', { type: 'button', title: ph ? C.phonesX : C.emailsX, 'aria-label': ph ? C.phonesX : C.emailsX, onclick: () => { open.add(id); adding.add(id); redraw(); } }, '+') : null].filter(Boolean);
+  // the arrow / "+" live in a fixed-width slot, so the number and the icons stay in the same place in every row (with or without them)
+  const head = h('div.mline', {}, line(main, saveMain), editable || more ? h('div.mtools', {}, ...tools) : null);
   if (!isOpen) return h('div.mcell', {}, head);
   return h('div.mcell', {}, head, ...extras.map((v, i) => line(v, x => upd(i, x))),
     adding.has(id) ? line('', async x => { if (x === null) return; adding.delete(id); const r = await saveExtras([...extras, x]); redraw(); return r; }, true) : null);

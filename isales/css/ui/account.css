@@ -32,6 +32,13 @@
 }
 .acc-side .row b {
   text-align:end;
+  flex:0 1 auto;
+  min-width:6ch;
+  word-break:normal;
+  overflow-wrap:normal;
+}
+.acc-side .row span {
+  min-width:0;
 }
 .acc-main {
   gap:1.4rem;

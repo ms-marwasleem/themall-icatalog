@@ -219,6 +219,15 @@ table.dt td, table.dt th {
 }
 .pcell {
   min-width:max(24rem,250px);
+  gap:max(1.2rem,10px);
+}
+/* Phone cell: the number (with its pen) takes ALL the free width and starts at the reading edge, the call / WhatsApp icons are pinned at the END, so they sit in the same place in every row whatever the length of the number (wide enough for +20 numbers). */
+.pcell>.pfield {
+  flex:1 1 auto;
+  min-width:max(15rem,150px);
+}
+.pcell>.pfield .pv {
+  width:100%;
 }
 .pcell input {
   min-width:max(12rem,130px);

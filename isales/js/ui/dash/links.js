@@ -1,3 +1,4 @@
+import { unitChips, stColor } from './unitchips.js';
 import { openQuote } from './quoteview.js';
 import { h } from '../dom.js';
 import { frame } from './layout.js';
@@ -29,16 +30,16 @@ export function linksPage({ user }) {
   const all = perm(user, 'viewTeamQuotes'), canEdit = () => true;
   const draw = shares => {
     const [since, until] = bounds(FS);
-    const list = shares.filter(s => s.created >= since && s.created <= until && (!FS.emp || s.uid === FS.emp)), nm = id => userById(id)?.name || '—';
+    const list = shares.filter(s => s.created >= since && s.created <= until), nm = id => userById(id)?.name || '—';
     const ck = s => s.client_id || s.cphone || s.cname || '';
-    const chips = periodFilter(FS, () => draw(cache), { emps: all ? [...new Set(shares.map(s => s.uid))].map(id => ({ id, name: nm(id) })) : null });
+    const chips = periodFilter(FS, () => draw(cache));
     const rows = list;
     const cols = [{ key: 'created', label: S.time, type: 'ro', get: s => fmtDate(s.created, true), sort: s => s.created, w: '16rem' },
-      ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), w: '12rem' }] : []),
+      ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), fopts: () => [...new Set(shares.map(x => x.uid))].map(id => ({ value: id, label: nm(id) })), fval: s => s.uid, w: '12rem' }] : []),
       { key: 'cname', label: S.client, type: 'ro', get: s => s.cname || '', w: '13rem' },
       { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: '17rem', ftext: s => s.cphone || '', render: s => phoneCell(s.cphone, false, () => false) },
       { key: 'meet', label: S.meet, type: 'ro', get: s => s.meet ? C.meetT[s.meet] : '', w: '10rem' },
-      { key: 'codes', label: S.unitsCol, type: 'ro', get: s => s.codes.map(k => k + (db.units[k] ? ' (' + t().fst[db.units[k].status] + ')' : '')).join(' · '), w: '26rem' },
+      { key: 'codes', label: S.unitsCol, type: 'node', ftext: s => s.codes.join(' '), sort: s => s.codes.length, w: '26rem', render: s => unitChips(s.codes, k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + (db.units[k] ? ' (' + t().fst[db.units[k].status] + ')' : ''))) },
       { key: 'view', label: S.view, type: 'node', nofilter: true, w: '9rem', render: s => h('button.pill.sm', { onclick: () => openQuote(s.id) }, S.view) }, { key: 'ch', label: S.ch, type: 'ro', get: s => S.chs[s.ch || ''], w: '11rem' },
       { key: 'st', label: S.state, type: 'ro', fopts: () => [{ value: '1', label: '✓ ' + S.open }, { value: '0', label: S.no }], fval: s => s.opens ? '1' : '0', get: s => s.opens ? '✓ ' + S.open : S.no, sort: s => s.opens, w: '10rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' },
       { key: 'first_open', label: S.first, type: 'ro', get: s => fmtDate(s.first_open, true), sort: s => s.first_open || 0, w: '16rem' }, { key: 'last_open', label: S.last, type: 'ro', get: s => fmtDate(s.last_open, true), sort: s => s.last_open || 0, w: '16rem' }];

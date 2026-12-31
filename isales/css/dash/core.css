@@ -8,15 +8,22 @@
   --d-gap:1.2rem;
 }
 b.dot {
-  display:inline-grid;
-  place-items:center;
-  min-width:2rem;
-  height:2rem;
-  border-radius:1rem;
-  background:var(--st-sold);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  flex:none;
+  width:auto;
+  height:auto;
+  min-width:1.7em;
+  min-height:1.7em;
+  padding:0 .4em;
+  border-radius:1em;
+  background:var(--bad-2);
+  box-shadow:0 0 0 .2rem var(--bad-a25);
   color:var(--white);
   font-size:var(--fs-s);
-  padding:0 .5rem;
+  line-height:1;
   font-weight:400;
 }
 .sub.dim {
@@ -56,6 +63,10 @@ b.dot {
 .warnline {
   font-size:var(--d-b);
   color:var(--danger-text);
+}
+.warnline b.dot, .itip b.dot, .tsec h4 b.dot, .calerts .card2 b.dot {
+  margin-inline-start:.8rem;
+  vertical-align:middle;
 }
 .drow {
   cursor:grab;

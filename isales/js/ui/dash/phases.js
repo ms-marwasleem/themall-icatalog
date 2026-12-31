@@ -23,7 +23,7 @@ export function phasesPage({ user, redraw }) {
       h('div.phhead', {}, h('span.phname', {}, txtIn(ph.name, v => { const r = renamePhase(user, ph.id, v); if (r.err) setTimeout(redraw, 0); return r.err ? r : { msg: P.saved }; }, { w: '16rem' })),
         h('span.fchip.st-' + (ph.open ? 'available' : 'reserved'), {}, ph.open ? P.open : P.closed)),
       h('div.sub', {}, P.units + ': ', h('b', {}, P.unitsN(n)), codes.length ? ' — ' + codes.join('، ') : ''),
-      h('div.acts', {}, h('button.btn.sm' + (ph.open ? '' : '.primary'), { onclick: () => { const r = setPhaseOpen(user, ph.id, !ph.open); done(r.err ? r : { msg: P.saved }); } }, ph.open ? P.closeIt : P.openIt),
+      h('div.acts.end', {}, h('button.btn.sm' + (ph.open ? '' : '.primary'), { onclick: () => { const r = setPhaseOpen(user, ph.id, !ph.open); done(r.err ? r : { msg: P.saved }); } }, ph.open ? P.closeIt : P.openIt),
         h('button.pill', { onclick: () => pickUnits(ph.name, ph.id, codes, c => { const r = setPhaseUnits(user, ph.id, c); if (r.err) return errMsg(r.err); toast(P.saved); }) }, P.pick),
         h('button.pill.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg(ph.name, n), D.delete)) return; const r = deletePhase(user, ph.id); r.err ? toast(errMsg(r.err), true) : toast(P.saved); } }, P.del)));
   });

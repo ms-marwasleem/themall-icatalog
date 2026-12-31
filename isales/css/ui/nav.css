@@ -284,3 +284,20 @@
     font-size:var(--fz-20);
   }
 }
+/* Landscape: the buttons share the free width, never push past it; a long label is cut with an ellipsis instead of running into the icon */
+@media not all and (orientation:portrait) {
+  .nav {
+    grid-auto-columns:minmax(0,1fr);
+    min-width:0;
+  }
+  .nav button {
+    min-width:0;
+    padding-inline:clamp(6px,1rem,16px);
+    overflow:hidden;
+  }
+  .nav button span {
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+}

@@ -1,7 +1,8 @@
 import { currencyWord } from '../../core/currency.js';
+import { alertDot } from './alerts.js';
 import { h } from '../dom.js';
 import { askLinkClient } from './clientLink.js';
-import { db, updateUnit, can, isAdmin, listPriceOf, phaseOf, heldByPhase } from '../../data/db.js';
+import { db, updateUnit, can, isAdmin, unitsIncomplete, listPriceOf, phaseOf, heldByPhase } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { dtable } from './table.js';
 import { formDlg, ask, notice, toast } from '../dialog.js';
@@ -42,5 +43,6 @@ export function unitsPage({ user, redraw }) {
   };
   const tbl = dtable({ cols, rows: () => Object.values(db.units), searchKeys: ['code'], searchPh: U.searchUnits, onEdit, count: U.cnt, initial: takePreset('units') });
   const locBtn = manageLocationsBtn(user, redraw);
-  return h('div.ued', {}, pageHead(D.tabs.units, null, locBtn), tbl);
+  const warn = admin && unitsIncomplete() ? h('div.warnline', {}, getLang() === 'en' ? 'Units missing a position or a price' : 'وحدات ينقصها الموقع أو السعر', alertDot('units', user)) : null;
+  return h('div.ued', {}, pageHead(D.tabs.units, null, locBtn), warn, tbl);
 }

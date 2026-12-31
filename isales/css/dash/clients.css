@@ -273,7 +273,8 @@
   }
 }
 .gs {
-  flex:0 1 26rem;
+  flex:0 1 max(26rem,22rem);
+  min-width:min(100%,210px);
 }
 .cpage>.sech {
   margin:0;
@@ -314,4 +315,54 @@
 }
 .gs:focus-within .gs-ic {
   color:var(--gold);
+}
+.uchips.uone {
+  flex-wrap:nowrap;
+  width:100%;
+  max-width:100%;
+  align-items:center;
+  min-width:0;
+}
+.uchips.uone .uchip {
+  flex:0 1 auto;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.umore {
+  flex:none;
+}
+.umore-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:.3rem;
+  padding:.2rem .8rem;
+  border-radius:1rem;
+  border:1px solid var(--panel-border);
+  background:var(--card);
+  color:var(--text);
+  font:inherit;
+  font-size:var(--d-s);
+  cursor:pointer;
+}
+.umore-pop {
+  position:fixed;
+  z-index:60;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.5rem;
+  padding:.8rem;
+  max-height:30vh;
+  overflow:auto;
+  border-radius:var(--card-r);
+  border:1px solid var(--panel-border);
+  background:var(--panel-solid);
+  box-shadow:var(--menu-shadow);
+}
+.umore-pop[hidden] {
+  display:none;
+}
+.umore-pop .uchip {
+  color:var(--text);
 }

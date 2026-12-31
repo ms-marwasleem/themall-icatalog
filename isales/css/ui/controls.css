@@ -253,20 +253,47 @@ input[type=range]::-moz-range-thumb {
 /* Title-row tools (search, primary action, action menu): one group at the END of the title row */
 .ttools {
   display:flex;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
   align-items:center;
   justify-content:flex-end;
   gap:1rem;
   margin-inline-start:auto;
-  flex:0 0 auto;
+  flex:0 1 auto;
+  min-width:0;
   max-width:100%;
 }
+.ihead:has(>.ttools) {
+  container:ihead / inline-size;
+}
 
-.chips.fsel {
+/* Narrow screens: the search field stays on the title line (it shrinks), the explanation opens right under that line, the buttons come after it at the END */
+@container ihead (max-width:620px) {
+  .ihead>.ttools {
+    display:contents;
+  }
+  .ihead>.ttools>.dsearch {
+    order:1;
+    flex:1 1 8rem;
+    min-width:8rem;
+    margin-inline-start:auto;
+  }
+  .ihead>.itip-body {
+    order:2;
+  }
+  .ihead>.ttools>:not(.dsearch) {
+    order:3;
+    margin-inline-start:auto;
+  }
+  .ihead>.ttools>:not(.dsearch)~:not(.dsearch) {
+    margin-inline-start:0;
+  }
+}
+
+.chips.cfilters {
   gap:.6rem;
   margin-bottom:.6rem;
 }
-.chips.fsel .dsel {
+.chips.cfilters .dsel {
   flex:0 0 auto;
 }
 
