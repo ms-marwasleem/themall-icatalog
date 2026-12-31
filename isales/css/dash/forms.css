@@ -484,6 +484,14 @@ input.dc {
   flex:1;
   min-width:0;
 }
+.mtools {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:.5rem;
+  flex:none;
+  min-width:max(9rem,76px);
+}
 .stf-btn.plus {
   padding:.2rem .9rem;
   font-weight:600;
