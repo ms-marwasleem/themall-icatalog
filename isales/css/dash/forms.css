@@ -318,6 +318,8 @@ a.pill {
 }
 .pill.odue {
   border-color:var(--panel-border);
+  align-self:flex-start;
+  gap:.8rem;
 }
 .pill.odue.on {
   border-color:var(--gold);

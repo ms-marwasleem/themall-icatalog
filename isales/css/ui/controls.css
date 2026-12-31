@@ -289,11 +289,11 @@ input[type=range]::-moz-range-thumb {
   }
 }
 
-.chips.fsel {
+.chips.cfilters {
   gap:.6rem;
   margin-bottom:.6rem;
 }
-.chips.fsel .dsel {
+.chips.cfilters .dsel {
   flex:0 0 auto;
 }
 

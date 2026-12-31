@@ -183,7 +183,7 @@ export function clientsPage({ user }) {
       h('option', { value: 'k:lead', selected: stageVal === 'k:lead' }, withCount(R.kLead, mine.filter(c => LEAD.includes(c.status)).length)),
       h('option', { value: 'k:opp', selected: stageVal === 'k:opp' }, withCount(R.kOpp, mine.filter(c => OPP.includes(c.status)).length)),
       ...STATUSES.map(k => h('option', { value: 's:' + k, selected: stageVal === 's:' + k }, '\u00A0\u00A0\u00A0' + withCount(C.st[k], cnt(k))))),
-      chips = h('div.chips.fsel', {}, stageSel,
+      chips = h('div.chips.cfilters', {}, stageSel,
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       tipBox([R.tempIntro, ...TEMPS.map(k => h('div', {}, h('b', { style: { color: TEMP_COLOR[k] } }, '● '), R.tempHelp[k]))]),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
