@@ -3,6 +3,7 @@ import { tipHead } from './layout.js';
 import { db, resolveConflict, canResolveConflict, conflictsFor, isAdmin } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { toast } from '../dialog.js';
+import { alertDot } from './alerts.js';
 
 /** Open edit conflicts this user can decide (shown on the log tab and the overview). */
 export const pendingFor = user => conflictsFor(user).length;
@@ -19,5 +20,5 @@ export function conflictsBlock(user) {
       h('div.sub', {}, `${A.youTried}: ` + Object.entries(c.patch).map(([k, v]) => `${D.un[k === 'dims' ? 'w' : k] || k} → ${fv(k, v)}`).join(' · ')),
       h('div.sub.dim', {}, `${A.currentIs}: ` + Object.keys(c.patch).map(k => fv(k, u?.[k])).join(' · ')),
       c.state === 'open' && canResolveConflict(user, c) ? h('div.acts', {}, h('button.btn.primary.sm', { onclick: () => { const r = resolveConflict(user, c.id, true); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, A.apply), h('button.btn.sm', { onclick: () => resolveConflict(user, c.id, false) }, A.dismiss)) : null); };
-  return h('div.apprs', {}, tipHead('h4', A.conflicts, A.hint), cons.slice(0, 30).map(cRow));
+  return h('div.apprs', {}, tipHead('h4', A.conflicts, A.hint, alertDot('approvals', user)), cons.slice(0, 30).map(cRow));
 }

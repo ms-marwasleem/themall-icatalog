@@ -10,6 +10,7 @@ import { xlsx, download } from '../xlsx.js';
 import { toInputDate } from '../../core/date.js';
 import { inq, onInquiries, refreshInquiries, takeInquiry } from '../../inquiries.js';
 import { v } from '../palette.js';
+import { alertDot } from './alerts.js';
 
 const L = {
   ar: { title: 'طلبات المعاينة والاتصال', hintRep: 'طلبات وردت من iCATALOG. أول موظف يتولّى الطلب يُسجَّل باسمه ويختفي من عند بقية الموظفين.', hintMgr: 'تقرير بكل الطلبات الواردة من iCATALOG ومن تولّى الرد عليها. الطلبات تُوجَّه إلى الموظفين فقط.',
@@ -31,7 +32,7 @@ export function inquiriesPage({ user }) {
     root.dataset.drawn = '1';
     const all = inq.list, rows = all.filter(x => f === 'all' || x.status === f);
     const nNew = all.filter(x => x.status === 'new').length, nDone = all.length - nNew;
-    const chip = (k, label, n) => h('button.pill' + (f === k ? '.on' : ''), { onclick: () => { f = k; draw(); } }, label + ' ', h('b', {}, String(n)));
+    const chip = (k, label, n) => h('button.pill' + (f === k ? '.on' : ''), { onclick: () => { f = k; draw(); } }, label + ' ', k === 'new' && rep ? alertDot('inquiries', user) || h('b', {}, String(n)) : h('b', {}, String(n)));
     const unitCell = x => x.unit ? h('b.num', {}, x.unit) : h('span.dim', {}, T.general);
     const stateCell = x => x.status === 'new' ? h('span.pill.sm', { style: { '--sc': v('viz-gold') } }, T.new) : h('span.pill.sm', { style: { '--sc': v('viz-green') } }, T.doneBy(x.mine ? T.you : x.by));
     const take = async x => { const r = await takeInquiry(x.id); if (r.status === 0) toast(T.offline, true); else if (r.err === 'taken') toast(T.taken(r.by), true); else if (r.err) toast(r.err, true); else toast(T.ok); };

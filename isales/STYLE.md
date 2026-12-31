@@ -117,3 +117,15 @@ Tabs (underlined, `.adm-tabs / .inner-tabs / .ctabs`) are for sections of a page
 ## Money in the dashboard
 
 Cards show the number big and the scale + currency small (`moneyParts` in dash/salescharts.js). The currency word is short and without the country («جنيه», «ريال», «درهم»), from one place (`curWord`).
+
+## Alert badges sit on the exact place (2026-12-31)
+- One source: `js/ui/dash/alerts.js` (`alertCounts(user)`). Every red number on the dashboard (section badge, inner-tab badge, and the badge inside the page) reads it. Never count in a page or in index.js.
+- Rule: every alert has (1) a key in `alertCounts`, (2) its tab(s) in `TAB_ALERTS`, and (3) an `alertDot(key, user)` placed on the element the alert is about: the overdue-follow-ups pill, the transferred-clients card, the overdue / today task headings, the "new" chip of catalog requests, the pending-approvals heading, the missing-price warning line, the incomplete-units warning line. A tab badge = sum of its alerts; a section badge = sum of its tabs. Hovering a tab badge lists what it is made of (`tabTitle`).
+- A new alert type is not finished until it has all three. The dot disappears by itself when the alert is solved (it is drawn from the count, no stored state).
+- One look: `b.dot` in css/dash/core.css (red `--bad-2`); only its margin differs per place.
+
+## Title row, explanation, landscape (2026-12-31)
+- Title row (`.ihead` with `.ttools`): on a wide row everything stays on one line (tools never wrap, the search shrinks). When the row is narrow (container query `ihead`, 620px) the search stays on the title line, the explanation opens directly under that line, and the buttons come after it at the END. An explanation sits right under the title it explains, never after buttons, filters or tables.
+- Landscape: bottom nav buttons share the free width (`minmax(0,1fr)`, ellipsis on the label), never overlap the icon; home tiles grow with their label instead of cutting it; account side rows wrap by word, not by letter; the global search never gets narrower than 210px.
+- Stage-board client card: name at START, temperature (dot + word, no frame) at END; phone at START, date at END of the next line; actions at END. No red frame for overdue or hot clients: an alert is a badge (see alerts), not a border.
+- A heading with nothing of its own to introduce is deleted (the client card no longer has a floating «timeline» heading).

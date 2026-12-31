@@ -7,18 +7,6 @@
   border-color:var(--bad-a55);
   color:var(--danger-text);
 }
-.pill .dot {
-  display:inline-grid;
-  place-items:center;
-  min-width:2rem;
-  height:2rem;
-  border-radius:1rem;
-  background:var(--st-sold);
-  color:var(--white);
-  font-size:var(--fs-s);
-  padding:0 .5rem;
-  font-weight:400;
-}
 .btn.sm {
   height:max(3.6rem,32px);
   font-size:var(--d-s);
@@ -137,10 +125,6 @@ input.dc.n {
 .fld input, .fld textarea, input.dc {
   user-select:text;
   -webkit-user-select:text;
-}
-.pill b.dot {
-  background:var(--bad-2);
-  box-shadow:0 0 0 .2rem var(--bad-a25);
 }
 input.dc, input.dc.n, .numin.sm {
   direction:inherit;

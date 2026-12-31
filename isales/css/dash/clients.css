@@ -273,7 +273,8 @@
   }
 }
 .gs {
-  flex:0 1 26rem;
+  flex:0 1 max(26rem,22rem);
+  min-width:min(100%,210px);
 }
 .cpage>.sech {
   margin:0;

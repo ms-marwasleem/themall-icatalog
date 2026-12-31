@@ -125,8 +125,26 @@
 .kcard.drag {
   opacity:.4;
 }
-.kcard.late {
-  border-color:var(--bad);
+.krow {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.8rem;
+  min-width:0;
+}
+.krow>b {
+  min-width:0;
+}
+.kcard .pill.tp {
+  flex:none;
+  border:0;
+  background:transparent;
+  padding:0;
+  height:auto;
+  font-size:var(--d-s);
+}
+.kcard .acts {
+  justify-content:flex-end;
 }
 .kcard small {
   opacity:.75;

@@ -13,21 +13,21 @@ import { locationsPage } from './locations.js';
 import { ppmPage } from './ppm.js';
 import { customPage } from './custom.js';
 import { projectPage } from './project.js';
-import { ppmMissing, unitsIncomplete, can } from '../../data/db.js';
-import { pendingFor } from './approvals.js';
+import { can } from '../../data/db.js';
+import { tabCount, groupCount, tabTitle, TAB_ALERTS } from './alerts.js';
 import { profile } from './profile.js';
 import { linksPage } from './links.js';
 import { clientsPage } from './clients.js';
 import { tasksPage } from './tasks.js';
 import { inquiriesPage } from './inquiries.js';
-import { inquiryBadge, startInquiries, stopInquiries, onInquiries } from '../../inquiries.js';
+import { startInquiries, stopInquiries, onInquiries } from '../../inquiries.js';
 import { phasesPage } from './phases.js';
 import { reportsPage } from './reports.js';
 import { statsPage } from './stats.js';
 import { getLang } from '../../i18n.js';
 import { icon } from '../icons.js';
 import { perm } from '../../core/permissions.js';
-import { badgeCount, taskBadge, onTasks, onClients, startPolling, stopPolling } from '../../clients.js';
+import { onTasks, onClients, startPolling, stopPolling } from '../../clients.js';
 
 const PAGES = { sperf: perfPage, sunits: unitsStatsPage, squotes: quotesStatsPage, sclients: clientsStatsPage, settings: settingsPage, maint: maintPage, employees, units: unitsPage, locs: locationsPage, ppm: ppmPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
 /** Pages a user may open (flat list, from the permissions). The dashboard groups them into sections below. */
@@ -49,22 +49,23 @@ export const tabsFor = user => flatTabs(user);
 export const groupsFor = user => { const t = tabsFor(user); return GROUPS.map(g => ({ id: g.id, tabs: g.tabs.filter(k => t.includes(k)) })).filter(g => g.tabs.length); };
 const secOf = (user, tab) => groupsFor(user).find(g => g.tabs.includes(tab))?.id || null;
 let lastTab = (() => { try { return sessionStorage.getItem('isales.dashtab'); } catch (e) { return null; } })();
-/** Red badge on a tab = number of empty cells / incomplete rows that tab (or another table that depends on it) still needs. */
-const badge = (k, user) => k === 'ppm' ? ppmMissing() : k === 'units' && isAdmin(user) ? unitsIncomplete() : k === 'employees' ? pendingFor(user) : k === 'clients' ? badgeCount(user) : k === 'tasks' ? taskBadge(user) : k === 'inquiries' ? inquiryBadge(user) : 0;
+/** Red badge on a tab / section = sum of the alerts living in it (one source: alerts.js). The same alerts also carry their own badge on the exact element inside the page. */
+const badge = (k, user) => tabCount(k, user);
+const keysOf = g => g.tabs.flatMap(k => TAB_ALERTS[k] || []);
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
 export function dashboard(user, { nav } = {}) {
   const groups = groupsFor(user), tabs = groups.flatMap(g => g.tabs); let tab = tabs.includes(lastTab) || lastTab === 'profile' ? lastTab : tabs[0];
   const bar = h('div.chips.adm-tabs'), inner = h('div.chips.inner-tabs'), body = h('div.adm-body'), N_ = () => N().sec;
-  const sumBadge = g => g.tabs.reduce((a, k) => a + badge(k, user), 0);
+  const sumBadge = g => groupCount(g, user);
   // Sections are drawn twice from the same list: a vertical menu under the user card (desktop / tablet) and a strip on top (portrait phone). Inner tabs sit above the page.
   const open = k => { resetTabs(); tab = lastTab = k; try { sessionStorage.setItem('isales.dashtab', k); } catch (e) {} draw(); body.scrollTop = 0; window.AppUpdater?.transition(); };
   const drawBar = () => { const D = dt(), cur = secOf(user, tab), g0 = groups.find(g => g.id === cur);
     const goSec = g => () => open(g.tabs.includes(tab) ? tab : g.tabs[0]);
-    bar.replaceChildren(...groups.map(g => { const n = sumBadge(g); return h('button.pill' + (cur === g.id ? '.on' : ''), { onclick: goSec(g) }, N_()[g.id], n ? h('b.dot', {}, String(n)) : null); }));
+    bar.replaceChildren(...groups.map(g => { const n = sumBadge(g); return h('button.pill' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), title: tabTitle(keysOf(g), user) || null }, N_()[g.id], n ? h('b.dot', {}, String(n)) : null); }));
     nav?.replaceChildren(...groups.map(g => { const n = sumBadge(g);
-      return h('button.snav' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), 'aria-current': cur === g.id ? 'page' : null }, h('i', { html: icon(g.id === 'overview' ? 'overview' : g.id === 'crm' ? 'clients' : g.id === 'project' ? 'project' : g.id === 'pricing' ? 'ppm' : 'employees') }), h('span', {}, N_()[g.id]), n ? h('b.dot', {}, String(n)) : null); }));
+      return h('button.snav' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), title: tabTitle(keysOf(g), user) || null, 'aria-current': cur === g.id ? 'page' : null }, h('i', { html: icon(g.id === 'overview' ? 'overview' : g.id === 'crm' ? 'clients' : g.id === 'project' ? 'project' : g.id === 'pricing' ? 'ppm' : 'employees') }), h('span', {}, N_()[g.id]), n ? h('b.dot', {}, String(n)) : null); }));
     const label = k => D.tabs[k] || N().tab[k] || k;
-    inner.replaceChildren(...(g0 && g0.tabs.length > 1 ? g0.tabs.map(k => { const n = badge(k, user); return h('button.pill.sm' + (tab === k ? '.on' : ''), { onclick: () => open(k) }, label(k), n ? h('b.dot', {}, String(n)) : null); }) : []));
+    inner.replaceChildren(...(g0 && g0.tabs.length > 1 ? g0.tabs.map(k => { const n = badge(k, user); return h('button.pill.sm' + (tab === k ? '.on' : ''), { onclick: () => open(k), title: tabTitle(TAB_ALERTS[k] || [], user) || null }, label(k), n ? h('b.dot', {}, String(n)) : null); }) : []));
     inner.hidden = !inner.childNodes.length;
     requestAnimationFrame(() => [bar, inner].forEach(r => r.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))); };
   const draw = () => { drawBar();

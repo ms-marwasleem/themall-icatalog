@@ -171,7 +171,8 @@
   stroke-width:1.5;
 }
 .home .sc {
-  height:12rem;
+  height:auto;
+  min-height:12rem;
   padding:1.4rem 1.8rem;
   justify-content:space-between;
 }

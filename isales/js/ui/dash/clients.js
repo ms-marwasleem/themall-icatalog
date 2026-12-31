@@ -24,6 +24,7 @@ import { readTable } from '../xlsxRead.js';
 import { taskDlg } from './tasks.js';
 import { waList } from '../../core/templates.js';
 import { takePreset, onTabReset } from './dashnav.js';
+import { alertName, alertDot } from './alerts.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
@@ -69,7 +70,7 @@ export function clientsPage({ user }) {
       row(C.phone, (c.phones || [c.phone]).filter(Boolean).join('، ')), row(C.email, (c.emails || [c.email]).filter(Boolean).join('، ')), row(C.meet, C.meetT[c.meeting || '']), row(C.staffCol, (c.staff || []).map(nm).join('، ')),
       h('h5', {}, C.interest), h('div.uchips', {}, ...(codes.length ? codes.map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])),
       h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('button.pill.sm', { onclick: () => openQuote(sh.id) }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
-      h('h5', {}, C.timeline), h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)])));
+      h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null))) : [h('div.sub.dim', {}, D.none)])));
   };
   /** "Employee" column: one name, or "more than one employee" with an arrow that opens, under the row, every employee with the dates of what he did. */
   const openStaff = new Set();
@@ -174,7 +175,7 @@ export function clientsPage({ user }) {
   const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fKind || (fKind === 'lead' ? LEAD : OPP).includes(c.status)) && (!fTag || (c.tags || []).includes(fTag)) && (!fTemp || temperature(c)?.k === fTemp) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
   function draw() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
-    const mine = ranged(), moved = [], late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
+    const mine = ranged(), moved = movedToMe(user), late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
     /* one compact filter row: stage (with the all / prospects / actual groups), temperature, tag, employee */
     const stageVal = fStatus ? 's:' + fStatus : fKind ? 'k:' + fKind : '', stageSel = h('select.dsel.sm', { 'aria-label': R.stageFilter, onchange: e => { const [t, k] = e.target.value.split(':'); fStatus = t === 's' ? k : ''; fKind = t === 'k' ? k : ''; draw(); } },
       h('option', { value: '', selected: !stageVal }, C.all + ' ' + mine.length),
@@ -188,8 +189,8 @@ export function clientsPage({ user }) {
     const sIn = h('input.numin.dsearch', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });
     const bar = h('div.dt-bar.cbar', {}, h('div.vtoggle', {}, h('button.pill.sm' + (fView === 'list' ? '.on' : ''), { onclick: () => { fView = 'list'; draw(); } }, R.viewList), h('button.pill.sm' + (fView === 'board' ? '.on' : ''), { onclick: () => { fView = 'board'; draw(); } }, R.viewBoard)), h('div.acts', {}, store.more ? h('button.btn.sm', { onclick: async e => { e.target.disabled = true; await loadOlder(); CS.range = 'all'; draw(); } }, C.loadOlder) : null));
     const menu = actionMenu(C.actions, [perm(user, 'exportData') && { label: C.export, onclick: () => exportXlsx(visible()) }, perm(user, 'importClients') && { label: R.import, onclick: importDlg }, isAdmin(user) && { label: R.waEdit, onclick: tplDlg }, isAdmin(user) && { label: C.srcEdit, onclick: sourcesDlg }, isAdmin(user) && { label: C.rules, onclick: rulesDlg }]), addB = h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add);
-    const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
-      late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, C.overdue(late.length)) : null].filter(Boolean));
+    const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, alertName('moved')), alertDot('moved', user), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
+      late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, alertName('overdue'), alertDot('overdue', user)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
     if (!table) table = dtable({ cols, rows: visible, onEdit, count: C.count, initial: takePreset('clients') }); else table.refresh();
     const lostN = mine.filter(c => c.status === 'notint'), charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), lostN.length ? h('div.card2', {}, h('h4', {}, R.lostPie), pie(LOST.map(k => [R.lost[k], lostN.filter(c => c.lost === k).length]), { empty: S.empty })) : null, h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;
@@ -204,9 +205,10 @@ export function clientsPage({ user }) {
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
   const MAXCARD = 80;
   function board(rows) {
-    const card = c => { const late = isOverdue(c), d = h('div.kcard' + (late ? '.late' : ''), { draggable: canEdit(c) ? 'true' : 'false', ondragstart: e => { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; d.classList.add('drag'); }, ondragend: () => d.classList.remove('drag') },
-        h('b', {}, c.name || c.phone), c.phone ? h('small', { dir: 'ltr' }, c.phone) : null,
-        h('div.kmeta', {}, c.unit ? h('span.uchip.sm', { style: { '--sc': stColor(db.units[c.unit]?.status) } }, c.unit) : null, c.follow ? h('span.kfollow', {}, fmtDate(c.follow)) : null, tempPill(c), c.status === 'notint' && c.lost ? h('span.tag', {}, R.lost[c.lost] || '') : null, ...(c.tags || []).map(t => h('span.tag', {}, t))),
+    const card = c => { const d = h('div.kcard', { draggable: canEdit(c) ? 'true' : 'false', ondragstart: e => { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; d.classList.add('drag'); }, ondragend: () => d.classList.remove('drag') },
+        h('div.krow', {}, h('b', {}, c.name || c.phone), tempPill(c)),
+        c.phone || c.follow ? h('div.krow.sub2', {}, c.phone ? h('small', { dir: 'ltr' }, c.phone) : h('span'), c.follow ? h('span.kfollow', {}, fmtDate(c.follow)) : null) : null,
+        h('div.kmeta', {}, c.unit ? h('span.uchip.sm', { style: { '--sc': stColor(db.units[c.unit]?.status) } }, c.unit) : null, c.status === 'notint' && c.lost ? h('span.tag', {}, R.lost[c.lost] || '') : null, ...(c.tags || []).map(t => h('span.tag', {}, t))),
         canEdit(c) ? h('select.dsel.sm.kmove', { 'aria-label': R.moveTo, onchange: e => changeStatus(c, e.target.value) }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k]))) : null,
         h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, h('button.pill.sm', { onclick: () => clientCard(c) }, C.timeline))); return d; };
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
