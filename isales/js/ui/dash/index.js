@@ -9,6 +9,7 @@ import { setNav } from './dashnav.js';
 import { employees } from './employees.js';
 import { unitsPage } from './units.js';
 import { maintPage, plansPage } from './plans.js';
+import { locationsPage } from './locations.js';
 import { ppmPage } from './ppm.js';
 import { customPage } from './custom.js';
 import { projectPage } from './project.js';
@@ -28,10 +29,10 @@ import { icon } from '../icons.js';
 import { perm } from '../../core/permissions.js';
 import { badgeCount, taskBadge, onTasks, onClients, startPolling, stopPolling } from '../../clients.js';
 
-const PAGES = { sperf: perfPage, sunits: unitsStatsPage, squotes: quotesStatsPage, sclients: clientsStatsPage, settings: settingsPage, maint: maintPage, employees, units: unitsPage, ppm: ppmPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
+const PAGES = { sperf: perfPage, sunits: unitsStatsPage, squotes: quotesStatsPage, sclients: clientsStatsPage, settings: settingsPage, maint: maintPage, employees, units: unitsPage, locs: locationsPage, ppm: ppmPage, plans: plansPage, custom: customPage, project: projectPage, phases: phasesPage, links: linksPage, clients: clientsPage, tasks: tasksPage, inquiries: inquiriesPage, reports: reportsPage, stats: statsPage, profile };
 /** Pages a user may open (flat list, from the permissions). The dashboard groups them into sections below. */
 const flatTabs = user => {
-  if (isAdmin(user)) return ['sperf', 'sunits', 'squotes', 'sclients', 'employees', 'units', 'ppm', 'phases', 'plans', 'maint', 'custom', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
+  if (isAdmin(user)) return ['sperf', 'sunits', 'squotes', 'sclients', 'employees', 'units', 'locs', 'ppm', 'phases', 'plans', 'maint', 'custom', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
   const p = k => perm(user, k), mgr = user.role === 'manager';
   return ['sperf', ...(perm(user, 'viewOverview') ? ['sunits'] : []), 'squotes', 'sclients', ...(mgr ? ['employees'] : []), 'units', ...(p('managePhases') ? ['phases'] : []), ...(p('editPrice') ? ['ppm'] : []), ...(p('managePlans') ? ['plans'] : []),
     ...(p('sendToClient') || p('viewTeamQuotes') ? ['links'] : []), 'clients', 'tasks', 'inquiries', ...(p('viewReports') ? ['reports'] : [])];
@@ -40,7 +41,7 @@ const flatTabs = user => {
 export const GROUPS = [
   { id: 'overview', tabs: ['sperf', 'sunits', 'squotes', 'sclients'] },
   { id: 'crm', tabs: ['clients', 'tasks', 'links', 'inquiries'] },
-  { id: 'project', tabs: ['project', 'units', 'phases'] },
+  { id: 'project', tabs: ['project', 'units', 'locs', 'phases'] },
   { id: 'pricing', tabs: ['plans', 'maint', 'ppm', 'custom'] },
   { id: 'team', tabs: ['employees', 'reports', 'settings'] }
 ];

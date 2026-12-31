@@ -50,6 +50,14 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 - Page frame: title and filters / intro / tabs OUTSIDE the rectangle, all information (cards, charts, tables) INSIDE one `.card2.dbox` (`frame()` in `dash/layout.js`).
 - Check: `node scripts/check-align.mjs` walks every dashboard tab at phone, tablet and desktop sizes and reports any action button that is not at the END of its row.
 
+## Page titles, title-row tools, menus, switches (2026-12-31)
+- **Every dashboard page has a title** from the shared component (`frame()` or `pageHead()` in `dash/layout.js`), with the «i» always right next to it, never alone.
+- A page with ONE section has ONE page title. A page made of several sections stacked under each other (project details, custom plan) has NO page title: it starts straight with the section titles (each `tipHead('h4', …)`), and the page explanation goes into the first section's «i».
+- **Title row** = title + «i» at the START; search field, primary action («+ إضافة …») and the action menu at the END, in one group (`frame(…, tools)` / `pageHead(title, tip, …tools)`). Text fields use `.numin.dsearch` (height `--ctl-h`, text `--fs-b`, width `--ctl-w`).
+- **Several secondary actions** (export, import, templates, sources, fields) go into ONE drop-down: `actionMenu(label, items)` in `dash/actionmenu.js` (css `ui/actionmenu.css`). Items the user has no permission for are simply not passed. The primary action stays a button beside it.
+- **On/off** settings use `toggle(on, onSet, label)` (`dash/toggle.js`, css `ui/toggle.css`), placed in the title row; never an «enabled / disabled» drop-down.
+- **Unit locations** have one data source (`db.project.locations`), one management window (`manageLocationsDlg`, opened by the small button above the units table and the price-per-m² table) and one tab «مواقع الوحدات» (same component inline). Any change redraws every open view.
+
 ## Rules
 1. Add new sizes/colours as tokens first, then use them.
 2. Scroll only where the content needs it: vertical panels use `overflow-x:hidden; touch-action:pan-y`; tables scroll in both directions.

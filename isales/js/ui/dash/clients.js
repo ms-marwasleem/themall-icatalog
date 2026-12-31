@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { frame, tipBox } from './layout.js';
+import { actionMenu } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, logClient } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
@@ -173,8 +174,9 @@ export function clientsPage({ user }) {
       h('select.dsel.sm', { onchange: e => { fTemp = e.target.value; draw(); } }, h('option', { value: '' }, R.tempAll), TEMPS.map(k => h('option', { value: k, selected: k === fTemp }, R.temp[k]))),
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
-    const sIn = h('input.numin.dt-s', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });
-    const bar = h('div.dt-bar.cbar', {}, sIn, h('div.vtoggle', {}, h('button.pill.sm' + (fView === 'list' ? '.on' : ''), { onclick: () => { fView = 'list'; draw(); } }, R.viewList), h('button.pill.sm' + (fView === 'board' ? '.on' : ''), { onclick: () => { fView = 'board'; draw(); } }, R.viewBoard)), h('div.acts', {}, store.more ? h('button.btn.sm', { onclick: async e => { e.target.disabled = true; await loadOlder(); CS.range = 'all'; draw(); } }, C.loadOlder) : null, perm(user, 'exportData') ? h('button.btn.sm', { onclick: () => exportXlsx(visible()) }, C.export) : null, perm(user, 'importClients') ? h('button.btn.sm', { onclick: importDlg }, R.import) : null, isAdmin(user) ? h('button.btn.sm', { onclick: tplDlg }, R.waEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: sourcesDlg }, C.srcEdit) : null, isAdmin(user) ? h('button.btn.sm', { onclick: rulesDlg }, C.rules) : null, h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add)));
+    const sIn = h('input.numin.dsearch', { type: 'search', placeholder: C.searchAll, onchange: async e => { const q = e.target.value.trim(); if (!q) return; const n = await searchServer(q); toast(n < 0 ? C.searchFail : C.found(n), n < 0); if (n > 0) { CS.range = 'all'; fStatus = ''; fEmp = ''; fUnit = ''; draw(); } } });
+    const bar = h('div.dt-bar.cbar', {}, h('div.vtoggle', {}, h('button.pill.sm' + (fView === 'list' ? '.on' : ''), { onclick: () => { fView = 'list'; draw(); } }, R.viewList), h('button.pill.sm' + (fView === 'board' ? '.on' : ''), { onclick: () => { fView = 'board'; draw(); } }, R.viewBoard)), h('div.acts', {}, store.more ? h('button.btn.sm', { onclick: async e => { e.target.disabled = true; await loadOlder(); CS.range = 'all'; draw(); } }, C.loadOlder) : null));
+    const menu = actionMenu(C.actions, [perm(user, 'exportData') && { label: C.export, onclick: () => exportXlsx(visible()) }, perm(user, 'importClients') && { label: R.import, onclick: importDlg }, isAdmin(user) && { label: R.waEdit, onclick: tplDlg }, isAdmin(user) && { label: C.srcEdit, onclick: sourcesDlg }, isAdmin(user) && { label: C.rules, onclick: rulesDlg }]), addB = h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, C.moved(moved.length)), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, C.overdue(late.length)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
@@ -185,7 +187,7 @@ export function clientsPage({ user }) {
     const tabs = isAdmin(user) ? h('div.ctabs', {}, h('button.pill' + (fTab === 'list' ? '.on' : ''), { onclick: () => { fTab = 'list'; draw(); } }, C.tabList), h('button.pill' + (fTab === 'stats' ? '.on' : ''), { onclick: () => { fTab = 'stats'; draw(); } }, C.stats)) : null;
     if (!isAdmin(user)) fTab = 'list';
     const listPane = [chips, fView === 'board' ? board(rows) : rows.length || mine.length ? table : h('div.empty', {}, C.empty)];
-    root.replaceChildren(...frame(D.tabs.clients, [bar, trange, tabs].filter(Boolean), [charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro));
+    root.replaceChildren(...frame(D.tabs.clients, [bar, trange, tabs].filter(Boolean), [fView === 'board' && fTab === 'list' ? null : charts, alerts, ...(fTab === 'stats' ? [statsBlock(mine)] : [h('div.tabbody', {}, ...listPane)])].filter(Boolean), C.intro + ' ' + R.tempIntro + (fView === 'board' ? ' ' + R.boardHint : ''), [sIn, addB, menu]));
     const w2 = table.querySelector('.dt-wrap'); w2.scrollLeft = sl; w2.scrollTop = stp; if (sc) sc.scrollTop = ot;
   }
   /** Pipeline board: one column per stage; drag a card to another column (or use the stage list inside the card on touch screens). */
@@ -199,7 +201,7 @@ export function clientsPage({ user }) {
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
         ondrop: e => { e.preventDefault(); col.classList.remove('over'); const c = store.list.find(x => x.id === e.dataTransfer.getData('text/plain')); if (c && canEdit(c)) changeStatus(c, k); } },
         h('div.khead', {}, h('i'), h('b', {}, C.st[k]), h('span.dim', {}, String(list.length))), h('div.kbody', {}, ...(list.length ? list.slice(0, MAXCARD).map(card) : [h('div.sub.dim', {}, R.noCards)]), list.length > MAXCARD ? h('div.sub.dim', {}, '+' + (list.length - MAXCARD)) : null)); return col; });
-    return h('div.kboard-wrap', {}, tipBox(R.boardHint), h('div.kboard', {}, ...cols));
+    return h('div.kboard-wrap', {}, h('div.kboard', {}, ...cols));
   }
   /** What the dashboard knows about one unit: its status, who it was reserved/sold to, who set that, who sent it to whom. */
   function unitCard(code) {

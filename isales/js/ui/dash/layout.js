@@ -19,8 +19,11 @@ export const tipBox = text => {
   btn.addEventListener('click', () => { const on = !wrap.classList.contains('open'); closeAll(wrap); setOpen(wrap, on); });
   return wrap;
 };
-/** The one dashboard page layout: title and filters / tabs sit OUTSIDE, everything else (cards, charts, tables) sits INSIDE one rectangle. The optional `tip` (the page's explanation) becomes the "i" next to the title. Returns the children of the page root. */
-export const frame = (title, head, body, tip) => [title ? (tip ? tipHead('h4.sech', title, tip) : h('h4.sech', {}, title)) : (tip ? tipBox(tip) : null), ...head.flat(), h('div.card2.dbox', {}, ...body.flat())].filter(Boolean);
+/** The one dashboard page layout: title and filters / tabs sit OUTSIDE, everything else (cards, charts, tables) sits INSIDE one rectangle. The optional `search` is the page's search field: it sits on the title row at the END (left in Arabic). The optional `tip` (the page's explanation) becomes the "i" next to the title. Returns the children of the page root. */
+const tools = x => { const l = [].concat(x || []).flat().filter(Boolean); return l.length ? h('div.ttools', {}, ...l) : null; };
+/** pageHead(title, tip, ...actions): the title row of a page or of a section: title + «i» at the START, actions (primary button, action menu, search) at the END. */
+export const pageHead = (title, tip, ...acts) => title ? (tip ? tipHead('h4.sech', title, tip, tools(acts)) : h('div.ihead', {}, h('h4.sech', {}, title), tools(acts))) : null;
+export const frame = (title, head, body, tip, search) => [title ? (tip ? tipHead('h4.sech', title, tip, tools(search)) : search ? h('div.ihead', {}, h('h4.sech', {}, title), tools(search)) : h('h4.sech', {}, title)) : (tip ? tipBox(tip) : null), ...head.flat(), h('div.card2.dbox', {}, ...body.flat())].filter(Boolean);
 import { nav } from './dashnav.js';
 import { N } from './strings2.js';
 /** goLink(tab): a small button that opens the dashboard page where `tab` is edited (same navigation as the global search). Null when the user may not open that page, so only the explanation remains. */

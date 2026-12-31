@@ -1,4 +1,5 @@
 import { takePreset } from './dashnav.js';
+import { pageHead } from './layout.js';
 import { h } from '../dom.js';
 import { db, addUser, updateUser, deleteUser, adminResetPassword, addTitle, updateTitle, deleteTitle, isAdmin, isSuper } from '../../data/db.js';
 import { dt, errMsg, jobName } from './dt.js';
@@ -65,7 +66,8 @@ function employeesTable({ user }) {
         { key: 'job', label: E.role, type: 'select', value: jobs[jobs.length - 1].id, options: jobs.map(j => ({ value: j.id, label: jobName(j, db.titles) })), onchange: (v, set) => fill(v, set) },
         { key: 'password', label: E.tempPw, hint: E.tempPwHint, value: genPw(), dir: 'ltr' }, ...pf
       ], v => { const j = job(v.job); if (!j) return errMsg('roleDenied'); const r = addUser(user, { name: v.name, username: v.username, email: v.email, role: j.role, title: j.title, password: v.password, perms: readPerms(user, jobPerms(user, j, db.titles), v) }); if (r.err) return errMsg(r.err); toast(E.created); }, { okLabel: D.add, note: E.permNote }); } }, '+ ' + E.add); })();
-  return tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], stickyLast: true, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, initial: takePreset('employees'), onEdit, toolbar: addBtn, count: E.count });
+  tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], stickyLast: true, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, initial: takePreset('employees'), onEdit, toolbar: addBtn, count: E.count });
+  return h('div.cpage', {}, pageHead(D.tabs.employees), tbl);
 }
 
 import { conflictsBlock } from './approvals.js';

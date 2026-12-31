@@ -538,3 +538,7 @@ input.dc {
 .imp-prev {
   margin-top:.6rem;
 }
+.loc-dlg {
+  max-height:70vh;
+  overflow:auto;
+}

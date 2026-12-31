@@ -7,8 +7,8 @@ import { formDlg, ask, notice, toast } from '../dialog.js';
 import { t, getLang } from '../../i18n.js';
 import { X } from './strings.js';
 import { takePreset } from './dashnav.js';
-import { locationNames } from './locations.js';
-let locOpen = false;
+import { pageHead } from './layout.js';
+import { manageLocationsBtn } from './locations.js';
 
 const STAT = ['available', 'reserved', 'sold'], ACTS = ['shop', 'restaurant', 'office', 'clothes', 'homeware', 'electronics', 'mobiles'];
 const nf = n => Math.round(n).toLocaleString('en-US');
@@ -40,6 +40,6 @@ export function unitsPage({ user, redraw }) {
     return commit(u, { [c.key]: v });
   };
   const tbl = dtable({ cols, rows: () => Object.values(db.units), searchKeys: ['code'], searchPh: U.searchUnits, onEdit, count: U.cnt, initial: takePreset('units') });
-  const locBtn = admin ? h('button.pill.sm' + (locOpen ? '.on' : ''), { type: 'button', onclick: () => { locOpen = !locOpen; redraw(); } }, U.manageLoc) : null;
-  return h('div.ued', {}, locBtn ? h('div.dt-bar', {}, locBtn) : null, locOpen && admin ? h('div.card2', {}, locationNames({ user, redraw })) : null, tbl);
+  const locBtn = manageLocationsBtn(user, redraw);
+  return h('div.ued', {}, pageHead(D.tabs.units, null, locBtn), tbl);
 }

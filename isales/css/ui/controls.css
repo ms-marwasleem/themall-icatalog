@@ -235,3 +235,29 @@ input[type=range]::-moz-range-thumb {
     gap:10px;
   }
 }
+
+/* Page search field (dashboard title row): one height and one text size on every profile */
+.numin.dsearch {
+  flex:0 1 var(--ctl-w);
+  min-width:0;
+  height:var(--ctl-h);
+  box-sizing:border-box;
+  padding:0 1.2rem;
+  font:inherit;
+  font-size:var(--fs-b);
+  line-height:1.2;
+  direction:inherit;
+  text-align:start;
+}
+
+/* Title-row tools (search, primary action, action menu): one group at the END of the title row */
+.ttools {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:1rem;
+  margin-inline-start:auto;
+  flex:0 0 auto;
+  max-width:100%;
+}

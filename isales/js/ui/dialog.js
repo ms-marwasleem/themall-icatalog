@@ -7,6 +7,8 @@ function open(body, onClose) {
   function close() { bg.remove(); onClose?.(); }
   document.body.append(bg); return close;
 }
+/** modal(body, onClose): opens a custom dialog (same shell as the others); returns close(). */
+export const modal = open;
 export function notice(title, msg) {
   const T = t(); let close;
   close = open([h('h3', {}, title), msg ? h('p', {}, msg) : null, h('div.btn-row', {}, h('button.btn.primary', { onclick: () => close() }, T.ok))]);

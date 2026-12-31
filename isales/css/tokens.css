@@ -16,6 +16,8 @@
   --unit-idle:.22; --unit-match:.5; --unit-selected:1;
   /* the only three text sizes of the tool and the dashboard: small (hints, buttons), body (reading), heading */
   --fs-s:max(1.3rem,12px); --fs-b:max(1.5rem,14px); --fs-h:max(1.9rem,17px);
+  --menu-shadow:0 .8rem 2.4rem rgba(0,0,0,.35);
+  --ctl-h:max(3.6rem,34px); --ctl-w:max(26rem,210px); /* text field: height never below 34px, same on every profile */
   --r-panel:2rem; --r-btn:1.2rem; --r-nav:2.2rem;
   --font-ui:'Alexandria','Segoe UI',system-ui,sans-serif; --font-display:'Marcellus',serif;
   --ease:cubic-bezier(.22,.8,.24,1); --t-fast:.18s; --t-base:.3s; --t-slow:.6s;

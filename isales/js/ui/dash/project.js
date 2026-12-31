@@ -109,7 +109,7 @@ export function projectPage({ user, redraw }) {
     isFixedPhoto(p) ? null : h('button.del', { onclick: async () => { if (!await ask(P.photoDel, P.photoDelMsg, D.delete)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
 
   return h('div.cpage', {},
-    h('div.card2', {}, fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),
+    h('div.card2', {}, h('h4', {}, dt().tabs.project), fld(P.name, txtIn(pr.name, v => save({ name: v }), { w: '24rem' })),
       h('h4', {}, P.cur), h('div.plbody', {}, fld(P.cur, selIn(CURS.some(c => c.en === pr.currency.en) ? pr.currency.en : '_', [...(CURS.some(c => c.en === pr.currency.en) ? [] : [['_', `${pr.currency.ar} (${pr.currency.en})`]]), ...CURS.map(c => [c.en, getLang() === 'en' ? `${c.name.en} (${c.en})` : `${c.name.ar} (${c.ar})`])], v => { const c = CURS.find(x => x.en === v); return c ? save({ currency: { ar: c.ar, en: c.en } }) : undefined; })))),
     h('div.card2', {}, h('h4', {}, P.plan), h('div.plbody', {}, fld(P.frontSide, selIn(pr.plan.frontSide, ['top', 'bottom', 'left', 'right'].map(k => [k, P.sides[k]]), v => save({ plan: { ...pr.plan, frontSide: v } })))),
       tipHead('h4', P.streetsT, P.streetsHint),
