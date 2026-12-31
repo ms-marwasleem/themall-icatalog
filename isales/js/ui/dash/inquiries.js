@@ -43,7 +43,7 @@ export function inquiriesPage({ user }) {
     const card = x => h('div.apr', {}, h('div.ah', {}, unitCell(x), stateCell(x), h('span.sub', {}, fmtDate(x.created, true))),
       h('div', {}, h('b', {}, x.name), ' · ', h('span', { dir: 'ltr' }, x.phone), x.email ? h('span.dim', { dir: 'ltr' }, ' · ' + x.email) : null),
       x.msg ? h('div.sub', {}, x.msg) : null,
-      h('div.acts', {}, x.status === 'new' ? h('button.btn.primary.sm', { onclick: () => take(x) }, T.take) : null,
+      h('div.acts.end', {}, x.status === 'new' ? h('button.btn.primary.sm', { onclick: () => take(x) }, T.take) : null,
         h('a.btn.sm', { href: 'tel:' + x.phone }, T.call), h('a.btn.sm', { href: whatsappUrl(x.phone, ''), target: '_blank', rel: 'noopener' }, T.wa)));
     const cols = [{ key: 'created', label: T.date, type: 'ro', get: x => fmtDate(x.created, true), sort: x => x.created, w: '14rem' }, { key: 'unit', label: T.unit, type: 'node', ftext: x => x.unit || T.general, sort: x => x.unit || '', render: unitCell, w: '9rem' },
       { key: 'name', label: T.client, type: 'ro', w: '13rem' }, { key: 'phone', label: T.phone, type: 'node', ftext: x => x.phone, render: x => h('span', { dir: 'ltr' }, x.phone), w: '13rem' }, { key: 'msg', label: T.msg, type: 'ro', get: x => x.msg || '—', w: '22rem' },

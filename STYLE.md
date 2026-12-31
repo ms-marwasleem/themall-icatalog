@@ -7,3 +7,5 @@ Every action button (add, export, show report, scope select) goes in the title r
 
 ## Column filters live in the table header
 A filter that matches a table column (status, temperature, tag, employee, channel...) is the column's header filter (`fopts` in `dtable`), with counts «(n)» in its options. No chip row or select above the table repeats it. Above the table stay only filters with no column: the period, the view switch (list / board), and the alert toggle. The board view has no columns, so it keeps its own filter row.
+
+Toggles and add-buttons inside a card heading go through `tools()` (title row, END side) too; a stand-alone group of actions in a card gets `.acts.end`. Use logical properties only (`margin-inline-start:auto`, `justify-content:flex-end`), so Arabic (RTL) and English (LTR) mirror by themselves.

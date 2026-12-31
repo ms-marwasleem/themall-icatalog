@@ -1,6 +1,6 @@
 import { onTabReset } from './dashnav.js';
 import { h, s } from '../dom.js';
-import { tipHead } from './layout.js';
+import { tipHead, tools } from './layout.js';
 import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
 import { uploadImage } from '../../sync.js';
 import { geometry } from '../../data/units-geometry.js';
@@ -115,8 +115,8 @@ export function projectPage({ user, redraw }) {
       tipHead('h4', P.streetsT, P.streetsHint),
       h('div.plbody', {}, [['front', P.streetFront], ['right', P.streetRight], ['left', P.streetLeft], ['back', P.streetBack]].map(([k, lb]) => h('div', {}, fld(lb + ' · ' + P.curAr, txtIn(pr.plan.streets[k].ar, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], ar: v } } } }), { w: '16rem' })), fld(lb + ' · ' + P.curEn, txtIn(pr.plan.streets[k].en, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], en: v } } } }), { w: '16rem', dir: 'ltr' }))))),
       ...(isSuper(user) ? [tipHead('h4', P.northT, P.northHint), northSetter(pr, save, P)] : [])),
-    h('div.card2', {}, h('div.dt-bar', {}, tipHead('h4', P.feats, P.featHint), h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd)), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }, P.icon), h('span', { style: { width: '15rem' } }, P.featNameAr), h('span', { style: { width: '15rem' } }, P.featNameEn), h('span', { style: { width: '9rem' } }, P.featCount)), pr.highlights.map(featRow)),
-    h('div.card2', {}, h('div.dt-bar', {}, tipHead('h4', P.places, P.mapUpHint), h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd)), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }), ...[['14rem'], ['14rem'], ['12rem'], ['8rem'], ['8rem']].map(([w], i) => h('span', { style: { width: w } }, P.placeCols[i]))), pr.landmarks.map(placeRow), h('div.acts.end', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
-    h('div.card2', {}, h('div.dt-bar', {}, tipHead('h4', P.photos, P.photosHint), h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn), h('div.sub.dim', {}, P.photoCount(uploadedCount(), PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
+    h('div.card2', {}, tipHead('h4', P.feats, P.featHint, tools(h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd))), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }, P.icon), h('span', { style: { width: '15rem' } }, P.featNameAr), h('span', { style: { width: '15rem' } }, P.featNameEn), h('span', { style: { width: '9rem' } }, P.featCount)), pr.highlights.map(featRow)),
+    h('div.card2', {}, tipHead('h4', P.places, P.mapUpHint, tools(h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd))), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }), ...[['14rem'], ['14rem'], ['12rem'], ['8rem'], ['8rem']].map(([w], i) => h('span', { style: { width: w } }, P.placeCols[i]))), pr.landmarks.map(placeRow), h('div.acts.end', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
+    h('div.card2', {}, tipHead('h4', P.photos, P.photosHint, tools([h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn])), h('div.sub.dim', {}, P.photoCount(uploadedCount(), PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
   );
 }

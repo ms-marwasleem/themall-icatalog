@@ -33,7 +33,7 @@ export function tasksPage({ user }) {
     return h('div.trow' + (t.done ? '.done' : '') + (late ? '.late' : ''), {},
       h('button.tchk', { 'aria-label': t.done ? R.taskReopen : R.taskDone, disabled: !own, onclick: () => doneTask(user, t, !t.done).then(r => r.err && toast(errMsg(r.err), true)) }, h('i', {}, t.done ? '✓' : '')),
       h('div.tmain', {}, h('b', {}, t.title), h('small', {}, fmtDate(t.due) + (scope === 'all' ? ' · ' + nm(t.uid) : '') + (t.cname ? ' · ' + t.cname : ''))),
-      h('div.acts', {}, t.cphone ? h('a.pill.sm', { href: 'tel:' + t.cphone }, R.tCall) : null, t.cphone ? h('a.pill.sm.wa', { href: whatsappUrl(t.cphone), target: '_blank', rel: 'noopener' }, R.tWa) : null,
+      h('div.acts.end', {}, t.cphone ? h('a.pill.sm', { href: 'tel:' + t.cphone }, R.tCall) : null, t.cphone ? h('a.pill.sm.wa', { href: whatsappUrl(t.cphone), target: '_blank', rel: 'noopener' }, R.tWa) : null,
         !t.done && own ? h('button.pill.sm', { onclick: () => editTask(user, t, { due: endOfDay(now() + DAY) }) }, R.tDay) : null,
         own ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(R.taskDel, R.taskDelMsg, R.taskDel)) deleteTask(user, t); } }, R.taskDel) : null)); };
   const section = (title, list, cls = '', key = '') => list.length ? h('div.card2.tsec' + cls, {}, h('h4', {}, withCount(title, list.length), key ? alertDot(key, user) : null), ...list.map(row)) : null;
@@ -42,7 +42,7 @@ export function tasksPage({ user }) {
     const over = open.filter(t => endOfDay(t.due) < now()), td = open.filter(t => !over.includes(t) && t.due <= eod), soon = open.filter(t => t.due > eod), done = list.filter(t => t.done);
     const fu = store.list.filter(c => isOverdue(c) && (scope === 'all' || c.uid === user.id));
     const fuRow = c => h('div.trow.late', {}, h('div.tmain', {}, h('b', {}, c.name || c.phone), h('small', {}, C.follow + ': ' + fmtDate(c.follow) + (scope === 'all' ? ' · ' + nm(c.uid) : ''))),
-      h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, R.tCall) : null, h('button.pill.sm', { onclick: () => editClient(user, c, { follow: endOfDay(now() + DAY) }) }, R.tDay), h('button.pill.sm', { onclick: () => editClient(user, c, { follow: null }) }, C.noFollow)));
+      h('div.acts.end', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, R.tCall) : null, h('button.pill.sm', { onclick: () => editClient(user, c, { follow: endOfDay(now() + DAY) }) }, R.tDay), h('button.pill.sm', { onclick: () => editClient(user, c, { follow: null }) }, C.noFollow)));
     root.replaceChildren(...frame(dt().tabs.tasks, [], [
       ...(open.length || fu.length || done.length ? [section(R.tOver, over, '.late', 'tasksLate'), section(R.tToday, td, '', 'tasksToday'), fu.length ? h('div.card2.tsec.late', {}, h('h4', {}, `${R.tFollow} · ${fu.length}`), ...fu.map(fuRow)) : null, section(R.tSoon, soon), section(R.tDone, done, '.dim')].filter(Boolean) : [h('div.empty', {}, R.tasksEmpty)])], R.tasksIntro, [team ? h('select.dsel.sm', { onchange: e => { scope = e.target.value; draw(); } }, h('option', { value: 'mine', selected: scope === 'mine' }, R.tMine), h('option', { value: 'all', selected: scope === 'all' }, R.tAll)) : null, h('button.btn.primary.sm', { onclick: () => taskDlg(user, { onDone: draw }) }, '+ ' + R.taskAdd)]));
   }
