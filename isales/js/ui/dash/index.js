@@ -40,7 +40,7 @@ const flatTabs = user => {
 export const GROUPS = [
   { id: 'overview', tabs: ['sperf', 'sunits', 'squotes', 'sclients'] },
   { id: 'crm', tabs: ['clients', 'tasks', 'links', 'inquiries'] },
-  { id: 'project', tabs: ['units', 'phases', 'project'] },
+  { id: 'project', tabs: ['project', 'units', 'phases'] },
   { id: 'pricing', tabs: ['plans', 'maint', 'ppm', 'custom'] },
   { id: 'team', tabs: ['employees', 'reports', 'settings'] }
 ];
