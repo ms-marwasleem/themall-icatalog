@@ -22,7 +22,7 @@ export const dsec = (title, filter, ...body) => h('div.cpage.dsec', {}, ...frame
 
 const nf = n => Math.round(n).toLocaleString('en-US');
 const compact = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : nf(n);
-const kpiCard = (l, v, sub, cls) => h('div.kpi' + (cls ? '.' + cls : ''), {}, h('div.kl', {}, l), h('div.kv', {}, h('bdi', {}, String(v))), sub ? h('div.ks', {}, sub) : null);
+const kpiCard = (l, v, sub, cls) => h('div.kpi' + (cls ? '.' + cls : ''), {}, h('div.kl', {}, l), h('div.kv', {}, ...(Array.isArray(v) ? [h('bdi', {}, String(v[0])), h('small.ku', {}, ' ' + v[1])] : [h('bdi', {}, String(v))])), sub ? h('div.ks', {}, sub) : null);
 
 /** First inner tab: sales performance (same period filter as the Reports tab). A rep sees his own numbers only. */
 export function perfPage(ctx) {
@@ -72,7 +72,7 @@ export function quotesStatsPage(ctx) {
     const list = shares.filter(s => (all || s.uid === user.id) && s.created >= since && s.created <= until && (!QS.emp || s.uid === QS.emp));
     const opened = list.filter(s => s.opens > 0), late = list.filter(s => !s.opens && Date.now() - s.created > 2 * DAY), day1 = opened.filter(s => s.first_open - s.created <= DAY);
     const ck = s => s.client_id || s.cphone || s.cname || '', pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—', gaps = opened.map(s => s.first_open - s.created).filter(x => x >= 0);
-    const dur = ms => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
+    const dur = ms => ms < 36e5 ? [Math.max(1, Math.round(ms / 6e4)), S.min] : ms < DAY ? [Math.round(ms / 36e5), S.hr] : [Math.round(ms / DAY * 10) / 10, S.day];
     extra.replaceChildren(...[[S.sent, list.length], [S.units, list.reduce((n, s) => n + s.n, 0)], [S.clients, new Set(list.map(ck).filter(Boolean)).size], [S.opened, opened.length], [S.notOpened, list.length - opened.length], [S.rate, pct(opened.length, list.length)], [S.late, late.length], [S.day1, day1.length], [S.avg, gaps.length ? dur(gaps.reduce((a, b) => a + b, 0) / gaps.length) : '—']].map(([l, v]) => kpiCard(l, v)));
   };
   paint(readCache());
@@ -91,7 +91,7 @@ export function clientsStatsPage({ user, go }) {
     if (!f.all) return root.replaceChildren(...frame(N().tab.sclients, [filter], [h('div.empty', {}, store.loaded ? T.empty : Q.load)]));
     const n = k => list.filter(c => c.status === k).length, idx = k => STATUSES.indexOf(k), active = STATUSES.filter(k => k !== 'notint');
     const reached = k => list.filter(c => c.status !== 'notint' && idx(c.status) >= idx(k)).length;
-    const late = list.filter(isOverdue).sort((a, b) => a.follow - b.follow), temps = TEMPS.map(k => [C.temp[k], list.filter(c => temperature(c)?.k === k).length]);
+    const late = list.filter(isOverdue).sort((a, b) => a.follow - b.follow), temps = TEMPS.map(k => [X().cr.temp[k], list.filter(c => temperature(c)?.k === k).length]);
     const stages = h('div.card2', {}, h('h4', {}, T.funnel), ...STATUSES.map(k => h('div.funrow', {}, h('span.pill.sm.stv', { style: { '--sc': STATUS_COLOR[k] } }, h('i'), C.st[k]), h('div.funbar', {}, h('i', { style: { width: n(k) / f.all * 100 + '%', background: STATUS_COLOR[k] } })), h('b', {}, String(n(k))))));
     const steps = h('div.card2', {}, h('h4', {}, Q.steps), ...active.slice(1).map((k, i) => h('div.funrow', {}, h('span.sub', {}, `${C.st[active[i]]} ← ${C.st[k]}`), h('div.funbar', {}, h('i', { style: { width: (reached(active[i]) ? reached(k) / reached(active[i]) * 100 : 0) + '%', background: STATUS_COLOR[k] } })), h('b', {}, pct(reached(k), reached(active[i]))))));
     const split = h('div.card2', {}, h('h4', {}, Q.split), pie([[T.lead, f.lead], [T.opp, f.opp], [T.lost, f.lost]], { empty: S.empty }));

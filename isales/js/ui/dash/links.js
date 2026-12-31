@@ -19,7 +19,7 @@ import { whatsappUrl } from '../phone.js';
 
 const DAY = 864e5;
 let fTab = 'quotes', FS = mkPeriod('all'), fCard = '', cache = (() => { try { return JSON.parse(localStorage.getItem('isales.shares.v1')); } catch { return null; } })();
-const dur = (ms, S) => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} ${S.min}` : ms < DAY ? `${Math.round(ms / 36e5)} ${S.hr}` : `${Math.round(ms / DAY * 10) / 10} ${S.day}`;
+const dur = (ms, S) => ms < 36e5 ? [Math.max(1, Math.round(ms / 6e4)), S.min] : ms < DAY ? [Math.round(ms / 36e5), S.hr] : [Math.round(ms / DAY * 10) / 10, S.day];
 const top = (m, n = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 
 /** Price quotes: statistics of the quotes (client links) the employees sent. An employee sees his own, managers and the admin see everyone's. Cards filter the table. */
@@ -37,7 +37,7 @@ export function linksPage({ user }) {
     const chips = periodFilter(FS, () => draw(cache), { emps: all ? [...new Set(shares.map(s => s.uid))].map(id => ({ id, name: nm(id) })) : null });
     // cards: [filter key | '' (no filter), label, value]
     const cards = [['', S.sent, list.length], ['', S.units, unitsSent], ['', S.clients, nClients(list)], ['opened', S.opened, opened.length], ['notOpened', S.notOpened, list.length - opened.length], ['opened', S.rate, pct(opened.length, list.length)], ['late', S.late, late.length], ['day1', S.day1, day1.length], ['', S.avg, firstGaps.length ? dur(firstGaps.reduce((a, b) => a + b, 0) / firstGaps.length, S) : '—']];
-    const kpi = ([key, l, v], i) => h('button.kpi.kbtn' + (key && fCard === key ? '.on' : '') + (key ? '' : '.static'), { onclick: key ? () => { fCard = fCard === key ? '' : key; draw(cache); } : null }, h('div.kl', {}, l), h('div.kv', {}, String(v)));
+    const kpi = ([key, l, v], i) => h('button.kpi.kbtn' + (key && fCard === key ? '.on' : '') + (key ? '' : '.static'), { onclick: key ? () => { fCard = fCard === key ? '' : key; draw(cache); } : null }, h('div.kl', {}, l), h('div.kv', {}, ...(Array.isArray(v) ? [h('bdi', {}, String(v[0])), h('small.ku', {}, ' ' + v[1])] : [String(v)])));
     const match = { opened: s => s.opens > 0, notOpened: s => !s.opens, late: s => !s.opens && Date.now() - s.created > 2 * DAY, day1: s => s.opens > 0 && s.first_open - s.created <= DAY }[fCard];
     const rows = match ? list.filter(match) : list;
     const emps = [...new Set(list.map(s => s.uid))].map(id => { const m = list.filter(s => s.uid === id), o = m.filter(s => s.opens); return { id, name: nm(id), sent: m.length, clients: nClients(m), units: m.reduce((n, s) => n + s.n, 0), opened: o.length, rate: m.length ? o.length / m.length : 0, opens: m.reduce((n, s) => n + s.opens, 0), last: Math.max(0, ...m.map(s => s.last_open || 0)) }; }).sort((a, b) => b.sent - a.sent);

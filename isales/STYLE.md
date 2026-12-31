@@ -49,3 +49,11 @@ The dashboard tokens `--d-t/h/b/s` are aliases of these. Never write a literal f
 - **goLink / emptyState** (`layout.js`, css §11): when a list/statistic is empty (or a note says "set it in another tab") because the data is edited on another page, show the explanation plus a shortcut button at the END of the row. It uses the same navigation as global search (`dashnav.js` `setNav`) and only appears if the user may open that page.
 - Tabs that show a total above them have no «الكل» tab (units statistics).
 - Scrolling: only `.adm-body` scrolls vertically (the `.tpanel` fills the remaining height); grids use `minmax(min(Nrem,100%),1fr)` so cards never spill past the panel.
+
+## One-place rules (2026-12-31) — all in css/system.css, never per page
+- **Page frame**: the tab panel is the ONLY frame. `.dbox` (the extra box inside a page) has no border/background/padding; same single-frame layout on phone, tablet and desktop (`.tpanel` has no border of its own on phone).
+- **Period filter**: no «الفترة الزمنية» label; the chips and the employee dropdown explain themselves.
+- **Chart titles** (cards in `.sgrid`, `.perf-c`, `.ch-card`): `--d-b`, weight 400.
+- **KPI cards**: tokens `--kl-fs` (label, a notch under a note) and `--ku-fs` (unit next to a number: يوم، جنيه مصري، مليون). A value may be `[number, unit]`; the unit renders small on the same line (`kpiCard` in statsboard.js, links.js).
+- **Account buttons** («حسابي» / «تسجيل خروج»): tab height (`3.4rem`), `--d-s`, weight 400.
+- **Sales chart** («المبيعات خلال الفترة»): step follows the chosen period (days ≤31 d, weeks ≤120 d, months beyond).

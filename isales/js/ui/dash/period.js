@@ -21,7 +21,7 @@ export const canSeeTeam = user => perm(user, 'viewTeamStats');
 /** THE time filter used by every dashboard tab: title + chips (last week / last month / custom / all) + date inputs + optional employee picker. S = state from mkPeriod(). */
 export function periodFilter(S, onChange, { emps } = {}) {
   const T = PL();
-  return h('div.pfilter', {}, h('b.pf-t', {}, T.title),
+  return h('div.pfilter', {},
     h('div.chips.pbar', {}, ...['all', 'w', 'm', 'custom'].map(k => h('button.pill.sm' + (S.range === k ? '.on' : ''), { onclick: () => { S.range = k; onChange(); } }, T.r[k])),
       S.range === 'custom' ? h('span.pf-dates', {}, h('label', {}, T.from), h('input.numin.sm', { type: 'date', value: S.from, onchange: e => { S.from = e.target.value; onChange(); } }), h('label', {}, T.to), h('input.numin.sm', { type: 'date', value: S.to, onchange: e => { S.to = e.target.value; onChange(); } })) : null,
       emps ? h('select.dsel.sm', { 'aria-label': T.emp, onchange: e => { S.emp = e.target.value; onChange(); } }, h('option', { value: '' }, T.allEmp), emps.map(u => h('option', { value: u.id, selected: u.id === S.emp }, u.name))) : null));
