@@ -25,6 +25,7 @@ import { taskDlg } from './tasks.js';
 import { waList } from '../../core/templates.js';
 import { takePreset, onTabReset } from './dashnav.js';
 import { alertName, alertDot } from './alerts.js';
+import { unitChips, stColor } from './unitchips.js';
 import { withCount } from '../../core/format.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, callClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
@@ -32,7 +33,6 @@ const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), ad
 let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
 onTabReset(() => { fView = 'list'; fTag = ''; fTemp = ''; fTab = 'list'; fStatus = ''; fKind = ''; fEmp = ''; fOverdue = false; fUnit = ''; });
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
-const stColor = k => ({ reserved: v('viz-gold'), sold: v('viz-red'), available: v('viz-green') }[k] || v('viz-grey'));
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
 const allAllowed = u => perm(u, 'viewClients');
 
@@ -156,7 +156,7 @@ export function clientsPage({ user }) {
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, ftext: c => c.unit || '', render: unitCell, w: '9rem' },
     { key: 'staff', label: C.staffCol, type: 'node', sort: c => (c.staff || []).length, ftext: c => (c.staff || []).map(nm).join(' '), fopts: () => [...new Set(store.list.flatMap(c => c.staff || []))].map(id => ({ value: nm(id), label: nm(id) })), fmatch: (c, f) => (c.staff || []).map(nm).includes(f), w: '14rem', render: staffCell },
     { key: 'offers', label: C.offers, type: 'ro', w: '9rem' },
-    { key: 'sent', label: C.sentUnits, type: 'node', sort: c => c.units_n, ftext: c => unitList(c).join(' '), w: '22rem', render: c => h('div.uchips', {}, ...(unitList(c).length ? unitList(c).map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])) },
+    { key: 'sent', label: C.sentUnits, type: 'node', sort: c => c.units_n, ftext: c => unitList(c).join(' '), w: '26rem', render: c => unitChips(unitList(c), k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) },
     { key: 'gap', label: C.open, type: 'ro', get: c => dur(c.gap), sort: c => c.gap ?? 1e15, w: '9rem' },
     { key: 'calls', label: C.calls, type: 'node', sort: c => c.calls, ftext: c => String(c.calls), w: '12rem', render: c => h('div.ccell', {}, h('b.num', {}, String(c.calls)), canEdit(c) ? h('button.pill.sm', { onclick: () => callClient(user, c).then(r => toastRes(r)) }, C.callBtn) : null) },
     { key: 'tags', label: R.tags, type: 'node', sort: c => (c.tags || []).join(' '), ftext: c => (c.tags || []).join(' '), fopts: () => allTags().map(t => ({ value: t, label: t })), fmatch: (c, f) => (c.tags || []).includes(f), render: tagsCell, w: '16rem' },
