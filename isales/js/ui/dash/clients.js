@@ -1,6 +1,6 @@
 import { h } from '../dom.js';
 import { frame, tipBox } from './layout.js';
-import { actionMenu } from './actionmenu.js';
+import { actionMenu, rowActions } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
 import { db, isAdmin, userById, logClient, saveQuoteTpl, saveWaTemplates } from '../../data/db.js';
 import { openQuote } from './quoteview.js';
@@ -16,6 +16,7 @@ import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
 import { multiCell, confirmChange } from './phonecell.js';
+import { fillTpl as fillTplX, msgMenu } from './msgpick.js';
 import { v } from '../palette.js';
 import { formDlg, ask, notice, toast, askDelete } from '../dialog.js';
 import { whatsappUrl, phoneValid, emailValid, phoneKey } from '../phone.js';
@@ -107,7 +108,7 @@ export function clientsPage({ user }) {
   const tempPill = c => { const t = temperature(c); return t ? h('span.pill.sm.tp', { style: { '--sc': TEMP_COLOR[t.k] }, title: t.why.map(w => (R.why[w] || w)).join(' · ') + ' (' + t.pts + ')' }, h('i'), R.temp[t.k]) : h('span.dim', {}, R.tempNone); };
   const tagsCell = c => h('div.tagcell', {}, ...(c.tags || []).map(t => h('span.tag', {}, t)), canEdit(c) ? h('button.pill.sm', { onclick: () => tagsDlg(c) }, (c.tags || []).length ? '✎' : '+ ' + R.tags) : null);
   /** Ready follow-up WhatsApp messages (admin edits the list); placeholders are filled with the client, the employee, the project and the unit. */
-  const fillTpl = (txt, c) => txt.replace(/\{name\}/g, c.name || '').replace(/\{employee\}/g, user.name || '').replace(/\{project\}/g, db.project.name || '').replace(/\{unit\}/g, c.unit || (c.sent_codes || [])[0] || '');
+  const fillTpl = (txt, c) => fillTplX(txt, c, user);
   const waDlg = c => { const list = waList(db.users.find(x => x.id === user.id) || user); if (!c.phone) { toast(R.waNoPhone, true); return; } if (!list.length) { toast(D.none, true); return; }
     const ta = h('textarea.numin.ta', { rows: 6 }), sel = h('select.dsel', { onchange: () => { ta.value = fillTpl(list.find(x => x.id === sel.value)?.text || '', c); } }, list.map(x => h('option', { value: x.id }, x.name))); ta.value = fillTpl(list[0].text, c);
     formDlg(R.wa, [{ key: 'a', type: 'info', label: R.waPick, value: sel }, { key: 'b', type: 'info', label: R.waPreview, value: ta }], () => { const txt = ta.value.trim(); if (!txt) return D.errors.nameEmpty; window.open(whatsappUrl(c.phone, txt), '_blank', 'noopener');
@@ -115,10 +116,10 @@ export function clientsPage({ user }) {
   const write_wa = (c, name) => { import('../../sync.js').then(m => m.api(`/client/${c.id}/wa`, { name })).then(() => { logClient(user, 'client.wa', c.name || c.phone, { tpl: name }); refresh(); }); };
   const tplDlg = () => { let list = (db.project.waTemplates || []).map(x => ({ ...x }));
     /* 1) the message sent together with the quote (WhatsApp + e-mail), always first and not deletable; the follow-ups come after it in the order of the client's journey */
-    const Tq = N().tp, qt = {}, qbox = h('div.qtpl', {}, h('h4.qtitle', {}, '1 · ' + R.quoteStep), h('div.sub.dim', {}, Tq.quoteVars),
+    const Tq = N().tp, qt = {}, qbox = h('div.qtpl', {}, h('h4.qtitle', {}, '1 · ' + R.quoteStep), h('div.sub.dim.lines', {}, ...Tq.quoteVars.map(l => h('div', {}, l))),
       ...['wa', 'mail'].map(k => h('div.qk', {}, h('b', {}, k === 'wa' ? Tq.quoteWa : Tq.quoteMail), ...['ar', 'en'].map(l => h('label.f', {}, h('span', {}, Tq.lang[l]), (qt[k + l] = h('textarea.numin.ta', { rows: 5, dir: l === 'ar' ? 'rtl' : 'ltr', placeholder: DEFAULT_QUOTE[l] }, db.project.quoteTpl?.[k]?.[l] || '')))))),
       h('h4.qtitle', {}, R.followStep)); const box = h('div.srcs.tpls'), paint = () => box.replaceChildren(...list.map((x, i) => h('div.trow2', {}, h('input.numin.sm', { value: x.name, placeholder: R.waName, onchange: e => { x.name = e.target.value; } }), h('textarea.numin.ta', { placeholder: R.waText, onchange: e => { x.text = e.target.value; } }, x.text), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 'w' + Math.random().toString(36).slice(2, 7), name: '', text: '' }); paint(); } }, '+ ' + R.waAdd)); paint();
-    formDlg(R.waEdit, [{ key: 'q', type: 'info', label: '', value: qbox }, { key: 'x', type: 'info', label: '', value: box }], () => { for (const k of ['wa', 'mail']) { const r = saveQuoteTpl(user, k, { ar: qt[k + 'ar'].value, en: qt[k + 'en'].value }); if (r.err) return errMsg(r.err); } const r = saveWaTemplates(user, list); if (r.err) return errMsg(r.err); toast(C.saved); }, { okLabel: D.save, note: R.waIntro + ' ' + R.waVars }); };
+    formDlg(R.waEdit, [{ key: 'q', type: 'info', label: '', value: qbox }, { key: 'x', type: 'info', label: '', value: box }], () => { for (const k of ['wa', 'mail']) { const r = saveQuoteTpl(user, k, { ar: qt[k + 'ar'].value, en: qt[k + 'en'].value }); if (r.err) return errMsg(r.err); } const r = saveWaTemplates(user, list); if (r.err) return errMsg(r.err); toast(C.saved); }, { okLabel: D.save, note: R.waVars }); };
   /** Import clients from an Excel / CSV file: pick the file, match its columns, the server merges duplicates by number / e-mail. */
   const importDlg = () => { const box = h('div.imp', {}), maps = {}; let table = null, fileRows = [];
     const KEYS = ['name', 'phone', 'email', 'source', 'notes', 'tags', 'status'], RE = { status: /(مرحله|حاله|status|stage)/, name: /(اسم|name|عميل|client)/, phone: /(هاتف|تليفون|موبايل|جوال|محمول|رقم|phone|mobile|tel|cell)/, email: /(بريد|ايميل|email|mail)/, source: /(مصدر|source)/, notes: /(ملاحظ|note|تعليق|comment)/, tags: /(وسم|وسوم|اوسم|تصنيف|tag|label)/ };
@@ -143,10 +144,10 @@ export function clientsPage({ user }) {
   const unitList = c => [...new Set([...(c.sent_codes || []), c.unit].filter(Boolean))];
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
-    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid, flags: c.pfl || {}, setFlag: (v, f) => edit(c, { pfl: { [phoneKey(v)]: f } }).then(draw),
+    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid, onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v, onUse: n => { if (k === 'wa') write_wa(c, n); } }), flags: c.pfl || {}, setFlag: (v, f) => edit(c, { pfl: { [phoneKey(v)]: f } }).then(draw),
       saveMain: async (v, bad) => { if (bad || (v && !phoneValid(v))) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; },
       saveExtras: async list => { const fresh = list.filter(x => !(c.phones || []).includes(x)), pfl = Object.fromEntries(fresh.map(x => [phoneKey(x), 0])); const r = await edit(c, { phones: list, ...(fresh.length ? { pfl } : {}) }); if (r.err) return false; } }) },
-    { key: 'email', label: C.email, type: 'node', sort: c => c.email || '', ftext: c => (c.emails || [c.email]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'email', id: c.id, main: c.email, extras: (c.emails || []).slice(1), editable: canEdit(c), open: openEm, adding: addEm, redraw: draw, valid: emailValid,
+    { key: 'email', label: C.email, type: 'node', sort: c => c.email || '', ftext: c => (c.emails || [c.email]).join(' '), w: 'max(26rem,280px)', render: c => multiCell({ kind: 'email', id: c.id, main: c.email, extras: (c.emails || []).slice(1), editable: canEdit(c), open: openEm, adding: addEm, redraw: draw, valid: emailValid, onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v }),
       saveMain: async (v, bad) => { if (bad) { toast(D.errors.emailBad, true); return false; } const r = await edit(c, { email: v }); if (r.err) return false; },
       saveExtras: async list => { const r = await edit(c, { emails: list }); if (r.err) return false; } }) },
     { key: 'ch', label: C.ch, type: 'ro', get: c => S.chs[c.last_ch || ''] || '—', fopts: () => ['wa', 'mail', 'other', 'copy'].filter(k => S.chs[k]).map(k => ({ value: k, label: S.chs[k] })), w: '9rem' },
@@ -165,8 +166,8 @@ export function clientsPage({ user }) {
     { key: 'status', label: C.clientStatus, type: 'node', sort: c => STATUSES.indexOf(c.status), render: statusCell, fopts: () => STATUSES.map(k => ({ value: k, label: withCount(C.st[k], ranged().filter(c => c.status === k).length) })), fval: c => c.status, ftext: c => C.st[c.status], w: '11rem' },
     { key: 'follow', label: C.follow, type: 'node', sort: c => c.follow || 1e15, ftext: c => c.follow ? fmtDate(c.follow) : '', render: followCell, w: '14rem' },
     { key: 'notes', label: C.notes, type: 'text', editable: canEdit, w: '22rem', ph: '—' },
-    { key: 'act', label: C.actions, type: 'node', nofilter: true, w: '42rem', render: c => h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, c.phone ? h('a.pill.sm.wa', { href: whatsappUrl(c.phone), target: '_blank', rel: 'noopener' }, C.wa) : null,
-      c.phone ? h('button.pill.sm', { onclick: () => waDlg(c) }, R.wa) : null, h('button.pill.sm', { onclick: () => taskDlg(user, { client: c }) }, '+ ' + R.taskAdd), h('button.pill.sm', { onclick: () => clientCard(c) }, C.timeline), perm(user, 'transferClients') && (c.uid === user.id || all) ? h('button.pill.sm', { onclick: () => transferDlg(c) }, C.transfer) : null, perm(user, 'deleteClients') ? h('button.pill.sm.danger', { onclick: async () => { if (await ask(C.delTitle, C.delMsg(c.name || c.phone), D.delete)) deleteClient(user, c).then(r => toastRes(r)); } }, C.del) : null) }
+    { key: 'act', label: C.actions, type: 'node', nofilter: true, w: '20rem', render: c => rowActions([c.phone && { label: C.call, href: 'tel:' + c.phone }, c.phone && { label: R.wa, onclick: () => waDlg(c) }, { label: '+ ' + R.taskAdd, onclick: () => taskDlg(user, { client: c }) }, { label: C.timeline, onclick: () => clientCard(c) }, perm(user, 'transferClients') && (c.uid === user.id || all) && { label: C.transfer, onclick: () => transferDlg(c) }],
+      perm(user, 'deleteClients') ? { what: c.name || c.phone, title: C.delTitle, msg: C.delMsg(c.name || c.phone), run: () => deleteClient(user, c).then(r => toastRes(r)) } : null) }
   ];
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 

@@ -13,7 +13,7 @@
   font-size:var(--fs-h);
   font-weight:400;
 }
-.dlg p {
+.dlg p, .dlg .dnote {
   font-size:var(--fs-b);
   color:var(--text-2);
 }

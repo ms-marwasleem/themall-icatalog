@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { pageHead } from './layout.js';
+import { rowActions } from './actionmenu.js';
 import { db, onChange, addLocation, renameLocation, deleteLocation, unitsAt, isAdmin } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { txtIn, done } from './fields.js';
@@ -15,7 +16,7 @@ export function locationNames({ user, redraw, title }) {
     v => { const r = addLocation(user, v); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add }) }, '+ ' + L.add);
   const rows = db.project.locations.map(l => h('tr', {}, h('td', {}, txtIn(l.ar, v => rename(l, { ar: v }), { w: '100%' })), h('td', {}, txtIn(l.en, v => rename(l, { en: v }), { w: '100%' })),
     h('td.ro', {}, String(unitsAt(l.id))),
-    h('td', {}, h('button.pill.sm.danger', { onclick: async () => { const n = unitsAt(l.id); if (!await ask(L.delTitle, L.delMsg(l[getLang()] || l.ar, n), D.delete)) return; const r = deleteLocation(user, l.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, D.delete))));
+    h('td', {}, rowActions([], { what: l[getLang()] || l.ar, title: L.delTitle, msg: L.delMsg(l[getLang()] || l.ar, unitsAt(l.id)), run: () => { const r = deleteLocation(user, l.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }))));
   return h('div.loc-panel', {}, pageHead(title, L.intro, addBtn),
     h('div.dt-wrap', {}, h('table.dt', {}, h('thead', {}, h('tr', {}, [L.nameAr, L.nameEn, L.units, ''].map(x => h('th', {}, x)))), h('tbody', {}, rows.length ? rows : h('tr', {}, h('td.empty-row', { colspan: 4 }, L.none))))));
 }

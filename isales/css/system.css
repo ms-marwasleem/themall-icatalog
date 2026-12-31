@@ -89,7 +89,7 @@ table.dt th{background:var(--sa);z-index:4}
 .dt-bar>:is(.btn,.acts),.dbar>:is(.btn,.acts){order:90;flex:none;margin-inline-start:0}
 .dt-bar>:is(.btn,.acts):not(:is(.btn,.acts)~*),.dbar>:is(.btn,.acts):not(:is(.btn,.acts)~*){margin-inline-start:auto}
 .acts.end,.rp-go{justify-content:flex-end}   /* a stand-alone group of actions sits at the END of its row */
-.plh>.acts.end{margin-inline-start:auto;flex:0 1 auto}
+.plh>.acts.end,.plh>.racts{margin-inline-start:auto;flex:0 1 auto}
 
 /* ---------- 10. infoTip: explanation behind a small "i" (js/ui/dash/layout.js tipHead / tipBox) ----------
    The heading row keeps the "i" at its start side (right in Arabic); the text slides open on its own line under it and takes no room while closed. */

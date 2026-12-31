@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { pageHead } from './layout.js';
+import { trashBtn } from './actionmenu.js';
 import { db, can, addPhase, renamePhase, setPhaseOpen, setPhaseUnits, deletePhase } from '../../data/db.js';
 import { dt, errMsg } from './dt.js';
 import { X } from './strings.js';
@@ -25,7 +26,7 @@ export function phasesPage({ user, redraw }) {
       h('div.sub', {}, P.units + ': ', h('b', {}, P.unitsN(n)), codes.length ? ' — ' + codes.join('، ') : ''),
       h('div.acts.end', {}, h('button.btn.sm' + (ph.open ? '' : '.primary'), { onclick: () => { const r = setPhaseOpen(user, ph.id, !ph.open); done(r.err ? r : { msg: P.saved }); } }, ph.open ? P.closeIt : P.openIt),
         h('button.pill', { onclick: () => pickUnits(ph.name, ph.id, codes, c => { const r = setPhaseUnits(user, ph.id, c); if (r.err) return errMsg(r.err); toast(P.saved); }) }, P.pick),
-        h('button.pill.danger', { onclick: async () => { if (!await ask(P.delTitle, P.delMsg(ph.name, n), D.delete)) return; const r = deletePhase(user, ph.id); r.err ? toast(errMsg(r.err), true) : toast(P.saved); } }, P.del)));
+        trashBtn({ what: ph.name, title: P.delTitle, msg: P.delMsg(ph.name, n), run: () => { const r = deletePhase(user, ph.id); r.err ? toast(errMsg(r.err), true) : toast(P.saved); } })));
   });
   const free = units().filter(u => !u.phase).length;
   return h('div.cpage', {}, pageHead(D.tabs.phases || P.tab, P.intro, addBtn), h('div.phgrid', {}, cards.length ? cards : h('div.empty', {}, P.none)), free && cards.length ? h('div.sub', {}, P.unassigned(free)) : null);

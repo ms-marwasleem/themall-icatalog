@@ -262,6 +262,11 @@ input[type=range]::-moz-range-thumb {
   min-width:0;
   max-width:100%;
 }
+.ttools>.btn.sm, .ttools>.amenu>.amenu-btn {
+  box-sizing:border-box;
+  min-width:var(--btn-sm-w);
+  justify-content:center;
+}
 .ihead:has(>.ttools) {
   container:ihead / inline-size;
 }
