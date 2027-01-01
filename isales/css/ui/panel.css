@@ -519,7 +519,7 @@
     line-height:2.4rem;
   }
   .panel .fl.sl {
-    grid-template-columns:5rem minmax(0,1fr) 9rem;
+    grid-template-columns:minmax(5rem,auto) minmax(0,1fr);
   }
   .urow {
     grid-template-columns:5rem minmax(0,1fr) auto;

@@ -532,7 +532,17 @@ input.dc {
 .imp-prev {
   margin-top:.6rem;
 }
+.dlg:has(.loc-dlg) {
+  width:min(96rem,94vw);
+}
 .loc-dlg {
   max-height:70vh;
   overflow:auto;
+}
+.loc-dlg table.dt {
+  width:100%;
+}
+.loc-dlg .numin.sm {
+  width:100%;
+  min-width:18rem;
 }

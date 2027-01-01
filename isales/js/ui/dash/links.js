@@ -37,7 +37,7 @@ export function linksPage({ user }) {
     const cols = [{ key: 'created', label: S.time, type: 'ro', get: s => fmtDate(s.created, true), sort: s => s.created, w: '16rem' },
       ...(all ? [{ key: 'who', label: S.emp, type: 'ro', get: s => nm(s.uid), sort: s => nm(s.uid), fopts: () => [...new Set(shares.map(x => x.uid))].map(id => ({ value: id, label: nm(id) })), fval: s => s.uid, w: '12rem' }] : []),
       { key: 'cname', label: S.client, type: 'ro', get: s => s.cname || '', w: '13rem' },
-      { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: '17rem', ftext: s => s.cphone || '', render: s => phoneCell(s.cphone, false, () => false) },
+      { key: 'cphone', label: S.phone, type: 'node', sort: s => s.cphone || '', w: 'max(29rem,290px)', ftext: s => s.cphone || '', render: s => phoneCell(s.cphone, false, () => false) },
       { key: 'meet', label: S.meet, type: 'ro', enumF: true, get: s => s.meet ? C.meetT[s.meet] : '', w: '10rem' },
       { key: 'codes', label: S.unitsCol, type: 'node', ftext: s => s.codes.join(' '), sort: s => s.codes.length, w: '26rem', render: s => unitChips(s.codes, k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + (db.units[k] ? ' (' + t().fst[db.units[k].status] + ')' : ''))) },
       { key: 'view', label: S.view, type: 'node', nofilter: true, w: '9rem', render: s => h('button.pill.sm', { onclick: () => openQuote(s.id) }, S.view) }, { key: 'ch', label: S.ch, type: 'ro', enumF: true, get: s => S.chs[s.ch || ''], w: '11rem' },

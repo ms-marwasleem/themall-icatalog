@@ -2,11 +2,12 @@ import { onTabReset } from './dashnav.js';
 import { h, s } from '../dom.js';
 import { tipHead, tools } from './layout.js';
 import { trashBtn } from './actionmenu.js';
-import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome, movePhoto } from '../../data/db.js';
+import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome, movePhoto, reorderPhotos } from '../../data/db.js';
 import { uploadImage } from '../../sync.js';
 import { geometry } from '../../data/units-geometry.js';
 import { compass } from '../compass.js';
 import { icon } from '../icons.js';
+import { dragSort } from './dragsort.js';
 import { dt, errMsg } from './dt.js';
 import { fld, numIn, txtIn, selIn, done } from './fields.js';
 import { ask, formDlg, toast, askDelete } from '../dialog.js';
@@ -107,7 +108,7 @@ export function projectPage({ user, redraw }) {
   const fileIn = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' }, onchange: async e => { const files = [...e.target.files]; e.target.value = '';
     for (const f of files) { if (uploadedCount() >= PHOTO_MAX) { toast(errMsg('photoLimit'), true); break; }
       try { const r = addPhoto(user, await shrink(f)); if (r.err) { toast(errMsg(r.err), true); break; } toast(D.saved); } catch (x) { toast(errMsg(x.code || 'badField'), true); if (x.code === 'photoLimit' || x.code === 'photoTotal') break; } } } });
-  const photo = (p, i, all) => h('div.phcard', {}, h('img', { src: p.src, alt: '', loading: 'lazy' }),
+  const photo = (p, i, all) => h('div.phcard', { 'data-id': p.id }, h('img', { src: p.src, alt: '', loading: 'lazy', draggable: 'false' }), h('button.dgrip', { type: 'button', title: P.drag, 'aria-label': P.drag, html: icon('grip') }),
     i > 0 ? h('button.mv.prev', { title: P.photoPrev, 'aria-label': P.photoPrev, onclick: () => movePhoto(user, p.id, -1) }, '‹') : null, i < all.length - 1 ? h('button.mv.next', { title: P.photoNext, 'aria-label': P.photoNext, onclick: () => movePhoto(user, p.id, 1) }, '›') : null,
     h('button.star' + (p.home ? '.on' : ''), { title: p.home ? P.starOn : P.starOff, 'aria-label': p.home ? P.starOn : P.starOff, onclick: () => { const r = setPhotoHome(user, p.id, !p.home); r.err ? toast(errMsg(r.err), true) : null; } }, h('span', { html: icon('star') })),
     isFixedPhoto(p) ? null : h('button.del', { onclick: async () => { if (!await askDelete('', P.photoDel, P.photoDelMsg)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
@@ -121,6 +122,6 @@ export function projectPage({ user, redraw }) {
       ...(isSuper(user) ? [tipHead('h4', P.northT, P.northHint), northSetter(pr, save, P)] : [])),
     h('div.card2', {}, tipHead('h4', P.feats, P.featHint, tools(h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd))), gridTable([P.icon, P.featNameAr, P.featNameEn, P.featCount], pr.highlights.map(x => [x.id, featRow(x)]))),
     h('div.card2', {}, tipHead('h4', P.places, P.mapUpHint, tools(h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd))), gridTable(['', ...P.placeCols], pr.landmarks.map(l => [l.id, placeRow(l)]), selPlace), h('div.acts.end', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
-    h('div.card2', {}, tipHead('h4', P.photos, P.photosHint, tools([h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn])), h('div.sub.dim', {}, P.photoCount(uploadedCount(), PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
+    h('div.card2', {}, tipHead('h4', P.photos, P.photosHint, tools([h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn])), h('div.sub.dim', {}, P.photoCount(uploadedCount(), PHOTO_MAX)), (() => { const g = h('div.phgrid', {}, pr.photos.map(photo)); dragSort(g, { item: '.phcard', handle: '.dgrip', onDrop: ids => { const r = reorderPhotos(user, ids); r.err ? toast(errMsg(r.err), true) : null; } }); return g; })()),
   );
 }

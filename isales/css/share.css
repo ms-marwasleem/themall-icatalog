@@ -2,7 +2,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{font-family:var(--font-ui);font-weight:300;background:var(--doc-line-8);color:var(--ink);line-height:1.6;min-height:100vh}
-.num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.num{direction:inherit;unicode-bidi:isolate;display:inline-block}
 .msg{max-width:520px;margin:18vh auto 0;padding:0 24px;text-align:center;color:var(--ink-soft);font-size:var(--fp-17)}.msg b{display:block;font-weight:500;color:var(--ink);font-size:var(--fp-20);margin-bottom:6px}
 .page{max-width:760px;margin:14px auto 40px;background:var(--white);box-shadow:0 10px 40px var(--shade-13);border-radius:14px}
 /* "what changed since it was sent": green text inside the page body, under the sender line, no background */

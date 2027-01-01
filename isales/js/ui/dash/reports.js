@@ -36,7 +36,7 @@ const TX = {
     },
     h: {
       item: 'البند', count: 'العدد', value: 'القيمة', emp: 'الموظف', res: 'حجوزات', resV: 'قيمة الحجوزات', sold: 'مبيعات', soldV: 'قيمة المبيعات', week: 'الأسبوع (يبدأ من)', date: 'التاريخ', unit: 'الوحدة', floor: 'الدور', loc: 'موقع الوحدة', act: 'النشاط', op: 'العملية', price: 'السعر',
-      sentU: 'مرات الإرسال', openedU: 'مرات الفتح', ch: 'القناة', sent: 'أُرسلت', opened: 'فُتحت', rate: 'نسبة الفتح', status: 'الحالة', src: 'المصدر', conv: 'تم البيع', convR: 'نسبة التحويل', client: 'العميل', phone: 'الهاتف', follow: 'موعد المتابعة', senders: 'الموظفون',
+      sentU: 'مرات الإرسال', openedU: 'مرات الفتح', ch: 'أرسل عبر', sent: 'أُرسلت', opened: 'فُتحت', rate: 'نسبة الفتح', status: 'الحالة', src: 'المصدر', conv: 'تم البيع', convR: 'نسبة التحويل', client: 'العميل', phone: 'الهاتف', follow: 'موعد المتابعة', senders: 'الموظفون',
       avail: 'متاحة', reserved: 'محجوزة', soldU: 'مباعة', total: 'الإجمالي', availV: 'قيمة المتاح', ppm: 'متوسط سعر المتر', avgP: 'متوسط سعر الوحدة', units: 'عدد الوحدات', area: 'المساحة الكلية (م²)',
       logins: 'تسجيلات الدخول', unitEd: 'تعديلات الوحدات', quotes: 'عروض الأسعار', clientsA: 'إجراءات العملاء', other: 'أخرى', calls: 'المكالمات', newCl: 'عملاء أُضيفوا', actn: 'الإجراء', target: 'الهدف', all: 'الإجمالي'
     },
@@ -61,7 +61,7 @@ const TX = {
     },
     h: {
       item: 'Item', count: 'Count', value: 'Value', emp: 'Employee', res: 'Reservations', resV: 'Reserved value', sold: 'Sales', soldV: 'Sales value', week: 'Week (starting)', date: 'Date', unit: 'Unit', floor: 'Floor', loc: 'Location', act: 'Activity', op: 'Action', price: 'Price',
-      sentU: 'Times sent', openedU: 'Times opened', ch: 'Channel', sent: 'Sent', opened: 'Opened', rate: 'Open rate', status: 'Status', src: 'Source', conv: 'Sold', convR: 'Conversion', client: 'Client', phone: 'Phone', follow: 'Follow-up date', senders: 'Employees',
+      sentU: 'Times sent', openedU: 'Times opened', ch: 'Sent via', sent: 'Sent', opened: 'Opened', rate: 'Open rate', status: 'Status', src: 'Source', conv: 'Sold', convR: 'Conversion', client: 'Client', phone: 'Phone', follow: 'Follow-up date', senders: 'Employees',
       avail: 'Available', reserved: 'Reserved', soldU: 'Sold', total: 'Total', availV: 'Available value', ppm: 'Avg price per m²', avgP: 'Avg unit price', units: 'Units', area: 'Total area (m²)',
       logins: 'Sign-ins', unitEd: 'Unit edits', quotes: 'Quotes', clientsA: 'Client actions', other: 'Other', calls: 'Calls', newCl: 'Clients added', actn: 'Action', target: 'Target', all: 'Total'
     },

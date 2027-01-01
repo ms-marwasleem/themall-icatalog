@@ -15,7 +15,7 @@ const D = {
     ustat: { noFloors: 'لا توجد أدوار معرّفة للمشروع.', floors: 'حسب الأدوار', phases: 'حسب المراحل', all: 'الكل', noPhase: 'بدون مرحلة' },
     go: { phases: 'الانتقال إلى مراحل الطرح', ppm: 'الانتقال إلى سعر المتر', plans: 'الانتقال إلى خطط السداد', project: 'الانتقال إلى بيانات المشروع', units: 'الانتقال إلى الوحدات', employees: 'الانتقال إلى الموظفين', locations: 'الانتقال إلى المواقع' },
     set: { intro: 'الإعدادات العامة التي يعتمدها جميع الموظفين ما لم يعدّل الموظف نسخته الخاصة من حسابه.' },
-    tp: { mineTitle: 'قوالب رسائلي', mineIntro: 'عدّل صياغة رسائلك الخاصة. إن لم تعدّلها تُستخدم النسخة الأصلية التي حددها المدير العام.', defTitle: 'القوالب الافتراضية للرسائل', defIntro: 'الصياغة التي يستخدمها كل موظف ما لم يعدّل قالبه من صفحة حسابه.',
+    tp: { mineTitle: 'قوالب رسائلي', mineIntro: 'نسخة خاصة بك تؤثر على رسائلك وحدك. تُستخدم القوالب الافتراضية إلى أن تعدّلها.', defTitle: 'القوالب الافتراضية للرسائل', defIntro: 'الأساس المعتمد لجميع أعضاء الفريق، يعدّله المدير. يستخدمه كل موظف ما لم يعدّل نسخته الخاصة من صفحة حسابه.',
       waMine: 'رسائل المتابعة', waDef: 'رسائل المتابعة (الافتراضية)', quoteWa: 'رسالة إرسال عرض السعر عبر واتساب', quoteMail: 'رسالة إرسال عرض السعر عبر البريد الإلكتروني', custom: 'معدّل', original: 'الأصلي', reset: 'رجوع للأصلي', resetTitle: 'الرجوع للأصلي', resetMsg: 'سيُحذف قالبك الخاص وتُستخدم النسخة الأصلية. هل تريد المتابعة؟', lang: { ar: 'العربية', en: 'English' },
       quoteVars: ['{name} اسم العميل', '{project} اسم المشروع', '{count} عدد الوحدات', '{link} رابط العرض', '{employee} اسم الموظف', 'اترك الحقل فارغًا لاستخدام الصياغة الأصلية.'] }
   },
@@ -33,7 +33,7 @@ const D = {
     ustat: { noFloors: 'No floors are defined for the project.', floors: 'By floors', phases: 'By phases', all: 'All', noPhase: 'No phase' },
     go: { phases: 'Go to launch phases', ppm: 'Go to price per m²', plans: 'Go to payment plans', project: 'Go to project data', units: 'Go to units', employees: 'Go to employees', locations: 'Go to locations' },
     set: { intro: 'Company-wide settings used by every employee unless he edits his own copy in his account.' },
-    tp: { mineTitle: 'My message templates', mineIntro: 'Edit the wording of your own messages. If you do not, the original wording set by the general manager is used.', defTitle: 'Default message templates', defIntro: 'The wording every employee uses unless he edits his own template from his account page.',
+    tp: { mineTitle: 'My message templates', mineIntro: 'A personal copy that affects only your own messages. The team defaults are used until you edit it.', defTitle: 'Default message templates', defIntro: 'The base wording for the whole team, edited by the manager. Every employee uses it unless he edits his own copy from his account page.',
       waMine: 'Follow-up messages', waDef: 'Follow-up messages (default)', quoteWa: 'Quote message sent by WhatsApp', quoteMail: 'Quote message sent by e-mail', custom: 'Edited', original: 'Original', reset: 'Back to original', resetTitle: 'Back to the original', resetMsg: 'Your own template will be deleted and the original used. Continue?', lang: { ar: 'Arabic', en: 'English' },
       quoteVars: ['{name} client name', '{project} project name', '{count} number of units', '{link} quote link', '{employee} employee name', 'Leave empty to use the original wording.'] }
   }

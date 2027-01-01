@@ -52,14 +52,17 @@ let lastTab = (() => { try { return sessionStorage.getItem('isales.dashtab'); } 
 /** Red badge on a tab / section = sum of the alerts living in it (one source: alerts.js). The same alerts also carry their own badge on the exact element inside the page. */
 const badge = (k, user) => tabCount(k, user);
 const keysOf = g => g.tabs.flatMap(k => TAB_ALERTS[k] || []);
+/** Bring the active chip into view by scrolling ONLY its own row (scrollIntoView also scrolls the page itself sideways on iPad and leaves a white strip at the screen edge). */
+const reveal = r => { const on = r.querySelector('.on'); if (!on || r.scrollWidth <= r.clientWidth) return; const a = on.getBoundingClientRect(), b = r.getBoundingClientRect(); if (a.left < b.left) r.scrollLeft -= b.left - a.left; else if (a.right > b.right) r.scrollLeft += a.right - b.right; };
 /** The dashboard: one data layer (db.js), pages are plain functions. Returns a node plus destroy(). */
 export function dashboard(user, { nav } = {}) {
   const groups = groupsFor(user), tabs = groups.flatMap(g => g.tabs); let tab = tabs.includes(lastTab) || lastTab === 'profile' ? lastTab : tabs[0];
-  const bar = h('div.chips.adm-tabs'), inner = h('div.chips.inner-tabs'), body = h('div.adm-body'), N_ = () => N().sec;
+  const secName = h('span.ph-sec'), bar = h('div.chips.adm-tabs'), inner = h('div.chips.inner-tabs'), body = h('div.adm-body'), N_ = () => N().sec;
   const sumBadge = g => groupCount(g, user);
   // Sections are drawn twice from the same list: a vertical menu under the user card (desktop / tablet) and a strip on top (portrait phone). Inner tabs sit above the page.
   const open = k => { resetTabs(); tab = lastTab = k; try { sessionStorage.setItem('isales.dashtab', k); } catch (e) {} draw(); body.scrollTop = 0; window.AppUpdater?.transition(); };
   const drawBar = () => { const D = dt(), cur = secOf(user, tab), g0 = groups.find(g => g.id === cur);
+    secName.textContent = g0 ? ' · ' + N_()[g0.id] : '';
     const goSec = g => () => open(g.tabs.includes(tab) ? tab : g.tabs[0]);
     bar.replaceChildren(...groups.map(g => { const n = sumBadge(g); return h('button.pill' + (cur === g.id ? '.on' : ''), { onclick: goSec(g), title: tabTitle(keysOf(g), user) || null }, N_()[g.id], n ? h('b.dot', {}, String(n)) : null); }));
     nav?.replaceChildren(...groups.map(g => { const n = sumBadge(g);
@@ -67,7 +70,7 @@ export function dashboard(user, { nav } = {}) {
     const label = k => D.tabs[k] || N().tab[k] || k;
     inner.replaceChildren(...(g0 && g0.tabs.length > 1 ? g0.tabs.map(k => { const n = badge(k, user); return h('button.pill.sm' + (tab === k ? '.on' : ''), { onclick: () => open(k), title: tabTitle(TAB_ALERTS[k] || [], user) || null }, label(k), n ? h('b.dot', {}, String(n)) : null); }) : []));
     inner.hidden = !inner.childNodes.length;
-    requestAnimationFrame(() => [bar, inner].forEach(r => r.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))); };
+    requestAnimationFrame(() => [bar, inner].forEach(reveal)); };
   const draw = () => { drawBar();
     const page = PAGES[tab]({ user, go: k => open(k), redraw: draw });
     body.replaceChildren(page);
@@ -81,7 +84,7 @@ export function dashboard(user, { nav } = {}) {
   const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } drawBar(); });
   const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),
     h('a', { href: `https://${location.host.replace(/^isales\./, 'icatalog.')}/`, target: '_blank', rel: 'noopener' }, getLang() === 'en' ? 'Open iCATALOG' : 'افتح iCATALOG')) : null;
-  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title), globalSearch({ user, go: k => open(k), can })), demo, bar, h('div.tpanel', {}, inner, body));
+  const root = h('div.dash', {}, h('div.ph', {}, h('h2', {}, dt().title, secName), globalSearch({ user, go: k => open(k), can })), demo, bar, h('div.tpanel', {}, inner, body));
   root.openProfile = () => { resetTabs(); tab = lastTab = 'profile'; draw(); body.scrollTop = 0; };
   return root;
 }

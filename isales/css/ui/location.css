@@ -156,6 +156,13 @@
   color:var(--text-2);
   font-size:var(--fs-b);
 }
+.lm-row .d {
+  margin-inline-start:auto;
+}
+[dir=rtl] .lm-row .d {
+  margin-inline-start:0;
+  margin-inline-end:auto;
+}
 .lm-row:hover {
   background:rgba(var(--ov),.04);
 }

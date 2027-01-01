@@ -82,7 +82,7 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
     for (const c of cols) { const f = cf[c.key]; if (!f) continue; const o = optsOf(c); list = list.filter(r => c.fmatch ? c.fmatch(r, f) : o ? (c.fval ? c.fval(r) : val(r, c) ?? '') === f || ftext(r, c) === (o.find(x => x.value === f)?.label) : norm(ftext(r, c)).includes(f)); }
     if (sk) { const c = cols.find(x => x.key === sk), f = r => c.sort ? c.sort(r) : val(r, c); list = [...list].sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), undefined, { numeric: true })) * sd; }); }
     info.textContent = count ? count(list.length) : '';
-    body.replaceChildren(...(list.length ? list.map(r => h('tr', {}, cols.map(c => cell(r, c)))) : [h('tr', {}, h('td.empty-row', { colspan: cols.length }, D.noRows))]));
+    body.replaceChildren(...(list.length ? list.map(r => h('tr', { 'data-id': r.id ?? null }, cols.map(c => { const td = cell(r, c); td.dataset.label = c.label || ''; td.dataset.key = c.key; return td; }))) : [h('tr', {}, h('td.empty-row', { colspan: cols.length }, D.noRows))]));
   }
   function draw() { const sc = wrap.scrollLeft, st = wrap.scrollTop; syncs.forEach(f => f()); drawBody(); wrap.scrollLeft = sc; wrap.scrollTop = st; }
   root.refresh = draw; draw(); return root;

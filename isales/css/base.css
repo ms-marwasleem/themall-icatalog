@@ -6,7 +6,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-size:min(calc(100v
 body{font-family:var(--font-ui);font-weight:300;color:var(--text);background:var(--page);overflow:hidden;height:100%;position:fixed;inset:0;width:100%;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 [hidden]{display:none!important}
-.num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.num{direction:inherit;unicode-bidi:isolate;display:inline-block}
 .display{font-family:var(--font-display);letter-spacing:.35rem}
 svg.i{width:2.2rem;height:2.2rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @keyframes fadeUp{from{opacity:0;transform:translateY(1.2rem)}to{opacity:1;transform:none}}

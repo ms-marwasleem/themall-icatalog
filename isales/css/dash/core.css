@@ -107,3 +107,13 @@ html[dir=ltr] table.dt input.dc[dir=ltr] {
 .dash .ph h2 {
   white-space:nowrap;
 }
+/* landscape screens: the current section (إحصائيات، CRM، المشروع…) sits beside the dashboard title */
+.ph-sec {
+  display:none;
+  color:var(--gold);
+}
+@media (orientation:landscape) {
+  .ph-sec {
+    display:inline;
+  }
+}

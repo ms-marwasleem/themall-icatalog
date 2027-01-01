@@ -25,6 +25,45 @@
   font-size:var(--d-h);
   font-weight:400;
 }
+.plmv {
+  margin-inline-start:auto;
+}
+.plh .dgrip {
+  display:inline-flex;
+  width:2.4rem;
+  height:2.6rem;
+  align-items:center;
+  justify-content:center;
+  color:var(--muted);
+  cursor:grab;
+  touch-action:none;
+  flex:none;
+}
+.plh .dgrip .i {
+  width:100%;
+  height:100%;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:3;
+  stroke-linecap:round;
+}
+.pldef {
+  min-height:0;
+}
+.pldef:empty {
+  display:none;
+}
+.pldef-on {
+  color:var(--gold);
+  font-size:var(--fs-s);
+}
+.plcard.dragging {
+  opacity:.55;
+  border-color:var(--gold);
+}
+.ibtn.mvb:disabled {
+  opacity:.35;
+}
 .plbody {
   display:flex;
   flex-wrap:wrap;
@@ -330,6 +369,12 @@
 }
 .tplrow .tplst {
   font-size:var(--fs-s);
+}
+.tplrow .tplst.on {
+  color:var(--gold);
+}
+.tpintro {
+  margin:0 0 .8rem;
 }
 .tplrow>.btn {
   align-self:start;

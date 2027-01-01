@@ -1,10 +1,10 @@
 // Price maths for the client web page: the same rules as core/pricing.js + ui/planinfo.js, but pure (all data is passed in), so it
 // can run on the page of a client who has no iSALES account. Prices are always recomputed from the CURRENT dashboard data.
-import { payCount } from '../core/plan.js';
-import { t } from '../i18n.js';
+import { payCount, planName } from '../core/plan.js';
+import { t, getLang } from '../i18n.js';
 
 /** Fingerprint of a payment plan's terms (used to tell the client "payment plans were updated"). */
-export const planSig = p => JSON.stringify([p.kind, p.years || 0, p.down || 0, p.freq || '', (p.payments || []).map(x => [x.name, x.type, x.pct, x.amt, x.mode, x.every, x.due])]);
+export const planSig = p => JSON.stringify([...(p.name ? [p.name] : []), p.kind, p.years || 0, p.down || 0, p.freq || '', (p.payments || []).map(x => [x.name, x.type, x.pct, x.amt, x.mode, x.every, x.due])]);
 
 /** P = project (plans, ppm, maintenance, frequencies, customPlan, defaultPlanId). */
 export function makeCalc(P) {
@@ -55,7 +55,7 @@ export function makeCalc(P) {
     }
     const p = P.plans.find(x => x.id === e.id); if (!p) return null;
     const q = quote(unit, p, disc); if (!q) return null;
-    return p.kind === 'cash' ? { id: p.id, q, name: T.cash, sub: T.downPct(100), freq: null } : { id: p.id, q, name: T.years(p.years), sub: T.downPct(p.down), freq: p.freq };
+    return p.kind === 'cash' ? { id: p.id, q, name: planName(p, getLang()) || T.cash, sub: T.downPct(100), freq: null } : { id: p.id, q, name: planName(p, getLang()) || T.years(p.years), sub: T.downPct(p.down), freq: p.freq };
   }
   /** Registered plans in the dashboard's order, custom last. */
   const orderPicks = list => { const idx = e => e.id === 'custom' ? 1e6 : P.plans.findIndex(p => p.id === e.id); return [...list].sort((a, b) => idx(a) - idx(b)); };

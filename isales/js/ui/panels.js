@@ -1,7 +1,9 @@
 import { h, countTo } from './dom.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
+import { planName } from '../core/plan.js';
 import { state, data, set, floorUnits, plansOf } from '../store.js';
 import { money, nf, iso } from '../core/format.js';
+import { latinDigits } from '../core/text.js';
 import { notice, formDlg } from './dialog.js';
 import { perm } from '../core/permissions.js';
 import { customQuote, maxExtraAmt, listPrice, customTotal } from '../core/pricing.js';
@@ -14,7 +16,7 @@ import { effStatus } from '../data/db.js';
 export { planOf };
 const plans = u => u ? data.project.plans.filter(p => ppmFor(u, p.id) > 0) : data.project.plans; // plans with no price for this unit are hidden
 const flat = (...k) => k.flat(Infinity).filter(x => x != null && x !== false);
-const planTab = p => p.kind === 'cash' ? [t().cash, t().downPct(100)] : [t().years(p.years), t().downPct(p.down)];
+const planTab = p => p.kind === 'cash' ? [planName(p, getLang()) || t().cash, t().downPct(100)] : [planName(p, getLang()) || t().years(p.years), t().downPct(p.down)];
 
 /* ---------- shortlist + picked plans (one source of truth for unit panel and shortlist) ---------- */
 export const inShortlist = code => state.shortlist.some(x => x.code === code);
@@ -76,9 +78,13 @@ function customBuilder(u, code) {
   const sync = () => { if (entry()) state.cp = structuredClone(entry().cp); };
   const chip = (label, on, fn) => h('button.pill' + (on ? '.on' : ''), { onclick: fn }, label);
   const seg = (mode, fn) => h('div.seg', {}, [['pct', T.byPct], ['amt', T.byAmt]].map(([m, l]) => h('button' + (mode === m ? '.on' : ''), { onclick: () => fn(m) }, l)));
-  const sliderRow = (label, min, max, step, val, fmt, on) => { const dv = h('b.num', {}, fmt(val)), inp = h('input', { type: 'range', min, max, step, value: val });
+  /** typed = a percentage slider: its value is a button; a tap turns it into a field where an exact value can be typed (clamped to the slider's range and step). */
+  const sliderRow = (label, min, max, step, val, fmt, on, typed) => { const dv = typed ? h('button.num.numedit', { type: 'button', title: T.typeValue, 'aria-label': T.typeValue }, fmt(val)) : h('b.num', {}, fmt(val)), inp = h('input', { type: 'range', min, max, step, value: val });
     const paint = () => inp.style.setProperty('--p', ((inp.value - min) / ((max - min) || 1) * 100) + '%'); paint();
     inp.addEventListener('input', () => { paint(); dv.textContent = fmt(+inp.value); on(+inp.value); });
+    if (typed) dv.addEventListener('click', () => { const f = h('input.numin.sm.numtype', { type: 'text', inputmode: 'decimal', dir: 'ltr', value: String(+inp.value), 'aria-label': T.typeValue }); let fin = false;
+      const commit = ok => { if (fin) return; fin = true; if (ok) { const x = parseFloat(latinDigits(f.value).replace(',', '.')); if (isFinite(x)) { const v = Math.min(max, Math.max(min, Math.round(x / step) * step)), r = Math.round(v * 100) / 100; inp.value = r; paint(); dv.textContent = fmt(r); on(r); } } f.replaceWith(dv); };
+      f.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } else if (e.key === 'Escape') commit(false); }); f.addEventListener('blur', () => commit(true)); dv.replaceWith(f); f.focus(); f.select(); });
     return h('div.slider-row', {}, h('div.top', {}, h('span', {}, label), dv), inp); };
   const numRow = (label, val, on) => { const inp = h('input.numin', { type: 'text', inputmode: 'numeric', value: val ? nf(val) : '', placeholder: T.amountPh });
     inp.addEventListener('input', () => { const v = +inp.value.replace(/[^\d]/g, ''); on(v); });
@@ -99,14 +105,14 @@ function customBuilder(u, code) {
     const yearsEl = sliderRow(T.yearsLbl, C.years.min, C.years.max, 1, c.years, v => T.years(v), v => { c.years = v; sync(); drawSum(); });
     const downEl = [h('div.sub.rowsp', {}, T.downPay, seg(c.downMode, m => { c.downMode = m; if (m === 'amt') c.downAmt = quoteNow().down; sync(); draw(); })),
       c.downMode === 'amt' ? numRow('', c.downAmt, v => { c.downAmt = v; sync(); drawSum(); })
-        : sliderRow('', C.down.min, C.down.max, 1, c.downPct, v => v + '%', v => { c.downPct = v; sync(); drawSum(); })];
+        : sliderRow('', C.down.min, C.down.max, 1, c.downPct, v => v + '%', v => { c.downPct = v; sync(); drawSum(); }, true)];
     let extraEl = [];
     if (c.extra) {
       const n = c.years * ex.perYear[c.extra.kind], maxAmt = Math.max(1, maxExtraAmt(u, c, C)), maxPct = Math.max(.5, Math.floor(maxAmt / total * 1000) / 10);
       c.extra.mode ||= 'pct';
       extraEl = [h('div.sub.rowsp', {}, T.eachPay, seg(c.extra.mode, m => { c.extra.mode = m; if (m === 'amt') c.extra.amt = quoteNow().extraAmt; sync(); draw(); })),
         c.extra.mode === 'amt' ? numRow('', c.extra.amt, v => { c.extra.amt = Math.min(v, maxAmt); sync(); drawSum(); })
-          : sliderRow('', .5, maxPct, .5, Math.min(c.extra.pct, maxPct), v => v + '%', v => { c.extra.pct = v; sync(); drawSum(); })];
+          : sliderRow('', .5, maxPct, .5, Math.min(c.extra.pct, maxPct), v => v + '%', v => { c.extra.pct = v; sync(); drawSum(); }, true)];
     }
     root.replaceChildren(...flat(head,
       yearsEl, downEl,
