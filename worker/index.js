@@ -379,7 +379,12 @@ async function clientList(env, actor, ws, hide, p = {}) {
   const du = (await liveDoc(env, ws))?.doc?.users || [], byName = new Map(du.map(u => [u.name, u.id])), isU = new Set(du.map(u => u.id));
   /** Every employee who dealt with the client, in order of first contact: from the history (who did what), the quotes he sent and the current owner. */
   const staffOf = r => { const out = []; const add = id => { if (id && isU.has(id) && !hide.has(id) && !out.includes(id)) out.push(id); }; for (const e of lj(r.events)) add(e.uid || (e.t !== 'auto' && e.by !== 'iCATALOG' ? byName.get(e.by) : null)); for (const id of (r.senders || '').split(',')) add(id); add(r.uid); return out; };
-  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), ...fuStats(events), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails), tags: lj(r.tags), pfl: (() => { try { return JSON.parse(r.pfl || '{}'); } catch { return {}; } })() })), at, delta: p.since > 0, more });
+  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), ...fuStats(events), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails), tags: lj(r.tags), pfl: (() => { try { return JSON.parse(r.pfl || '{}'); } catch { return {}; } })() })), at, delta: p.since > 0, more, ...(p.since > 0 ? { n: await clientCount(env, ws, hide) } : {}) });
+}
+/** Number of clients the caller can see (sent with every delta so a device can tell that a client was deleted or the demo data was reset, which a delta cannot show). */
+async function clientCount(env, ws, hide) {
+  const hid = [...hide].filter(i => /^[\w-]+$/.test(i)).map(i => `'${i}'`).join(',');
+  return (await env.DB.prepare(`SELECT COUNT(*) n FROM clients WHERE ws = ?${hid ? ` AND uid NOT IN (${hid})` : ''}`).bind(ws).first())?.n || 0;
 }
 /** Follow-up counts per channel and the date of the last one, from the client's history (old «call» entries count as calls). */
 function fuStats(events) { const fu = { call: 0, wa: 0, mail: 0, meet: 0 }; let last = 0; for (const e of lj(events)) { if (e.t === 'call') { fu.call++; last = Math.max(last, e.at); } else if (e.t === 'fu' && fu[e.ch] != null) { fu[e.ch]++; last = Math.max(last, e.at); } } return { fu, last_fu: last || null }; }

@@ -23,14 +23,14 @@ const emit = () => subs.forEach(f => f(store));
 export const serverMode = () => mode.server;
 
 /** Reload the list from the server (de-duplicated). */
-export async function refresh() {
+export async function refresh(retry = false) {
   if (!mode.server) { if (!store.loaded) store.error = 'needServer'; emit(); return store; }
   if (inflight) return inflight;
   inflight = (async () => { await flush();
     // the first load (and one every 6 hours) takes the newest page; the others only ask what changed since and merge it
     const at = +rd('isales.clients.at', 0), delta = store.loaded && store.list.length && at && Date.now() - at < 6 * 3600e3;
     const r = await api(delta ? '/clients?since=' + (+rd('isales.clients.since', 0) || 0) : '/clients', undefined, 'GET'); inflight = null;
-    if (r.clients) { if (!store.pending) { if (r.delta) merge(r.clients); else { store.list = r.clients; store.more = !!r.more; wr('isales.clients.at', Date.now()); } if (r.at) wr('isales.clients.since', r.at - 5000); save(); } store.loaded = true; store.error = null; } else if (r.status === 0 && store.loaded) { /* offline: keep what we have */ } else store.error = r.err || 'fail';
+    if (r.clients) { if (!store.pending) { if (r.delta) { merge(r.clients); if (!store.more && r.n != null && store.list.length !== r.n && !retry) { wr('isales.clients.at', 0); inflight = null; return refresh(true); } } else { store.list = r.clients; store.more = !!r.more; wr('isales.clients.at', Date.now()); } if (r.at) wr('isales.clients.since', r.at - 5000); save(); } store.loaded = true; store.error = null; } else if (r.status === 0 && store.loaded) { /* offline: keep what we have */ } else store.error = r.err || 'fail';
     emit(); return store; })();
   return inflight;
 }
@@ -80,7 +80,7 @@ async function flush() {
     flushing = null; return done; })();
 }
 addEventListener('online', () => { if (mode.server) refresh(); });
-const after = async (r, log) => { if (r.status === 200 && r.ok) { if (log) logClient(log.user, log.action, log.target, log.detail); await refresh(); } return r; };
+const after = async (r, log) => { if (r.status === 404 && r.err === 'clientNotFound') { wr('isales.clients.at', 0); await refresh(); return r; } if (r.status === 200 && r.ok) { if (log) logClient(log.user, log.action, log.target, log.detail); await refresh(); } return r; };
 export const addClient = (user, body) => write('/client', body).then(r => after(r, r.ok && { user, action: 'client.add', target: body.name || body.phone }));
 export const editClient = (user, c, patch, action = 'client.update') => write(`/client/${c.id}`, patch).then(r => after(r, { user, action, target: c.name || c.phone, detail: { patch } }));
 export const callClient = (user, c) => write(`/client/${c.id}/call`, {}).then(r => after(r, { user, action: 'client.call', target: c.name || c.phone, detail: { n: r.calls } }));
