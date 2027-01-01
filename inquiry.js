@@ -41,7 +41,7 @@
                 <div class="full"><label>البريد الإلكتروني (اختياري)</label><input name="email" type="email" dir="ltr" maxlength="120" autocomplete="email"></div>
                 <div class="full msg"><label>الاستفسار</label><textarea name="msg" maxlength="1000"></textarea></div>
             </div>
-            <input class="inq-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <input class="inq-hp" name="hpx" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="inq-err" role="alert"></div>
             <div class="inq-acts"><button class="inq-btn" type="submit">إرسال الطلب</button><button class="inq-btn ghost" type="button" data-x>إلغاء</button></div>
         </form>`;
@@ -56,7 +56,7 @@
             if (!navigator.onLine) { err.textContent = ERR.offline; return; }
             btn.disabled = true;
             try {
-                const r = await fetch('/api/isales/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v('name'), phone: v('phone'), email: v('email'), msg: v('msg'), unit: unit || '', website: v('website'), t: Date.now() - t0 }) });
+                const r = await fetch('/api/isales/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v('name'), phone: v('phone'), email: v('email'), msg: v('msg'), unit: unit || '', hpx: v('hpx'), t: Date.now() - t0 }) });
                 const j = await r.json().catch(() => ({}));
                 if (r.ok && j.ok) { f.innerHTML = '<div class="inq-ok"><b>تم استلام طلبك ✓</b>سيتواصل معك أحد موظفي المبيعات قريبًا.</div><div class="inq-acts"><button class="inq-btn" type="button" data-x>إغلاق</button></div>'; f.querySelector('[data-x]').onclick = close; return; }
                 err.textContent = ERR[j.err] || ERR.fail;

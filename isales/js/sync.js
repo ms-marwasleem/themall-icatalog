@@ -79,9 +79,9 @@ let wired = false, lastCs = null;
 /** Something changed on the server for clients / quotes: refresh just those lists (and the timelines that changed). */
 let lightAt = 0, lightT = null;
 /** Refresh the lists at most once every 2 minutes per device (a burst of changes by the team becomes one refresh). */
-function lightSoon() {
+function lightSoon(fast) {
   clearTimeout(lightT);
-  lightT = setTimeout(() => { lightAt = Date.now(); light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); }, Math.max(0, 120000 - (Date.now() - lightAt)));
+  lightT = setTimeout(() => { lightAt = Date.now(); light().finally(() => window.dispatchEvent(new CustomEvent('isales:cs'))); }, Math.max(0, (fast ? 20000 : 120000) - (Date.now() - lightAt)));
 }
 async function light() {
   const [cr] = await Promise.all([call('/clients'), listShares(), call('/client/names')]);
@@ -134,7 +134,7 @@ async function poll() {
   if (!token || busy || dirty() || pendingPw()) return;
   const r = await call('/doc?rev=' + srvRev + '&c=' + encodeURIComponent(lastCs || '')); emit();
   if (r.status === 401) return onAuthLost();
-  if (r.cs && r.cs !== lastCs) { const first = lastCs == null; lastCs = r.cs; if (!first) { lightSoon(); } }
+  if (r.cs && r.cs !== lastCs) { const first = lastCs == null, old = lastCs; lastCs = r.cs; if (!first) { const P = s => String(s || '').split(/[|:]/); const fast = P(old)[0] !== P(r.cs)[0] || P(old)[4] !== P(r.cs)[4]; lightSoon(fast); } } // a new / edited client or catalog request refreshes within ~20 s; the rest is batched (2 min)
   if (r.doc && !dirty()) { remember(r.doc); applyRemote(r.doc); }
 }
 function onAuthLost() { endSession(); syncState.error = 'auth'; emit(); window.dispatchEvent(new CustomEvent('isales:authlost')); }

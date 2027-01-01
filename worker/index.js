@@ -406,7 +406,7 @@ const hashIp = async req => { const ip = req.headers.get('cf-connecting-ip') || 
 /** Public form of the catalog. Spam protection: hidden field, minimum fill time, per-visitor + global hourly limits, strict validation. Never trusts the client about the workspace (always the real one). */
 async function inquiryCreate(req, env) {
   const b = await req.json().catch(() => null); if (!b || typeof b !== 'object') return json({ err: 'bad' }, 400);
-  if (b.website) return json({ ok: true }); // the hidden field is filled only by bots: pretend success
+  if (b.hpx) return json({ ok: true }); // the hidden field is filled only by bots: pretend success (named so browsers / phones never auto-fill it; the old name `website` is no longer checked because autofill could silently drop real requests)
   if (!(+b.t >= 2500)) return json({ err: 'tooFast' }, 429);
   const name = clean(b.name, 80), phone = clean(b.phone, 30), email = cleanEmail(b.email), msg = clean(b.msg, 1000), unit = clean(b.unit, 20);
   if (name.length < 2) return json({ err: 'nameEmpty' }, 400);
