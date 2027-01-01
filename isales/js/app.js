@@ -1,4 +1,5 @@
 import './track.js';
+import './ui/viewportGuard.js';
 import { h } from './ui/dom.js';
 import { toast, notice } from './ui/dialog.js';
 import { icon } from './ui/icons.js';

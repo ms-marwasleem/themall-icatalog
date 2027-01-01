@@ -66,11 +66,6 @@ table.dt th{background:var(--sa);z-index:4}
 
 /* ---------- 8. phone portrait ---------- */
 @media (orientation:portrait) and (max-width:599px){
-  /* calculator: label right, slider left; the chosen value on its own line under the slider, left aligned */
-  .panel .fl.sl{grid-template-columns:5rem minmax(0,1fr);grid-template-areas:'l s' '. v';row-gap:.2rem}
-  .panel .fl.sl > label{grid-area:l}.panel .fl.sl > :nth-child(2){grid-area:s}
-  .panel .fl.sl > .tiny{grid-area:v;text-align:left;direction:ltr;font-size:var(--fs-s);white-space:nowrap}
-  [dir=rtl] .panel .fl.sl > .tiny{justify-self:end}[dir=ltr] .panel .fl.sl > .tiny{justify-self:start}
   /* dashboard: its area reaches down over the main nav row and ends just above the bottom tool row (logo + download/theme/refresh/language) */
   .app.is-acc .bottom .nav{display:none}
   .app.is-acc .bottom{row-gap:0}

@@ -19,7 +19,7 @@ import { mkPeriod, bounds, periodFilter } from './period.js';
 import { multiCell, confirmChange } from './phonecell.js';
 import { fillTpl as fillTplX, msgMenu } from './msgpick.js';
 import { v } from '../palette.js';
-import { formDlg, ask, notice, toast, askDelete } from '../dialog.js';
+import { formDlg, ask, notice, toast, askDelete, modal } from '../dialog.js';
 import { whatsappUrl, phoneValid, emailValid, phoneKey } from '../phone.js';
 import { xlsx, download } from '../xlsx.js';
 import { readTable } from '../xlsxRead.js';
@@ -32,7 +32,7 @@ import { withCount } from '../../core/format.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, followClient, unfollowClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
 
 const DAY = 864e5, openPh = new Set(), addPh = new Set(), openEm = new Set(), addEm = new Set();
-let fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
+let dlgRefresh = null, fView = 'list', fTag = '', fTemp = '', fTab = 'list', CS = mkPeriod('all'), fStatus = '', fKind = '', fEmp = '', fOverdue = false, fUnit = '', sharesCache = [];
 /** After the employee taps a call / WhatsApp / e-mail icon: when he comes back to the app we ask «تم التواصل؟» and only then log the follow-up. */
 let pendingContact = null;
 const askBack = () => { const p = pendingContact; if (!p || Date.now() - p.at < 1500) return; pendingContact = null; p.run(); };
@@ -69,17 +69,19 @@ export function clientsPage({ user }) {
     return items.sort((a, b) => a.at - b.at); };
   const hcache = new Map(); // client id -> { stamp, r }: the history is fetched once per change, not on every redraw
   const loadHistory = async c => { const h0 = hcache.get(c.id); if (h0 && h0.stamp === c.updated) return h0.r; const r = await clientEvents(c.id); if (r.events) hcache.set(c.id, { stamp: c.updated, r }); return r; };
-  /** The full card of one client: data, units of interest, quotes sent and the dated follow-up history with the employee of every step. */
-  const clientCard = async c => {
-    const box = h('div.ccard', {}, h('div.sub.dim', {}, C.load)), closeCard = formDlg(c.name || c.phone, [{ key: 'x', type: 'info', label: '', value: box }], null, { cancelLabel: D.close });
-    const r = await loadHistory(c); if (!r.events) { box.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
-    const items = history(r), row = (l, v) => h('div.prow2', {}, h('span.dim', {}, l), h('b', {}, v || '—')), codes = unitList(c);
-    box.replaceChildren(
-      h('div.cc-head', {}, h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, c.origin === 'catalog' ? 'iCATALOG' : C.viaStaff), sourceName(c.source) ? h('span.pill.sm', {}, sourceName(c.source)) : null),
-      row(C.phone, (c.phones || [c.phone]).filter(Boolean).join('، ')), row(C.email, (c.emails || [c.email]).filter(Boolean).join('، ')), row(C.meet, C.meetT[c.meeting || '']), row(C.staffCol, (c.staff || []).map(nm).join('، ')),
-      h('h5', {}, C.interest), h('div.uchips', {}, ...(codes.length ? codes.map(k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status))) : [h('span.dim', {}, '—')])),
-      h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('button.pill.sm', { onclick: () => openQuote(sh.id) }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
-      h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null, i.fuAt && canEdit(c) ? trashBtn({ what: '', title: C.fuDel, msg: C.fuDelMsg, run: async () => { await unfollowClient(user, store.list.find(x => x.id === c.id) || c, i.fuAt, i.fuCh); hcache.delete(c.id); closeCard(); clientCard(store.list.find(x => x.id === c.id) || c); } }) : null))) : [h('div.sub.dim', {}, D.none)])));
+  /** The client record as a big pop-up: every field of the table row (same cells, same editing) laid out as a form, with the quotes sent and the dated history beside it (below it on portrait screens). */
+  const clientCard = async c0 => {
+    const id = c0.id, cur = () => store.list.find(x => x.id === id), side = h('div.ccard', {}, h('div.sub.dim', {}, C.load));
+    const form = dtable({ cols, rows: () => [cur()].filter(Boolean), onEdit, filters: false }), pills = c => [h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, c.origin === 'catalog' ? 'iCATALOG' : C.viaStaff)];
+    const title = h('h3', {}, cur()?.name || cur()?.phone || ''), head = h('div.cdlg-head', {}, title, h('div.cc-head', {}, ...pills(cur() || c0)));
+    const closeCard = modal([h('div.cdlg', {}, head, h('div.cdlg-body', {}, h('div.cdlg-form', {}, form), side))], () => { dlgRefresh = null; });
+    const paintSide = async () => { const c = cur(); if (!c) return; const r = await loadHistory(c); if (!r.events) { side.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
+      const items = history(r);
+      side.replaceChildren(
+        h('h5', {}, C.quotesSent), ...(r.shares.length ? r.shares.map(sh => h('div.prow2', {}, h('span', {}, fmtDate(sh.created, true) + ' · ' + nm(sh.uid)), h('button.pill.sm', { onclick: () => openQuote(sh.id) }, sh.codes.join(' ') + ' · ' + C.openQuote))) : [h('div.sub.dim', {}, '—')]),
+        h('h5', {}, C.timeline), h('div.tl', {}, ...(items.length ? items.map(i => h('div.tli', {}, h('i'), h('div', {}, h('b', {}, i.text), h('small', {}, fmtDate(i.at, true) + (i.by ? ' · ' + i.by : '')), i.id ? h('a.pill.sm', { href: '/s/' + i.id + '?view=1', target: '_blank', rel: 'noopener' }, C.openQuote) : null, i.fuAt && canEdit(c) ? trashBtn({ what: '', title: C.fuDel, msg: C.fuDelMsg, run: async () => { await unfollowClient(user, cur() || c, i.fuAt, i.fuCh); hcache.delete(id); paintSide(); } }) : null))) : [h('div.sub.dim', {}, D.none)]))); };
+    dlgRefresh = () => { const c = cur(); if (!c) { closeCard(); return; } if (h0.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; form.refresh(); title.textContent = c.name || c.phone || ''; head.lastChild.replaceChildren(...pills(c)); paintSide(); };
+    const h0 = head.parentNode; paintSide();
   };
   /** "Employee" column: one name, or "more than one employee" with an arrow that opens, under the row, every employee with the dates of what he did. */
   const openStaff = new Set();
@@ -161,15 +163,15 @@ export function clientsPage({ user }) {
   const unitList = c => [...new Set([...(c.sent_codes || []), c.unit].filter(Boolean))];
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
-    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(22rem,240px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid, onContact: ch => markContact(c, ch), onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v, onUse: n => { if (k === 'wa') write_wa(c, n); markContact(c, k === 'mail' ? 'mail' : 'wa'); } }), flags: c.pfl || {}, setFlag: (v, f) => edit(c, { pfl: { [phoneKey(v)]: f } }).then(draw),
+    { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(36rem,360px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid, onContact: ch => markContact(c, ch), onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v, onUse: n => { if (k === 'wa') write_wa(c, n); markContact(c, k === 'mail' ? 'mail' : 'wa'); } }), flags: c.pfl || {}, setFlag: (v, f) => edit(c, { pfl: { [phoneKey(v)]: f } }).then(draw),
       saveMain: async (v, bad) => { if (bad || (v && !phoneValid(v))) { toast(D.errors.phoneBad, true); return false; } if (!await confirmChange('phone', c.name, c.phone, v)) return false; const r = await edit(c, { phone: v }); if (r.err) return false; },
       saveExtras: async list => { const fresh = list.filter(x => !(c.phones || []).includes(x)), pfl = Object.fromEntries(fresh.map(x => [phoneKey(x), 0])); const r = await edit(c, { phones: list, ...(fresh.length ? { pfl } : {}) }); if (r.err) return false; } }) },
-    { key: 'email', label: C.email, type: 'node', sort: c => c.email || '', ftext: c => (c.emails || [c.email]).join(' '), w: 'max(22rem,240px)', render: c => multiCell({ kind: 'email', id: c.id, main: c.email, extras: (c.emails || []).slice(1), editable: canEdit(c), open: openEm, adding: addEm, redraw: draw, valid: emailValid, onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v, onUse: () => markContact(c, k === 'mail' ? 'mail' : 'wa') }),
+    { key: 'email', label: C.email, type: 'node', sort: c => c.email || '', ftext: c => (c.emails || [c.email]).join(' '), w: 'max(46rem,440px)', render: c => multiCell({ kind: 'email', id: c.id, main: c.email, extras: (c.emails || []).slice(1), editable: canEdit(c), open: openEm, adding: addEm, redraw: draw, valid: emailValid, onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v, onUse: () => markContact(c, k === 'mail' ? 'mail' : 'wa') }),
       saveMain: async (v, bad) => { if (bad) { toast(D.errors.emailBad, true); return false; } const r = await edit(c, { email: v }); if (r.err) return false; },
       saveExtras: async list => { const r = await edit(c, { emails: list }); if (r.err) return false; } }) },
     { key: 'ch', label: C.ch, type: 'ro', get: c => c.last_ch ? S.chs[c.last_ch] || '' : '', empty: C.emptyCh, fopts: () => ['wa', 'mail', 'other', 'copy'].filter(k => S.chs[k]).map(k => ({ value: k, label: S.chs[k] })), w: '9rem' },
     { key: 'meet', label: C.meet, empty: C.emptyMeet, type: 'select', get: c => c.meeting || '', editable: canEdit, options: meetOpts, w: '9rem' },
-    { key: 'origin', label: en ? 'Registered via' : 'قناة التسجيل', type: 'ro', get: c => c.origin === 'catalog' ? 'iCATALOG' : en ? 'iSALES' : 'iSALES', fopts: () => [{ value: 'iCATALOG', label: 'iCATALOG' }, { value: en ? 'iSALES' : 'iSALES', label: en ? 'iSALES' : 'iSALES' }], w: '10rem' },
+    { key: 'origin', label: en ? 'Tool' : 'الأداة', type: 'ro', get: c => c.origin === 'catalog' ? 'iCATALOG' : en ? 'iSALES' : 'iSALES', fopts: () => [{ value: 'iCATALOG', label: 'iCATALOG' }, { value: en ? 'iSALES' : 'iSALES', label: en ? 'iSALES' : 'iSALES' }], w: '10rem' },
     { key: 'source', label: C.source, type: 'select', get: c => c.source || '', editable: canEdit, options: srcOpts, w: '10rem' },
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, ftext: c => c.unit || '', render: unitCell, w: '9rem' },
     { key: 'staff', label: C.staffCol, type: 'node', sort: c => (c.staff || []).length, ftext: c => (c.staff || []).map(nm).join(' '), fopts: () => [...new Set(store.list.flatMap(c => c.staff || []))].map(id => ({ value: nm(id), label: nm(id) })), fmatch: (c, f) => (c.staff || []).map(nm).includes(f), w: '14rem', render: staffCell },
@@ -195,7 +197,8 @@ export function clientsPage({ user }) {
   const inRange = c => { const [t0, t1] = bounds(CS); return c.created >= t0 && c.created <= t1; };
   const ranged = () => store.list.filter(inRange);
   const visible = () => ranged().filter(c => (!fUnit || unitList(c).some(k => norm(k) === norm(fUnit))) && (!fStatus || c.status === fStatus) && (!fKind || (fKind === 'lead' ? LEAD : OPP).includes(c.status)) && (!fTag || (c.tags || []).includes(fTag)) && (!fTemp || temperature(c)?.k === fTemp) && (!fEmp || (c.senders || []).includes(fEmp)) && (!fOverdue || isOverdue(c)));
-  function draw() {
+  function draw() { drawMain(); dlgRefresh?.(); }
+  function drawMain() {
     if (store.error && !store.loaded) { root.replaceChildren(h('div.sub.dim', {}, store.error === 'needServer' || !serverMode() ? C.fail : C.fail)); return; }
     const mine = ranged(), moved = movedToMe(user), late = overdueFor(user), cnt = k => mine.filter(c => c.status === k).length;
     /* one compact filter row: stage (with the all / prospects / actual groups), temperature, tag, employee */
@@ -214,7 +217,7 @@ export function clientsPage({ user }) {
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, alertName('moved')), alertDot('moved', user), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, alertName('overdue'), alertDot('overdue', user)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
-    if (!table) table = dtable({ cols, rows: visible, onEdit, count: C.count, initial: takePreset('clients') }); else table.refresh();
+    if (!table) { table = dtable({ cols, rows: visible, onEdit, count: C.count, initial: takePreset('clients') }); table.querySelector('table.dt').classList.add('rowopen'); table.addEventListener('click', e => { const tr = e.target.closest('tbody tr[data-id]'); if (!tr || e.target.closest('button,a,input,select,textarea,label,.pe,.pen')) return; const c = store.list.find(x => x.id === tr.dataset.id); if (c) clientCard(c); }); } else table.refresh();
     const lostN = mine.filter(c => c.status === 'notint'), charts = manager ? h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, C.status), pie(STATUSES.map(k => [C.st[k], cnt(k)]), { empty: S.empty })), lostN.length ? h('div.card2', {}, h('h4', {}, R.lostPie), pie(LOST.map(k => [R.lost[k], lostN.filter(c => c.lost === k).length]), { empty: S.empty })) : null, h('div.card2', {}, h('h4', {}, C.leadSrc), pie(Object.entries(mine.reduce((m, c) => (m[c.source] = (m[c.source] || 0) + 1, m), {})).map(([k, n]) => [sourceName(k) || C.none, n]), { empty: S.empty, other: S.other }))) : null;
     const wrap = table.querySelector('.dt-wrap'), sl = wrap?.scrollLeft || 0, stp = wrap?.scrollTop || 0, sc = root.closest('.adm-body'), ot = sc?.scrollTop || 0;
     const trange = periodFilter(CS, draw);

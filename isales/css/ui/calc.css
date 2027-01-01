@@ -76,12 +76,23 @@
 .res-table tr.rr.on {
   background:rgba(var(--gold-rgb),.12);
 }
+/* range filters (price, area): label at the start, slider at the far end with a clear gap, the chosen range on a second line under the slider */
 .fl.sl {
-  grid-template-columns:8rem minmax(0,1fr) 14rem;
+  grid-template-columns:minmax(8rem,auto) minmax(0,1fr);
+  grid-template-areas:'l s' '. v';
+  column-gap:2rem;
+  row-gap:.3rem;
+}
+.fl.sl > label {
+  grid-area:l;
+}
+.fl.sl > :nth-child(2) {
+  grid-area:s;
 }
 .fl.sl .tiny {
+  grid-area:v;
+  justify-self:end;
   white-space:nowrap;
-  text-align:end;
   font-size:var(--fs-b);
 }
 .csum {
@@ -121,9 +132,14 @@
 [dir=rtl] .res-table td.num {
   text-align:right;
 }
+/* the table keeps its column order left-to-right, but the text of a cell (number + unit) reads in the language's direction */
+[dir=rtl] .res-table td:not(.num) {
+  direction:rtl;
+  text-align:left;
+}
 @media (orientation:portrait) {
   .fl.sl {
-    grid-template-columns:5.6rem minmax(0,1fr) 10.5rem;
+    grid-template-columns:minmax(5.6rem,auto) minmax(0,1fr);
   }
   .fl.sl .tiny {
     font-size:var(--fs-s);

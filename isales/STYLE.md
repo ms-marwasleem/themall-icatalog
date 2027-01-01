@@ -138,3 +138,8 @@ Cards show the number big and the scale + currency small (`moneyParts` in dash/s
 - Never reuse a generic class name for a container: `.fsel` is the table column-filter select (with its own chevron), so a filter row called `.chips.fsel` grew a lone chevron. Container classes get specific names (`cfilters`). Every dropdown shows its own visible text, even when its value is the empty default («كل الأوسمة»).
 - Quotes tab «أُرسل عن طريق»: empty channel = the link was created but no channel was chosen (dialog closed), a quote made before channels were recorded, or the record call failed; shown as «لم تُسجَّل القناة», never «غير محدد».
 - Phone cell (phonecell.js, one component for every table): numbers start at the reading edge in one column, the call / WhatsApp icons are pinned at the END in a fixed place, with a constant gap that fits a +country-code number. Empty rows keep the same columns (dash + dim icons).
+
+## Numbers and reordering (2027-01-01)
+- Numbers with a range or a unit follow the page direction: in Arabic the small number sits first (right), then the big one, then the unit LAST (left); in English left to right. `.num` is `direction:inherit; unicode-bidi:isolate`, never `ltr`; build a range as the plain string «a - b unit» and let the bidi algorithm order it (wrap a foreign-language piece in `<bdi>`).
+- Reorderable lists: two arrow buttons (up, down) beside the trash icon + finger/mouse drag with `dash/dragsort.js` (a `.dgrip` handle); never a «move up / down» item inside the actions drop-down.
+- The clients table keeps its inline editing; a tap on a row opens the record pop-up (`.cdlg`), the same cells laid out as a form.

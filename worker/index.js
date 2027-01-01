@@ -817,7 +817,7 @@ function fromDashboard(base, sales, ws = 'r') {
   // ALL plans (cash + installments) with everything the catalog needs to price them exactly like iSALES.
   const plans = P.plans.map(p => ({
     id: p.id, kind: p.kind === 'cash' ? 'cash' : 'installment',
-    name: p.kind === 'cash' ? 'كاش' : ((p.name && (p.name.ar || (typeof p.name === 'string' && p.name))) || `خطة ${p.years} سنوات`),
+    name: (p.name && (p.name.ar || (typeof p.name === 'string' && p.name))) || (p.kind === 'cash' ? 'كاش' : `خطة ${p.years} سنوات`),
     years: p.years || 0, down: p.kind === 'cash' ? 100 : (p.down || 0), freq: p.freq || 'monthly', payments: p.payments || [],
   }));
   const positions = [], prices = {}, units = {}, cats = new Set(base.categories || []);

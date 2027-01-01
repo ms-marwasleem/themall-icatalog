@@ -49,6 +49,33 @@
   width:100%;
   height:100%;
 }
+.phcard .dgrip {
+  position:absolute;
+  top:.6rem;
+  inset-inline-start:50%;
+  transform:translateX(-50%);
+  width:3rem;
+  height:2.4rem;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:1rem;
+  background:var(--navy-a75);
+  color:var(--gold);
+  cursor:grab;
+  touch-action:none;
+}
+.phcard .dgrip .i {
+  width:100%;
+  height:100%;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:3;
+  stroke-linecap:round;
+}
+.phcard.dragging {
+  opacity:.55;
+}
 .phcard .mv {
   top:auto;
   bottom:.6rem;
@@ -438,4 +465,105 @@
 .fuc i svg {
   width:100%;
   height:100%;
+}
+/* Client record pop-up (a tap on a clients-table row): the row's cells laid out as a form + the quotes / history column */
+.dlg:has(.cdlg) {
+  width:min(118rem,96vw);
+  max-height:94vh;
+  overflow:auto;
+  padding:2rem;
+}
+.cdlg {
+  display:flex;
+  flex-direction:column;
+  gap:1.4rem;
+  min-width:0;
+}
+.cdlg-head {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.8rem 1.2rem;
+  padding-inline-end:3.6rem;
+}
+.cdlg-head h3 {
+  margin:0;
+}
+.cdlg-body {
+  display:grid;
+  grid-template-columns:minmax(0,2.2fr) minmax(26rem,1fr);
+  gap:2rem;
+  align-items:start;
+}
+.cdlg-form {
+  min-width:0;
+}
+.cdlg .ccard {
+  max-height:none;
+  overflow:visible;
+  padding:0;
+}
+.cdlg .tl {
+  max-height:none;
+}
+.cdlg .dt-bar, .cdlg thead {
+  display:none;
+}
+.cdlg .dt-wrap {
+  overflow:visible;
+  max-height:none;
+}
+.cdlg table.dt, .cdlg table.dt tbody {
+  display:block;
+  width:100%;
+}
+.cdlg table.dt tr {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(24rem,1fr));
+  gap:1.2rem 1.6rem;
+}
+.cdlg table.dt td {
+  display:block;
+  min-width:0;
+  padding:.8rem 1.1rem;
+  border:1px solid var(--line);
+  border-radius:1.2rem;
+  background:rgba(var(--ov),.03);
+  white-space:normal;
+}
+.cdlg .ccard {
+  font-size:var(--fs-b);
+}
+.cdlg .ccard small {
+  font-size:var(--fs-s);
+}
+.cdlg table.dt td::before {
+  content:attr(data-label);
+  display:block;
+  margin-bottom:.4rem;
+  color:var(--muted);
+  font-size:var(--fs-s);
+}
+.cdlg table.dt td[data-key=act]::before {
+  content:none;
+}
+.cdlg table.dt td[data-key=phone], .cdlg table.dt td[data-key=email], .cdlg table.dt td[data-key=sent], .cdlg table.dt td[data-key=tags], .cdlg table.dt td[data-key=notes], .cdlg table.dt td[data-key=calls], .cdlg table.dt td[data-key=act] {
+  grid-column:1/-1;
+}
+.cdlg .mcell:has(.pcell.ph), .cdlg .mcell:has(.pcell.em) {
+  min-width:0;
+}
+.cdlg .pcell>.pfield, .cdlg .pcell.ph>.pfield:has(.pe) {
+  flex:0 1 26rem;
+}
+.cdlg .pcell.em>.pfield, .cdlg .pcell.em>.pfield:has(.pe) {
+  flex:0 1 38rem;
+}
+@media (orientation:portrait) {
+  .cdlg-body {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+table.rowopen tbody tr {
+  cursor:pointer;
 }

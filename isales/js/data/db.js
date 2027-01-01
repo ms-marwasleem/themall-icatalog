@@ -356,6 +356,11 @@ export function movePlan(actor, id, dir) {
   if (!can(actor, 'plans')) return err('denied'); const l = db.project.plans, i = l.findIndex(x => x.id === id), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return ok();
   [l[i], l[j]] = [l[j], l[i]]; log(actor, 'plan.move', id); commit(); return ok();
 }
+/** Reorder the plans to the given id order (drag and drop). */
+export function reorderPlans(actor, ids) {
+  if (!can(actor, 'plans')) return err('denied'); const l = db.project.plans, by = new Map(l.map(p => [p.id, p])), next = ids.map(i => by.get(i)).filter(Boolean);
+  if (next.length !== l.length) return err('nf'); db.project.plans = next; log(actor, 'plan.move', ids[0]); commit(); return ok();
+}
 export function setDefaultPlan(actor, id) {
   if (!isAdmin(actor)) return err('denied'); if (!db.project.plans.some(p => p.id === id)) return err('nf'); db.project.defaultPlanId = id; log(actor, 'plan.default', id); commit(); return ok();
 }
@@ -486,6 +491,11 @@ export function setPhotoHome(actor, id, on) {
   if (!on && L.filter(x => x.home).length < 2) return err('lastHome'); p.home = !!on; log(actor, 'photo.home', id, { on: !!on }); commit(); return ok();
 }
 
+/** Reorder the photos to the given id order (drag and drop). */
+export function reorderPhotos(actor, ids) {
+  if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, by = new Map(L.map(p => [p.id, p])), next = ids.map(i => by.get(i)).filter(Boolean);
+  if (next.length !== L.length) return err('nf'); db.project.photos = next; log(actor, 'photo.move', ids[0]); commit(); return ok();
+}
 /** Move a photo one place earlier (dir -1) or later (+1); the gallery and the home-page rotation follow this order. */
 export function movePhoto(actor, id, dir) {
   if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, i = L.findIndex(p => p.id === id), j = i + dir; if (i < 0) return err('nf'); if (j < 0 || j >= L.length) return ok();

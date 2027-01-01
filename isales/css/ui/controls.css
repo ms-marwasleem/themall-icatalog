@@ -108,6 +108,19 @@ button.pill:hover {
   font-size:var(--fs-b);
   margin-bottom:.8rem;
 }
+.slider-row .top button.numedit {
+  color:var(--gold);
+  font:inherit;
+  background:transparent;
+  border:0;
+  border-bottom:1px dashed var(--gold);
+  padding:0 .2rem;
+  cursor:text;
+}
+.slider-row .top .numtype {
+  width:9rem;
+  text-align:center;
+}
 .slider-row .top b {
   color:var(--gold);
   font-weight:400;
