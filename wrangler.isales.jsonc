@@ -9,8 +9,8 @@
     "run_worker_first": ["/api/*", "/", "/s/*", "/img/*"],
     "html_handling": "none"
   },
-  // once a day (the demo copy is also rebuilt on every deploy and when the super admin saves): reset the test account data to the super admin data
-  "triggers": { "crons": ["0 1 * * *"] },
+  // every hour: notifications for new overdue follow-ups / tasks; once a day (01:00 UTC): reset the test account data to the super admin data (the demo copy is also rebuilt on every deploy and when the super admin saves)
+  "triggers": { "crons": ["0 * * * *"] },
   // Both projects use the SAME database (Cloudflare > Storage & databases > D1 > themall).
   "d1_databases": [{ "binding": "DB", "database_name": "themall", "database_id": "d9968bec-c5c2-4225-a517-ea494f5f7b3e" }]
 }

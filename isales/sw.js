@@ -162,6 +162,23 @@ self.addEventListener('message', e => {
   })());
 });
 
+// Notifications (Web Push): the server sends { title, body, tab, tag, badge }; tapping one opens the app on the page it is about.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async () => {
+    if (d.badge != null && self.navigator.setAppBadge) { try { d.badge > 0 ? await self.navigator.setAppBadge(d.badge) : await self.navigator.clearAppBadge(); } catch (err) {} }
+    await self.registration.showNotification(d.title || 'iSALES', { body: d.body || '', tag: d.tag || undefined, icon: 'icons/icon-192-v2.png', badge: 'icons/icon-192-v2.png', dir: 'rtl', lang: 'ar', data: { tab: d.tab || 'clients' } });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const tab = e.notification.data?.tab || 'clients';
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), w = wins.find(x => 'focus' in x);
+    if (w) { await w.focus(); w.postMessage({ type: 'isales:gotab', tab }); return; }
+    await self.clients.openWindow('./?gotab=' + encodeURIComponent(tab));
+  })());
+});
+
 // Everything is answered from the device first (instant, works offline); only files not saved yet go to the network.
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);

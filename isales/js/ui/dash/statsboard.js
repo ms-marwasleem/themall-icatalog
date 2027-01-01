@@ -1,7 +1,7 @@
 import { currencyWord } from '../../core/currency.js';
 import { onTabReset } from './dashnav.js';
 import { h } from '../dom.js';
-import { db, isAdmin, userById, listPriceOf, effStatus } from '../../data/db.js';
+import { db, isAdmin, userById, listPriceOf, unitValue, effStatus } from '../../data/db.js';
 import { t, getLang } from '../../i18n.js';
 import { store, onClients, refresh, isOverdue, STATUSES, STATUS_COLOR, temperature, TEMPS, TEMP_COLOR } from '../../clients.js';
 import { funnelCounts, pct } from './conv.js';
@@ -56,7 +56,7 @@ export function unitsStatsPage({ redraw }) {
   const items = mode === 'floors' ? floors.map(f => ({ id: f.code, name: T.floorNames[f.code] || f.code, pick: u => u.floor === f.code }))
     : [...phs.map(p => ({ id: p.id, name: p.name, note: p.open ? PH.open : PH.closed, pick: u => u.phase === p.id })), ...(freeN && phs.length ? [{ id: '_none', name: S.noPhase, pick: u => !u.phase }] : [])];
   const keys = items.map(i => i.id), sel = mode === 'floors' ? selFloor : selPhase, id = keys.includes(sel) ? sel : keys[0] ?? '';
-  const stats = us => { const by = s => us.filter(u => effStatus(u) === s), sum = l => l.reduce((a, u) => a + listPriceOf(u), 0), pc = n => us.length ? Math.round(n / us.length * 100) + '%' : '—';
+  const stats = us => { const by = s => us.filter(u => effStatus(u) === s), sum = l => l.reduce((a, u) => a + unitValue(u), 0), pc = n => us.length ? Math.round(n / us.length * 100) + '%' : '—';
     return h('div.kpis', {}, kpiCard(D.ov.units, us.length), ['available', 'reserved', 'sold'].map(s => kpiCard(D.st[s], by(s).length, `${compact(sum(by(s)))} ${cur} · ${pc(by(s).length)}`, 'st-' + s))); };
   const cur_ = items.find(i => i.id === id), set = v => { if (mode === 'floors') selFloor = v; else selPhase = v; redraw(); };
   const modes = h('div.ctabs', { role: 'tablist' }, ...['floors', 'phases'].map(m => h('button.pill' + (mode === m ? '.on' : ''), { role: 'tab', 'aria-selected': String(mode === m), onclick: () => { mode = m; redraw(); } }, S[m])));
@@ -80,7 +80,7 @@ export function quotesStatsPage(ctx) {
     const po = { other: S.other, empty: S.empty };
     const emps = [...new Set(list.map(s => s.uid))].map(id => { const m = list.filter(s => s.uid === id), o = m.filter(s => s.opens); return { name: userById(id)?.name || '—', sent: m.length, clients: new Set(m.map(ck).filter(Boolean)).size, units: m.reduce((n, s) => n + s.n, 0), opened: o.length, rate: m.length ? o.length / m.length : 0, opens: m.reduce((n, s) => n + s.opens, 0), last: Math.max(0, ...m.map(s => s.last_open || 0)) }; }).sort((a, b) => b.sent - a.sent);
     const empTable = all ? h('div.card2', {}, h('h4', {}, S.byEmp), dtable({ cols: [{ key: 'name', label: S.emp, type: 'ro', w: '14rem' }, { key: 'sent', label: S.sent, type: 'ro', w: '9rem' }, { key: 'units', label: S.units, type: 'ro', w: '9rem' }, { key: 'clients', label: S.clients, type: 'ro', w: '9rem' }, { key: 'opened', label: S.opened, type: 'ro', w: '9rem' }, { key: 'rate', label: S.rate, type: 'ro', get: r => pct(r.opened, r.sent), sort: r => r.rate, w: '9rem' }, { key: 'opens', label: S.opens, type: 'ro', w: '9rem' }, { key: 'last', label: S.last, type: 'ro', get: r => r.last ? fmtDate(r.last, true) : '—', sort: r => r.last, w: '15rem' }], rows: () => emps, searchKeys: ['name'], onEdit: () => {}, count: n => String(n) })) : null;
-    more.replaceChildren(h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, S.topSent), pie(top(sentU), po)), h('div.card2', {}, h('h4', {}, S.topOpened), pie(top(openU), po)), h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n, o]]) => [S.chs[k], n, `${n} · ${S.rateOf} ${pct(o, n)}`]), po))), empTable);
+    more.replaceChildren(h('div.sgrid', {}, h('div.card2', {}, h('h4', {}, S.topSent), pie(top(sentU), po)), h('div.card2', {}, h('h4', {}, S.topOpened), pie(top(openU), po)), h('div.card2', {}, h('h4', {}, S.byCh), pie([...chM].map(([k, [n]]) => [S.chs[k], n]), po))), empTable);
     const dur = ms => ms < 36e5 ? [Math.max(1, Math.round(ms / 6e4)), S.min] : ms < DAY ? [Math.round(ms / 36e5), S.hr] : [Math.round(ms / DAY * 10) / 10, S.day];
     extra.replaceChildren(...[[S.sent, list.length], [S.units, list.reduce((n, s) => n + s.n, 0)], [S.clients, new Set(list.map(ck).filter(Boolean)).size], [S.opened, opened.length], [S.notOpened, list.length - opened.length], [S.rate, pct(opened.length, list.length)], [S.late, late.length], [S.day1, day1.length], [S.avg, gaps.length ? dur(gaps.reduce((a, b) => a + b, 0) / gaps.length) : '—']].map(([l, v]) => kpiCard(l, v)));
   };

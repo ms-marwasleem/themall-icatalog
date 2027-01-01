@@ -12,6 +12,8 @@ import { toInputDate } from '../../core/date.js';
 import { inq, onInquiries, refreshInquiries, takeInquiry } from '../../inquiries.js';
 import { v } from '../palette.js';
 import { alertDot } from './alerts.js';
+import { setWantedClient, nav } from './dashnav.js';
+import { phoneCell2 } from './phonecell.js';
 import { withCount } from '../../core/format.js';
 
 const L = {
@@ -40,15 +42,16 @@ export function inquiriesPage({ user }) {
     const take = async x => { const r = await takeInquiry(x.id); if (r.status === 0) toast(T.offline, true); else if (r.err === 'taken') toast(T.taken(r.by), true); else if (r.err) toast(r.err, true); else toast(T.ok); };
     const exportXlsx = () => { const data = all.map(x => [fmtDate(x.created, true), x.unit || T.general, x.name, x.phone, x.email, x.msg, x.status === 'new' ? T.new : T.done, x.by || '']);
       download(xlsx([[T.date, T.unit, T.client, T.phone, T.email, T.msg, T.status, T.by], ...data], T.title, getLang() !== 'en'), `catalog-requests-${toInputDate(Date.now())}.xlsx`); };
-    const card = x => h('div.apr', {}, h('div.ah', {}, unitCell(x), stateCell(x), h('span.sub', {}, fmtDate(x.created, true))),
-      h('div', {}, h('b', {}, x.name), ' · ', h('span', { dir: 'ltr' }, x.phone), x.email ? h('span.dim', { dir: 'ltr' }, ' · ' + x.email) : null),
+    const openClient = x => { if (!x.client_id) return; setWantedClient(x.client_id); nav.go?.('clients'); };
+    const card = x => h('div.apr' + (x.client_id ? '.clk' : ''), { onclick: e => { if (!e.target.closest('button,a')) openClient(x); } }, h('div.ah', {}, unitCell(x), stateCell(x), h('span.sub', {}, fmtDate(x.created, true))),
+      h('div', {}, h('b', {}, x.name), ' · ', h('a.tel', { href: 'tel:' + x.phone, dir: 'ltr' }, x.phone), x.email ? h('span.dim', { dir: 'ltr' }, ' · ' + x.email) : null),
       x.msg ? h('div.sub', {}, x.msg) : null,
       h('div.acts.end', {}, x.status === 'new' ? h('button.btn.primary.sm', { onclick: () => take(x) }, T.take) : null,
         h('a.btn.sm', { href: 'tel:' + x.phone }, T.call), h('a.btn.sm', { href: whatsappUrl(x.phone, ''), target: '_blank', rel: 'noopener' }, T.wa)));
     const cols = [{ key: 'created', label: T.date, type: 'ro', get: x => fmtDate(x.created, true), sort: x => x.created, w: '14rem' }, { key: 'unit', label: T.unit, type: 'node', ftext: x => x.unit || T.general, sort: x => x.unit || '', render: unitCell, w: '9rem' },
-      { key: 'name', label: T.client, type: 'ro', w: '13rem' }, { key: 'phone', label: T.phone, type: 'node', ftext: x => x.phone, render: x => h('span', { dir: 'ltr' }, x.phone), w: '13rem' }, { key: 'msg', label: T.msg, type: 'ro', get: x => x.msg || '—', w: '22rem' },
+      { key: 'name', label: T.client, type: 'ro', w: '13rem' }, { key: 'phone', label: T.phone, type: 'node', ftext: x => x.phone, render: x => phoneCell2(x.phone), w: 'max(16rem,170px)' }, { key: 'msg', label: T.msg, type: 'ro', get: x => x.msg || '—', w: '22rem' },
       { key: 'status', label: T.status, type: 'node', render: stateCell, sort: x => x.status, fval: x => x.status, ftext: x => x.status === 'new' ? T.new : T.done, fopts: () => [{ value: 'new', label: withCount(T.new, nNew) }, { value: 'done', label: withCount(T.done, nDone) }], w: '11rem' }];
-    const table = () => { if (!mtable) mtable = dtable({ cols, rows: () => inq.list, count: n => String(n) }); else mtable.refresh(); return mtable; };
+    const table = () => { if (!mtable) { mtable = dtable({ cols, rows: () => inq.list, count: n => String(n) }); mtable.querySelector('table.dt')?.classList.add('rowopen'); mtable.addEventListener('click', e => { const tr = e.target.closest('tbody tr[data-id]'); if (!tr || e.target.closest('button,a,input,select,textarea,label')) return; const x = inq.list.find(q => q.id === tr.dataset.id); if (x) openClient(x); }); } else mtable.refresh(); return mtable; };
     root.replaceChildren(...frame(dt().tabs.inquiries, [rep ? h('div.chips', {}, chip('all', T.all, all.length), chip('new', T.new, nNew), chip('done', T.done, nDone)) : null].filter(Boolean), [
       !inq.loaded && !all.length ? h('div.sub.dim', {}, inq.error ? T.needServer : T.load) : !(rep ? rows : all).length ? h('div.sub.dim', {}, T.empty) : rep ? h('div.apprs', {}, rows.slice(0, 200).map(card)) : table()], rep ? T.hintRep : T.hintMgr, rep ? null : h('button.btn.sm', { type: 'button', onclick: exportXlsx }, T.export)));
   };

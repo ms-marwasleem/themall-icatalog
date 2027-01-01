@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 import { frame } from './layout.js';
 import { actionMenu } from './actionmenu.js';
 import { perm } from '../../core/permissions.js';
-import { db, isAdmin, userById, listPriceOf, locName } from '../../data/db.js';
+import { db, isAdmin, userById, listPriceOf, unitValue, locName } from '../../data/db.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate } from '../../core/date.js';
 import { listShares } from '../../sync.js';
@@ -123,7 +123,7 @@ const SECTIONS = () => { const T = R(), S = ST(); return [
     { id: 'uPpm', snap: true, build: c => { const mk = (title, key, label, order) => { const m = new Map(); for (const u of c.units) { const p = listPriceOf(u); if (!(p > 0)) continue; const k = key(u), o = m.get(k) || [0, 0, 0]; o[0]++; o[1] += p; o[2] += u.area || 0; m.set(k, o); }
         return { title, head: [label, T.h.units, T.h.area, T.h.ppm + ` (${T.egp})`, T.h.avgP + ` (${T.egp})`], rows: order.filter(k => m.has(k)).map(k => { const o = m.get(k); return [label === T.h.floor ? floorName(k) : (db.project.locations.find(l => l.id === k)?.[lg()] || T.row.none), o[0], o[2], o[2] ? Math.round(o[1] / o[2]) : 0, Math.round(o[1] / o[0])]; }), note: T.note.ppm }; };
       return [mk(T.h.floor, u => u.floor, T.h.floor, db.project.floors.map(f => f.code)), mk(T.h.loc, u => u.loc || '', T.h.loc, ['', ...db.project.locations.map(l => l.id)])]; } },
-    { id: 'uStock', snap: true, build: c => { const v = s => c.units.filter(u => u.status === s).reduce((n, u) => n + listPriceOf(u), 0);
+    { id: 'uStock', snap: true, build: c => { const v = s => c.units.filter(u => u.status === s).reduce((n, u) => n + unitValue(u), 0);
       return { head: [T.h.item, T.h.value + ` (${T.egp})`], rows: [[T.row.stockAvail, v('available')], [T.row.stockRes, v('reserved')], [T.row.stockSold, v('sold')], [T.row.stockAll, v('available') + v('reserved') + v('sold')]], note: T.note.value }; } }
   ] },
   { id: 'team', items: [
@@ -138,7 +138,7 @@ const SECTIONS = () => { const T = R(), S = ST(); return [
 /** Unit-status table per group (floor / location / activity). */
 function groupStatus(c, key, label, head, order, multi) {
   const T = R(), m = new Map(order.map(k => [k, { available: [0, 0], reserved: [0, 0], sold: [0, 0] }]));
-  for (const u of c.units) for (const k of multi ? multi(u) : [key(u)]) { if (!m.has(k)) m.set(k, { available: [0, 0], reserved: [0, 0], sold: [0, 0] }); const o = m.get(k)[u.status]; if (o) { o[0]++; o[1] += listPriceOf(u); } }
+  for (const u of c.units) for (const k of multi ? multi(u) : [key(u)]) { if (!m.has(k)) m.set(k, { available: [0, 0], reserved: [0, 0], sold: [0, 0] }); const o = m.get(k)[u.status]; if (o) { o[0]++; o[1] += unitValue(u); } }
   return { head: [head, T.h.avail, T.h.reserved, T.h.soldU, T.h.total, T.h.availV + ` (${T.egp})`], rows: [...m].filter(([, o]) => o.available[0] + o.reserved[0] + o.sold[0]).map(([k, o]) => [label(k), o.available[0], o.reserved[0], o.sold[0], o.available[0] + o.reserved[0] + o.sold[0], o.available[1]]) };
 }
 

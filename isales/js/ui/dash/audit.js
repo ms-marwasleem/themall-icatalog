@@ -7,6 +7,7 @@ import { t, getLang } from '../../i18n.js';
 import { fmtDate } from '../../core/date.js';
 import { pie } from './pie.js';
 import { X } from './strings.js';
+import { saleText } from './sale.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
 
 const pad = n => String(n).padStart(2, '0');
@@ -16,8 +17,8 @@ const full = at => fmtDate(at, true);
 /** One readable sentence per log entry ("who did what to which unit, from → to"). */
 function sentence(a) {
   const D = dt(), en = getLang() === 'en', d = a.detail || {}, S = D.stOne, U = D.un, T = t();
-  const fmtV = (k, v) => k === 'status' ? S[v] : k === 'dims' ? `${v[0]}×${v[1]}` : k === 'loc' ? (db.project.locations.find(l => l.id === v)?.[en ? 'en' : 'ar'] || '—') : k === 'acts' ? v.map(x => T.actNames[x] || x).join('، ') : String(v);
-  const nameOf = k => ({ status: en ? 'status' : 'حالة', area: en ? 'area' : 'مساحة', dims: en ? 'dimensions' : 'أبعاد', loc: en ? 'location' : 'موقع', acts: en ? 'activities' : 'نشاطات' })[k] || k;
+  const fmtV = (k, v) => k === 'sale' ? (v ? saleText(v, en ? 'en' : 'ar') : '—') : k === 'status' ? S[v] : k === 'dims' ? `${v[0]}×${v[1]}` : k === 'loc' ? (db.project.locations.find(l => l.id === v)?.[en ? 'en' : 'ar'] || '—') : k === 'acts' ? v.map(x => T.actNames[x] || x).join('، ') : String(v);
+  const nameOf = k => ({ status: en ? 'status' : 'حالة', area: en ? 'area' : 'مساحة', dims: en ? 'dimensions' : 'أبعاد', loc: en ? 'location' : 'موقع', acts: en ? 'activities' : 'نشاطات', sale: en ? 'sale details' : 'بيانات البيع' })[k] || k;
   if (a.action === 'unit.update' && d.to && d.from) return Object.keys(d.to).map(k => en ? `Changed ${nameOf(k)} of unit ${a.target}: ${fmtV(k, d.from[k])} → ${fmtV(k, d.to[k])}` : `غيّر ${nameOf(k)} الوحدة ${a.target} من ${fmtV(k, d.from[k])} إلى ${fmtV(k, d.to[k])}`).join(' · ');
   if (a.action === 'quote.send') { const n = d.units?.length || 0; return en ? `Sent a quote (${D.au.ch[d.channel === 'mail' ? 'mail' : 'wa']}) for ${n} unit(s): ${a.target}` : `أرسل عرض سعر (${D.au.ch[d.channel === 'mail' ? 'mail' : 'wa']}) لعدد ${n} وحدة: ${a.target}`; }
   if (a.action === 'auth.login') return en ? 'Signed in' : 'سجّل الدخول';

@@ -546,3 +546,91 @@ input.dc {
   width:100%;
   min-width:18rem;
 }
+.salebox {
+  display:grid;
+  gap:var(--sp-2,.8rem);
+}
+.salebox .chips {
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--sp-1,.5rem);
+}
+.saleval {
+  font-weight:600;
+  color:var(--gold);
+  min-height:1.4em;
+}
+.salecell {
+  display:flex;
+  align-items:center;
+  gap:.8rem;
+  flex-wrap:wrap;
+}
+.uchip.lk .utag {
+  margin-inline-start:.5rem;
+  opacity:.85;
+}
+.tapedit {
+  cursor:pointer;
+}
+.editpop {
+  width:min(52rem,92vw);
+}
+.editpop .ep-fld input.dc, .editpop .ep-fld textarea.dc, .editpop .ep-fld .dsel {
+  width:100%;
+  min-height:max(4.6rem,44px);
+  background:rgba(var(--ov),.06);
+  border:1px solid rgba(var(--ov),.22);
+  border-radius:1.1rem;
+  padding:.8rem 1.2rem;
+  color:var(--text);
+  font:inherit;
+  font-size:var(--fs-b);
+}
+.editpop .ep-fld textarea.dc {
+  min-height:14rem;
+  resize:vertical;
+  line-height:1.6;
+}
+.editpop .ep-fld .dcu {
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+}
+.editpop .ep-fld .dcu input.dc {
+  flex:1;
+}
+.imp-cols {
+  display:grid;
+  gap:.8rem;
+  max-height:32vh;
+  overflow:auto;
+}
+.impcol {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:.8rem;
+  align-items:center;
+  padding:.6rem 0;
+  border-bottom:1px solid rgba(var(--ov),.08);
+}
+.impcol .imp-h {
+  display:grid;
+  gap:.2rem;
+  min-width:0;
+}
+.impcol .imp-h small {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.imp-scroll {
+  overflow:auto;
+  max-height:22vh;
+}
+.imp-skips {
+  display:grid;
+  gap:.4rem;
+  max-height:28vh;
+  overflow:auto;
+}

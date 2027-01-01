@@ -9,6 +9,8 @@ import { store, refresh, isOverdue } from '../../clients.js';
 // One time filter (last week / last month / custom / all + employee) shared by the Overview and the Reports tab.
 // All numbers come from data already on the device (unit table, activity log, quotes cache, clients cache), so it works offline.
 export const DAY = 864e5;
+/** What a sale is worth: the sale record written with the sale (or, when it was edited afterwards, the newest one on the unit); sales made before sale records existed stay at the default plan's price. */
+const soldValue = (a, u) => { const later = db.audit.find(x => x.action === 'unit.update' && x.target === a.target && x.at >= a.at && x.detail?.to?.sale !== undefined); const sale = later ? later.detail.to.sale : a.detail?.to?.sale; return sale?.value > 0 ? sale.value : listPriceOf(u); };
 const made = [];
 export const P = { range: 'all', from: '', to: '', emp: '' };
 export const mkPeriod = (range = 'all') => { const o = { range, from: '', to: '', emp: '' }; made.push([o, range]); return o; };
@@ -48,7 +50,7 @@ export async function collect(user, { fresh = true } = {}) {
   const aud = db.audit.filter(a => inR(a.at) && mine(a.by));
   const ev = { sold: [], reserved: [], all: [] };
   for (const a of aud) { const st = a.action === 'unit.update' && a.detail?.to?.status; if (!st || !['sold', 'reserved', 'available'].includes(st)) continue; const u = db.units[a.target]; if (!u) continue;
-    const e = { at: a.at, by: a.by, byName: a.byName, code: a.target, floor: u.floor, loc: locName(u, lg()), op: st, price: listPriceOf(u) }; if (st !== 'available') ev[st].push(e); ev.all.push(e); }
+    const e = { at: a.at, by: a.by, byName: a.byName, code: a.target, floor: u.floor, loc: locName(u, lg()), op: st, price: st === 'sold' ? soldValue(a, u) : listPriceOf(u) }; if (st !== 'available') ev[st].push(e); ev.all.push(e); }
   ev.all = ev.all.filter(e => e.op !== 'available');
   return { shares, clients, late: lateAll, aud, ev, units: Object.values(db.units).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en', { numeric: true })), all, who, lo, hi };
 }

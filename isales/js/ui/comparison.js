@@ -1,3 +1,4 @@
+import { trackKeyboard } from './keyboard.js';
 import { h } from './dom.js';
 import { t, getLang } from '../i18n.js';
 import { state, data, plansOf } from '../store.js';
@@ -107,7 +108,7 @@ export function openComparison() {
     h('div.sheet', {}, h('header', {}, h('button.sheet-x', { onclick: close, 'aria-label': 'close', html: '✕' }), h('h3', {}, T.comparison), h('span.lg', {}, `iSALES · ${name}`)),
       h('div.cols', {}, rows.map(r => h('div.col', {}, unitBlock(r, miniPlan(r.u), false, c)))),
       h('footer', {}, h('div.cform', {}, h('span.cl', {}, T.cClient), h('div.csec', {}, h('div.cnamew', {}, nameIn, sugs.name), h('div.cnamew', {}, phoneIn, sugs.phone), h('div.cnamew', {}, emailIn, sugs.email), pickBtn, found), h('div.csec.cks', {}, h('span.cl2', {}, T.cSource), srcBtns), h('div.csec.cks', {}, h('span.cl2', {}, T.cMeeting), meetBtns)), h('button.b.g', { onclick: close }, T.close), h('button.b.t', { onclick: send }, T.sendClient))));
-  document.body.append(bg);
+  document.body.append(bg); trackKeyboard(bg);
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   bg.addEventListener('focusin', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) setTimeout(() => { fit(); e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350); });
 }

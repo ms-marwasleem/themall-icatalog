@@ -4,7 +4,6 @@ const D = {
   ar: {
     sec: { overview: 'إحصائيات', crm: 'CRM', project: 'المشروع', pricing: 'التسعير', team: 'الفريق والإدارة' },
     tab: { sperf: 'أداء المبيعات', sunits: 'الوحدات', squotes: 'عروض الأسعار', sclients: 'العملاء', conv: 'إحصائيات التحويل', pricing: 'الخطط وأسعار المتر', settings: 'الإعدادات' },
-    search: { ph: 'بحث عام: عميل، وحدة، موظف…', clients: 'العملاء', units: 'الوحدات', staff: 'الموظفون', none: 'لا توجد نتائج', min: 'اكتب حرفين على الأقل' },
     conv: { intro: 'تُحسب النسب من عملاء الفترة المحددة. «محتملون» هم العملاء الجدد ومن جرى التواصل معهم قبل إرسال عرض سعر، و«فرص بيع» هم من وصلوا إلى مرحلة عرض السعر وما بعدها.',
       lead: 'عملاء محتملون', opp: 'فرص بيع', sold: 'تعاقدات', lost: 'خسائر', all: 'إجمالي العملاء', rateOpp: 'نسبة التحويل إلى فرصة بيع', rateSold: 'نسبة التحويل إلى تعاقد', rateQuote: 'من عرض السعر إلى تعاقد',
       funnel: 'مراحل البيع', byEmp: 'أداء كل موظف', emp: 'الموظف', pie: 'توزيع العملاء حسب المرحلة', empty: 'لا يوجد عملاء في الفترة المحددة', noAccess: 'لا تملك صلاحية عرض هذه الإحصائيات.' },
@@ -22,7 +21,6 @@ const D = {
   en: {
     sec: { overview: 'Statistics', crm: 'Clients & sales', project: 'Project', pricing: 'Pricing', team: 'Team & admin' },
     tab: { sperf: 'Sales performance', sunits: 'Units', squotes: 'Price quotes', sclients: 'Clients', conv: 'Conversion statistics', pricing: 'Plans & price per m²', settings: 'Settings' },
-    search: { ph: 'Search: client, unit, employee…', clients: 'Clients', units: 'Units', staff: 'Staff', none: 'No results', min: 'Type at least two characters' },
     conv: { intro: '“Prospects” are new clients and those contacted before a quote was sent; “Sales opportunities” reached the quote stage or later.',
       lead: 'Prospects', opp: 'Sales opportunities', sold: 'Contracts', lost: 'Lost', all: 'All clients', rateOpp: 'Conversion to opportunity', rateSold: 'Conversion to contract', rateQuote: 'Quote to contract',
       funnel: 'Sales stages', byEmp: 'Each employee', emp: 'Employee', pie: 'Clients by stage', empty: 'No clients in this period', noAccess: 'You do not have permission to see these statistics.' },
