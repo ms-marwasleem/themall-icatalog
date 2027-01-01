@@ -2,6 +2,7 @@ import { takePreset, onTabReset } from './dashnav.js';
 import { pageHead } from './layout.js';
 import { rowActions } from './actionmenu.js';
 import { h } from '../dom.js';
+import { toggle } from './toggle.js';
 import { db, addUser, updateUser, deleteUser, adminResetPassword, addTitle, updateTitle, deleteTitle, deleteBuiltinJob, isAdmin, isSuper } from '../../data/db.js';
 import { dt, errMsg, jobName } from './dt.js';
 import { dtable } from './table.js';
@@ -47,7 +48,8 @@ function employeesTable({ user }) {
         if (!cs.length) return h('span', {}, jobName(u, db.titles));
         const cur = u.title || u.role; return h('select.dsel.dc', { onchange: e => { const j = cs.find(x => x.id === e.target.value); const r = act(u.id, { role: j.role, title: j.title }); if (r.err) { toast(errMsg(r.err), true); e.target.value = cur; } else toast(D.saved); } },
           [...(cs.some(x => x.id === cur) ? [] : [{ id: cur, label: jobName(u, db.titles) }]), ...cs.map(j => ({ id: j.id, label: jobName(j, db.titles) }))].map(j => h('option', { value: j.id, selected: j.id === cur }, j.label))); } },
-    { key: 'active', label: E.active, type: 'select', get: u => u.demo ? E.on : u.active ? '1' : '0', sort: u => +u.active, editable: mine, options: () => [{ value: '1', label: E.on }, { value: '0', label: E.off }], w: '10rem' },
+    { key: 'active', label: E.active, type: 'node', get: u => u.demo || u.active ? E.on : E.off, sort: u => +u.active, fopts: () => [{ value: '1', label: E.on }, { value: '0', label: E.off }], fval: u => u.demo || u.active ? '1' : '0', w: '10rem',
+      render: u => u.demo || !mine(u) ? h('span', {}, u.demo || u.active ? E.on : E.off) : toggle(!!u.active, on => { const r = act(u.id, { active: on }); r.err ? toast(errMsg(r.err), true) : toast(D.saved); tbl.refresh(); }, E.active) },
     { key: 'disc', label: E.maxDisc, type: 'num', get: u => u.perms.maxDiscountPct, editable: u => mine(u) && !isAdmin(u), w: '10rem' },
     { key: 'perms', label: E.perms, type: 'node', render: u => u.demo ? h('span.sub', {}, '—') : isAdmin(u) ? h('span.sub', {}, E.allPerms) : h(mine(u) ? 'button.pill' : 'span.sub', { onclick: mine(u) ? () => permsDlg(u) : null }, `${PERM_GROUPS.flatMap(g => g.keys).filter(k => effPerms(u)[k]).length} / ${PERM_GROUPS.flatMap(g => g.keys).length} · ${u.perms.statuses.length ? u.perms.statuses.map(s => D.stOne[s]).join('/') : D.none} …`), w: '16rem' },
     { key: 'actions', label: E.actions, type: 'node', render: u => u.demo ? rowActions([{ label: E.changePw, onclick: () => formDlg(E.demoPwTitle(u.name), [{ key: 'pw', label: E.tempPw, type: 'text', value: '', dir: 'ltr', hint: E.demoPwHint }], async v => { if (String(v.pw || '').length < 4) return errMsg('pwShort'); const r = await api('/test/pw', { uid: u.id, password: v.pw }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save }) }],
@@ -94,7 +96,7 @@ function titlesTable({ user }) {
     formDlg(E.newJobTitle, [{ key: 'name', label: E.titleName }, { key: 'level', label: E.level, type: 'select', value: 'rep', options: TITLE_LEVELS.map(l => ({ value: l, label: lv[l] })), onchange: (l, set) => { const pe = effPerms({ role: l === 'rep' ? 'rep' : 'manager', perms: {} }); set('statuses', pe.statuses); for (const g of PERM_GROUPS) set('g_' + g.id, g.keys.filter(k => pe[k])); set('disc', pe.maxDiscountPct); } }, ...pf],
       v => { const r = addTitle(user, { name: v.name, level: v.level, perms: readPerms(user, effPerms({ role: v.level === 'rep' ? 'rep' : 'manager', perms: {} }), v) }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add, note: E.permNote }); } }, '+ ' + E.addTitle);
   const onEdit = (t, c, v) => updateTitle(user, t.id, { [c.key]: v });
-  return h('div', {}, h('p.sub', {}, E.titlesNote), dtable({ cols, rows: () => [...builtin(), ...T()], searchKeys: ['name'], searchPh: D.search, onEdit, toolbar: addBtn, count: E.titlesCount }));
+  return h('div', {}, pageHead(E.jobsTab, E.titlesNote, addBtn), dtable({ cols, rows: () => [...builtin(), ...T()], searchKeys: ['name'], searchPh: D.search, onEdit, count: E.titlesCount }));
 }
 
 let sub = 'list';

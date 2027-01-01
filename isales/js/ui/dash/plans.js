@@ -43,7 +43,7 @@ export function plansPage({ user, redraw }) {
     { key: 'freq', label: P.freq, type: 'select', value: 'monthly', options: FREQ.map(f => ({ value: f, label: P.freqs[f] })) },
   ], v => { const plan = v.kind === 'cash' ? { kind: 'cash', years: 0 } : { kind: 'installment', years: Math.round(v.years), down: v.down, freq: v.freq, payments: [] };
     const r = savePlan(user, plan); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add }) }, '+ ' + P.add);
-  return h('div.plans', {}, pageHead(D.tabs.plans, [P.hint, goLink('ppm')], addBtn), ...P_.plans.map(card));
+  return h('div.plans', {}, pageHead(D.tabs.plans, P.hint, goLink('ppm'), addBtn), ...P_.plans.map(card));
 }
 
 /** Maintenance payment (deposit): its own page, applies to every plan. Admin only. */

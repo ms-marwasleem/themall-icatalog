@@ -304,3 +304,31 @@
 .fpair>.f {
   min-width:0;
 }
+/* project lists as real tables (features, nearby places) */
+.ptab td, .ptab th {
+  text-align:start;
+  vertical-align:middle;
+}
+.ptab tr.selrow td {
+  background:rgba(var(--gold-rgb),.1);
+}
+.ptab td:last-child {
+  width:1%;
+  white-space:nowrap;
+}
+/* list rows with a name, its state under it and one action at the END of the name line (message templates) */
+.prow2.tplrow {
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+}
+.tplrow .tplname {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.4rem;
+  min-width:0;
+}
+.tplrow>.btn {
+  align-self:start;
+  justify-self:end;
+}

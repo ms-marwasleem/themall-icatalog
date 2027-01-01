@@ -345,24 +345,24 @@
   font-size:var(--d-s);
   cursor:pointer;
 }
-.umore-pop {
-  position:fixed;
-  z-index:60;
+.umore-btn.open .amenu-car {
+  transform:translateY(.15rem) rotate(225deg);
+}
+.ucell {
+  display:flex;
+  flex-direction:column;
+  gap:.5rem;
+  min-width:0;
+}
+.uextra {
   display:flex;
   flex-direction:column;
   align-items:flex-start;
-  gap:.5rem;
-  padding:.8rem;
-  max-height:30vh;
-  overflow:auto;
-  border-radius:var(--card-r);
-  border:1px solid var(--panel-border);
-  background:var(--panel-solid);
-  box-shadow:var(--menu-shadow);
+  gap:.4rem;
 }
-.umore-pop[hidden] {
+.uextra[hidden] {
   display:none;
 }
-.umore-pop .uchip {
+.uextra .uchip {
   color:var(--text);
 }

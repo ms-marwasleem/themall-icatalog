@@ -23,10 +23,10 @@ export function templatesCard({ user, scope, redraw }) {
     const box = h('div.srcs.tpls', {}, ...['ar', 'en'].map(l => h('label.f', {}, h('span', {}, T.lang[l]), tas[l] = h('textarea.numin.ta', { rows: 6, dir: l === 'ar' ? 'rtl' : 'ltr', placeholder: DEFAULT_QUOTE[l] }, cur[l] || ''))),
       h('button.pill.sm', { type: 'button', onclick: () => { for (const l of ['ar', 'en']) tas[l].value = ''; } }, T.reset));
     formDlg(kind === 'wa' ? T.quoteWa : T.quoteMail, [{ key: 'x', type: 'info', label: '', value: box }], () => { const val = { ar: tas.ar.value.trim(), en: tas.en.value.trim() }, r = mine ? saveMyTemplates(user, { [kind]: val.ar || val.en ? val : null }) : saveQuoteTpl(user, kind, val); if (r.err) return errMsg(r.err); savedMsg(r); }, { okLabel: D.save, note: T.quoteVars }); };
-  const row = (label, on, btn) => h('div.prow2', {}, h('span', {}, label), on ? h('span.pill.sm.on', {}, T.custom) : h('span.dim', {}, T.original), btn);
+  const row = (label, on, btn) => h('div.prow2.tplrow', {}, h('div.tplname', {}, h('span', {}, label), on ? h('span.pill.sm.on', {}, T.custom) : h('span.dim', {}, T.original)), btn);
   const quoteOn = k => !!(mine ? user.tpl?.[k] : db.project.quoteTpl?.[k]);
   return h('div.card2', {}, tipHead('h4', mine ? T.mineTitle : T.defTitle, mine ? T.mineIntro : T.defIntro),
-    row(mine ? T.waMine : T.waDef, mine ? !!user.tpl?.follow : false, h('button.pill.sm', { onclick: listDlg }, D.edit)),
-    row(T.quoteWa, quoteOn('wa'), h('button.pill.sm', { onclick: () => quoteDlg('wa') }, D.edit)),
-    row(T.quoteMail, quoteOn('mail'), h('button.pill.sm', { onclick: () => quoteDlg('mail') }, D.edit)));
+    row(mine ? T.waMine : T.waDef, mine ? !!user.tpl?.follow : false, h('button.btn.sm', { onclick: listDlg }, D.edit)),
+    row(T.quoteWa, quoteOn('wa'), h('button.btn.sm', { onclick: () => quoteDlg('wa') }, D.edit)),
+    row(T.quoteMail, quoteOn('mail'), h('button.btn.sm', { onclick: () => quoteDlg('mail') }, D.edit)));
 }

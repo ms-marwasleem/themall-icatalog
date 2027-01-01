@@ -319,3 +319,18 @@ input[type=range]::-moz-range-thumb {
 .chips.chipbar > .pill {
   flex:none;
 }
+
+/* a switch in a title row stays on the title line even when the explanation is open (narrow containers) */
+@container ihead (max-width:620px) {
+  .ihead>.ttools>.tgl {
+    order:1;
+    margin-inline-start:auto;
+  }
+}
+
+/* no search field in the row: the buttons stay on the title line, the explanation opens under them */
+@container ihead (max-width:620px) {
+  .ihead:not(:has(>.ttools>.dsearch))>.ttools>* {
+    order:1;
+  }
+}

@@ -36,6 +36,8 @@
   height:var(--pill-h);font-size:var(--fs-s);padding:0 1.1rem;line-height:1;display:inline-flex;align-items:center;white-space:nowrap}
 .fb,.stage.fl .fb{height:var(--pill-h);min-height:0;font-size:var(--fs-s)}
 .dsel,.dsel.sm,.numin.sm{height:var(--pill-h);min-height:0;font-size:var(--fs-s);line-height:1.2;padding-block:0;padding-inline-end:2.4rem}
+/* a drop-down that sits in the same row as buttons (title row tools, bars) has the button height and size */
+.ttools>.dsel,.ttools>.dsel.sm,.dbar>.dsel,.dt-bar>.dsel,.dbar>.acts>.dsel,.dt-bar>.acts>.dsel{height:var(--btn-h);font-size:var(--fs-b);box-sizing:border-box}
 
 /* ---------- 4. buttons ---------- */
 .btn.sm,.btn{font-size:var(--fs-b)}
@@ -110,6 +112,7 @@ table.dt th{background:var(--sa);z-index:4}
 .estate{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
 .estate>.sub{flex:1 1 14rem;min-width:0}
 .estate>.golink,.golink{margin-inline-start:auto;flex:none}
+.ttools>.golink{margin-inline-start:0}
 .dt-bar>.acts{flex-wrap:wrap;max-width:100%;min-width:0}
 /* cards in grids may shrink below their content (charts, long labels) instead of spilling past the panel */
 .sgrid>*,.perf-c>*,.chks>*,.ch-card{min-width:0;max-width:100%}

@@ -77,20 +77,22 @@ export function projectPage({ user, redraw }) {
   const setHl = (id, patch) => save({ highlights: pr.highlights.map(x => x.id === id ? { ...x, ...patch, name: patch.name ? { ...x.name, ...patch.name } : x.name } : x) });
   const setLm = (id, patch) => save({ landmarks: pr.landmarks.map(x => x.id === id ? { ...x, ...patch, name: patch.name ? { ...x.name, ...patch.name } : x.name } : x) });
 
+  /** A real table: the column titles on top, every value under its title, a sideways scroll for the rest, the row's actions in the last column. */
+  const gridTable = (heads, rows, selId) => h('div.dt-wrap', {}, h('table.dt.ptab', {}, h('thead', {}, h('tr', {}, ...heads.map(t => h('th', {}, t)), h('th', {}))), h('tbody', {}, ...rows.map(([id, cells]) => h('tr' + (selId && selId === id ? '.selrow' : ''), {}, ...cells.map(c => h('td', {}, c)))))));
   /* ---- mall features ---- */
-  const featRow = x => h('div.payrow', {}, iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
+  const featRow = x => [iconPick(x.icon, v => { done(setHl(x.id, { icon: v })); redraw(); }),
     txtIn(x.name?.ar || '', v => v.trim() ? setHl(x.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameAr }), txtIn(x.name?.en || '', v => v.trim() ? setHl(x.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '15rem', ph: P.featNameEn, dir: 'ltr' }),
     numIn(x.id === 'units' && !x.manual ? autoCount(x.id) : x.n, v => v >= 0 ? setHl(x.id, x.id === 'units' ? { n: Math.round(v), manual: true } : { n: Math.round(v) }) : { err: 'numBad' }, { w: '9rem' }),
-    trashBtn({ what: nm(x), title: P.featDel, msg: P.featDelMsg(nm(x)), run: () => { done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } }));
+    trashBtn({ what: nm(x), title: P.featDel, msg: P.featDelMsg(nm(x)), run: () => { done(save({ highlights: pr.highlights.filter(y => y.id !== x.id) })); redraw(); } })];
   const addFeat = () => formDlg(P.featAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'n', label: P.featN, type: 'number', value: 1 }, ],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.n >= 0)) return D.errors.numBad; const r = save({ highlights: [...pr.highlights, { id: uid('f'), icon: 'star', n: Math.round(v.n), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.add });
 
   /* ---- nearby places ---- */
-  const placeRow = l => h('div.payrow' + (selPlace === l.id ? '.selrow' : ''), {}, h('button.pill.sm' + (selPlace === l.id ? '.on' : ''), { onclick: () => { selPlace = l.id; redraw(); } }, '◎'),
+  const placeRow = l => [h('button.pill.sm' + (selPlace === l.id ? '.on' : ''), { onclick: () => { selPlace = l.id; redraw(); } }, '◎'),
     txtIn(l.name?.ar || '', v => v.trim() ? setLm(l.id, { name: { ar: v.trim() } }) : { err: 'nameEmpty' }, { w: '14rem', ph: P.featNameAr }), txtIn(l.name?.en || '', v => v.trim() ? setLm(l.id, { name: { en: v.trim() } }) : { err: 'nameEmpty' }, { w: '14rem', ph: P.featNameEn, dir: 'ltr' }),
     txtIn(l.type ?? P.kinds[l.kind || 'pin'] ?? '', v => setLm(l.id, { type: v.trim() }), { w: '12rem', ph: P.placeKind }),
     numIn(l.km, v => v >= 0 ? setLm(l.id, { km: v }) : { err: 'numBad' }, { w: '8rem', suffix: P.km }), numIn(l.min, v => v >= 0 ? setLm(l.id, { min: Math.round(v) }) : { err: 'numBad' }, { w: '8rem', suffix: P.min }),
-    trashBtn({ what: nm(l), title: P.placeDel, msg: P.placeDelMsg(nm(l)), run: () => { done(save({ landmarks: pr.landmarks.filter(y => y.id !== l.id) })); redraw(); } }));
+    trashBtn({ what: nm(l), title: P.placeDel, msg: P.placeDelMsg(nm(l)), run: () => { done(save({ landmarks: pr.landmarks.filter(y => y.id !== l.id) })); redraw(); } })];
   const addPlace = () => formDlg(P.placeAdd, [{ key: 'ar', label: P.featNameAr }, { key: 'en', label: P.featNameEn, dir: 'ltr' }, { key: 'type', label: P.placeKind, type: 'text', value: '' }, { key: 'km', label: P.km, type: 'number', value: 1 }, { key: 'min', label: P.min, type: 'number', value: 5 }],
     v => { if (!v.ar.trim() || !v.en.trim()) return D.errors.nameEmpty; if (!(v.km >= 0 && v.min >= 0)) return D.errors.numBad; const id = uid('lm'); const r = save({ landmarks: [...pr.landmarks, { id, kind: 'pin', type: String(v.type || '').trim(), x: 50, y: 50, km: v.km, min: Math.round(v.min), name: { ar: v.ar.trim(), en: v.en.trim() } }] }); if (r.err) return errMsg(r.err); selPlace = id; toast(D.saved); }, { okLabel: D.add });
   if (selPlace && !pr.landmarks.some(l => l.id === selPlace)) selPlace = null;
@@ -116,8 +118,8 @@ export function projectPage({ user, redraw }) {
       tipHead('h4', P.streetsT, P.streetsHint),
       h('div.plbody', {}, [['front', P.streetFront], ['right', P.streetRight], ['left', P.streetLeft], ['back', P.streetBack]].map(([k, lb]) => h('div', {}, fld(lb + ' · ' + P.curAr, txtIn(pr.plan.streets[k].ar, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], ar: v } } } }), { w: '16rem' })), fld(lb + ' · ' + P.curEn, txtIn(pr.plan.streets[k].en, v => save({ plan: { ...pr.plan, streets: { ...pr.plan.streets, [k]: { ...pr.plan.streets[k], en: v } } } }), { w: '16rem', dir: 'ltr' }))))),
       ...(isSuper(user) ? [tipHead('h4', P.northT, P.northHint), northSetter(pr, save, P)] : [])),
-    h('div.card2', {}, tipHead('h4', P.feats, P.featHint, tools(h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd))), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }, P.icon), h('span', { style: { width: '15rem' } }, P.featNameAr), h('span', { style: { width: '15rem' } }, P.featNameEn), h('span', { style: { width: '9rem' } }, P.featCount)), pr.highlights.map(featRow)),
-    h('div.card2', {}, tipHead('h4', P.places, P.mapUpHint, tools(h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd))), h('div.payrow.feathead', {}, h('span', { style: { width: '2.6rem', minWidth: '36px' } }), ...[['14rem'], ['14rem'], ['12rem'], ['8rem'], ['8rem']].map(([w], i) => h('span', { style: { width: w } }, P.placeCols[i]))), pr.landmarks.map(placeRow), h('div.acts.end', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
+    h('div.card2', {}, tipHead('h4', P.feats, P.featHint, tools(h('button.btn.primary.sm', { onclick: addFeat }, '+ ' + P.featAdd))), gridTable([P.icon, P.featNameAr, P.featNameEn, P.featCount], pr.highlights.map(x => [x.id, featRow(x)]))),
+    h('div.card2', {}, tipHead('h4', P.places, P.mapUpHint, tools(h('button.btn.primary.sm', { onclick: addPlace }, '+ ' + P.placeAdd))), gridTable(['', ...P.placeCols], pr.landmarks.map(l => [l.id, placeRow(l)]), selPlace), h('div.acts.end', {}, h('button.btn.sm', { onclick: () => mapFile.click() }, P.mapUp), mapFile), h('div.sub.dim', {}, P.mapHint), mapPick),
     h('div.card2', {}, tipHead('h4', P.photos, P.photosHint, tools([h('button.btn.primary.sm', { onclick: () => fileIn.click() }, '+ ' + P.photoAdd), fileIn])), h('div.sub.dim', {}, P.photoCount(uploadedCount(), PHOTO_MAX)), h('div.phgrid', {}, pr.photos.map(photo))),
   );
 }

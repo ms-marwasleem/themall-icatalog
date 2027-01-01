@@ -9,7 +9,7 @@ import { PEN } from './table.js';
 /** A number / e-mail shown as text with a pen; the pen opens the field with ✓ (save) and ✗ (cancel). Nothing is saved on blur. `open` starts in edit mode (a new entry). */
 function penField({ value, editable, placeholder, inputmode, valid, onSave, onCancel, open }) {
   const D = dt(), box = h('div.pfield');
-  const view = () => box.replaceChildren(h('div.pv', {}, h('span.pvv', { dir: 'ltr' }, h('span.pvt', {}, value || '—')), editable ? h('button.pen', { type: 'button', title: D.edit, 'aria-label': D.edit, html: PEN, onclick: edit }) : null));
+  const view = () => box.replaceChildren(h('div.pv', {}, h('span.pvv', {}, h('span.pvt', { dir: 'ltr' }, value || '—')), editable ? h('button.pen', { type: 'button', title: D.edit, 'aria-label': D.edit, html: PEN, onclick: edit }) : null));
   const edit = () => { const inp = h('input.dc', { type: 'text', value: value || '', placeholder: placeholder || '—', dir: 'ltr', autocomplete: 'off', inputmode: inputmode || null });
     const done = async () => { const x = inp.value.trim(); if (x === (value || '')) { onCancel ? onCancel() : view(); return; } if (x && valid && !valid(x)) { onSave(null, true); return; } const r = await onSave(x); if (r === false) inp.focus(); };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'Escape') { onCancel ? onCancel() : view(); } });
@@ -24,7 +24,7 @@ export const confirmChange = (kind, who, from, to) => { const C = X().cl; return
 export function phoneCell(phone, editable, save) {
   const C = X().cl, inp = penField({ value: phone || '', editable, inputmode: 'tel', onSave: async v => { if (v === null) return false; const ok = await save(v); return ok; } });
   const ic = (n, href, title, cls = '') => { const a = h('a.ibtn' + cls, { href: phone ? href : null, title, 'aria-label': title, target: n === 'whatsapp' ? '_blank' : null, rel: 'noopener' }); a.innerHTML = icon(n); if (!phone) a.setAttribute('aria-disabled', 'true'); return a; };
-  return h('div.pcell', {}, inp, ic('phone', 'tel:' + phone, C.call), ic('whatsapp', whatsappUrl(phone || ''), C.wa, '.wa'));
+  return h('div.pcell', {}, inp, h('span.pic', {}, ic('phone', 'tel:' + phone, C.call), ic('whatsapp', whatsappUrl(phone || ''), C.wa, '.wa')));
 }
 
 /** Several numbers / e-mails in ONE cell: the first one with an arrow (like the employees column); the arrow opens the others, each on its own line, and "+" adds one.
@@ -41,7 +41,7 @@ export function multiCell({ kind, id, main, extras, editable, open, adding, redr
     if (on) { const a = ic(n, href, title, cls, true, v); if (editable && setFlag) { let t = null; const off = e => { e.preventDefault(); ask(title, C.flagOff, C.confOk).then(y => y && setFlag(v, fl & ~bit)); }; a.addEventListener('contextmenu', off); a.addEventListener('touchstart', () => { t = setTimeout(() => off({ preventDefault() {} }), 650); }, { passive: true }); ['touchend', 'touchmove', 'touchcancel'].forEach(ev => a.addEventListener(ev, () => clearTimeout(t), { passive: true })); } return a; }
     if (fl !== 0 && !isOpen) return null; // collapsed table: only the switched-on icons show; open the arrow (or add a number) to switch the others on
     const b = h('button.ibtn.off' + cls, { type: 'button', title: C.flagOn + ' ' + title, 'aria-label': C.flagOn + ' ' + title, disabled: !editable || !setFlag, onclick: () => setFlag(v, fl | bit) }); b.innerHTML = icon(n); return b; };
-  const line = (v, save, fresh) => h('div.pcell', {}, field(v, save, fresh), ...(ph ? [flagIcon(v, 'phone', 1, 'tel:' + v, C.call, ''), flagIcon(v, 'whatsapp', 2, whatsappUrl(v || ''), C.wa, '.wa')] : [ic('mail', 'mailto:' + v, C.email, '', !!v, v)]));
+  const line = (v, save, fresh) => h('div.pcell', {}, field(v, save, fresh), h('span.pic', {}, ...(ph ? [flagIcon(v, 'phone', 1, 'tel:' + v, C.call, ''), flagIcon(v, 'whatsapp', 2, whatsappUrl(v || ''), C.wa, '.wa')] : [ic('mail', 'mailto:' + v, C.email, '', !!v, v)])));
   const isOpen = open.has(id) || adding.has(id), more = extras.length > 0;
   const upd = async (i, x) => { const list = extras.slice(); if (x) list[i] = x; else list.splice(i, 1); const r = await saveExtras(list); if (r !== false) redraw(); return r; };
   const tools = [more ? h('button.stf-btn' + (isOpen ? '.on' : ''), { type: 'button', 'aria-expanded': String(isOpen), title: C.moreStaff, onclick: () => { open.has(id) ? open.delete(id) : open.add(id); adding.delete(id); redraw(); } }, String(extras.length), h('i', {}, '▾')) : null,

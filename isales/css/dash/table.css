@@ -218,13 +218,22 @@ table.dt td, table.dt th {
   min-width:0;
 }
 .pcell {
-  min-width:max(24rem,250px);
+  min-width:0;
+  justify-content:flex-start;
   gap:max(1.2rem,10px);
 }
 /* Phone cell: the number (with its pen) takes ALL the free width and starts at the reading edge, the call / WhatsApp icons are pinned at the END, so they sit in the same place in every row whatever the length of the number (wide enough for +20 numbers). */
 .pcell>.pfield {
-  flex:1 1 auto;
-  min-width:max(15rem,150px);
+  flex:0 0 max(19rem,190px);
+  min-width:0;
+}
+/* the call / WhatsApp icons: one fixed column, one above the other, right after the number column */
+.pcell>.pic {
+  flex:none;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:.3rem;
 }
 .pcell>.pfield .pv {
   width:100%;

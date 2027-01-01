@@ -28,6 +28,6 @@ export function manageLocationsDlg(user, onClose) {
   draw(); modal([box], () => { off(); onClose?.(); });
 }
 /** The small button that opens the window (admin only; null for everyone else). */
-export const manageLocationsBtn = (user, onClose) => isAdmin(user) ? h('button.pill.sm', { type: 'button', onclick: () => manageLocationsDlg(user, onClose) }, dt().un.manageLoc) : null;
+export const manageLocationsBtn = (user, onClose) => isAdmin(user) ? h('button.btn.sm', { type: 'button', onclick: () => manageLocationsDlg(user, onClose) }, dt().un.manageLoc) : null;
 /** The «مواقع الوحدات» tab: same component, inline. */
 export function locationsPage({ user, redraw }) { return h('div.cpage', {}, locationNames({ user, redraw, title: dt().tabs.locs })); }
