@@ -88,12 +88,22 @@ export const callClient = (user, c) => write(`/client/${c.id}/call`, {}).then(r 
 export const followClient = (user, c, ch, text = '') => write(`/client/${c.id}/followup`, { ch, text }).then(r => after(r, { user, action: 'client.followup', target: c.name || c.phone, detail: { ch } }));
 export const unfollowClient = (user, c, at, ch) => write(`/client/${c.id}/fudel`, { at, ch }).then(r => after(r, { user, action: 'client.fudel', target: c.name || c.phone, detail: { ch } }));
 export const transferClient = (user, c, to) => write(`/client/${c.id}/transfer`, { to }).then(r => after(r, { user, action: 'client.transfer', target: c.name || c.phone, detail: { to: db.users.find(u => u.id === to)?.name } }));
+/** Merge another record of the same person (`fromId`) INTO this client: numbers, e-mails, notes, tags, linked unit, quotes, tasks, requests and history all move here; the other record is deleted. */
+export const mergeClient = (user, c, fromId) => write(`/client/${c.id}/merge`, { from: fromId }).then(r => { if (r.status === 200 && r.ok) { store.list = store.list.filter(x => x.id !== fromId); save(); } return after(r, r.ok && { user, action: 'client.merge', target: c.name || c.phone }); });
 export const deleteClient = (user, c) => write(`/client/${c.id}/delete`, {}).then(r => after(r, { user, action: 'client.delete', target: c.name || c.phone }));
 export const markSeen = c => write(`/client/${c.id}/seen`, {}).then(refresh);
 export const clientEvents = id => api(`/client/${id}/events`, undefined, 'GET');
 
 /* ---- tab badges: clients transferred to me (not yet seen) and overdue follow-ups ---- */
 export const isOverdue = c => !!c.follow && c.follow < Date.now() && !['sold', 'notint'].includes(c.status);
+/** New clients: added by someone else (or from the catalog) since this user last had the «العملاء» tab open. The first time on a device nothing counts as new. */
+const SEEN_KEY = u => 'isales.newcl.' + u.id;
+export const markClientsSeen = user => { try { localStorage.setItem(SEEN_KEY(user), String(Date.now())); } catch { /* storage full */ } };
+export const newClientsFor = (user, list = store.list) => {
+  let at = 0; try { at = +localStorage.getItem(SEEN_KEY(user)) || 0; } catch { /* private mode */ }
+  if (!at) { markClientsSeen(user); return list.filter(c => c.uid === 'catalog').length; }
+  return list.filter(c => c.uid === 'catalog' || (c.created > at && c.uid !== user.id)).length;
+};
 export const movedToMe = (user, list = store.list) => list.filter(c => c.uid === user.id && c.seen === 0);
 export const overdueFor = (user, list = store.list) => list.filter(c => (true) && isOverdue(c));
 export const badgeCount = user => movedToMe(user).length + overdueFor(user).length;
@@ -108,9 +118,9 @@ const onCs = () => { if (mode.server) { refresh(); refreshTasks(); } };
 
 /** Import rows read from a file (the server merges the ones that already exist by number / e-mail). Sent in batches of 300. */
 export async function importRows(user, rows, onProgress, stage = 'new') {
-  const tot = { added: 0, merged: 0, skipped: 0, bad: [] };
+  const tot = { added: 0, merged: 0, skipped: 0, bad: [], skips: [] };
   for (let i = 0; i < rows.length; i += 300) { const r = await api('/clients/import', { rows: rows.slice(i, i + 300), stage }); if (r.err || r.status !== 200) return { err: r.err || 'fail', ...tot };
-    tot.added += r.added; tot.merged += r.merged; tot.skipped += r.skipped; tot.bad.push(...(r.bad || []).map(n => n + i)); onProgress?.(Math.min(rows.length, i + 300)); }
+    tot.added += r.added; tot.merged += r.merged; tot.skipped += r.skipped; tot.bad.push(...(r.bad || []).map(n => n + i)); tot.skips.push(...(r.skips || []).map(x => ({ row: x.row + i, why: x.why }))); onProgress?.(Math.min(rows.length, i + 300)); }
   logClient(user, 'client.import', String(rows.length), { added: tot.added, merged: tot.merged }); await refresh(); return tot;
 }
 

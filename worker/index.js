@@ -4,6 +4,7 @@
 
 import { effPerms } from './perms.js';
 import { usersErr, titlesErr } from './hierarchy.js';
+import { pushApi, pushCron, notifyUids } from './push.js';
 
 const enc = new TextEncoder();
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...h } });
@@ -19,6 +20,9 @@ function init(env) {
   return ready || (ready = env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS creds (uid TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL)'),
+    // installed-app notifications: one row per device (Web Push subscription) and one per overdue item already announced
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subs (id TEXT PRIMARY KEY, uid TEXT NOT NULL, ws TEXT NOT NULL DEFAULT \'r\', endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, ua TEXT NOT NULL DEFAULT \'\', created INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push_sent (uid TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uid, k))'),
     // client links: one small row per send, kept forever for statistics (data = the page content, wiped after 60 days when the link expires; opens = how many times the client opened it)
     env.DB.prepare('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL, uid TEXT NOT NULL, n INTEGER NOT NULL, codes TEXT NOT NULL, ch TEXT, opens INTEGER NOT NULL DEFAULT 0, first_open INTEGER, last_open INTEGER, data TEXT NOT NULL)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS shares_exp ON shares (expires)'),
@@ -156,6 +160,7 @@ export async function authorize(env, actor, cur, inc) {
       if (k === 'status') { if (!(P.statuses || []).includes(u.status)) return 'denied'; }
       else if (k === 'area' || k === 'dims') { if (!P.editArea) return 'denied'; }
       else if (k === 'phase') { if (!P.managePhases) return 'denied'; }
+      else if (k === 'sale') { if (u.sale && !(P.statuses || []).includes('sold')) return 'denied'; } // how a unit was sold: only someone who may set «sold»
       else if (!['rev', 'updatedBy', 'updatedAt'].includes(k)) return 'denied';
     }
   }
@@ -345,6 +350,8 @@ function normContacts(c) {
   const em = [...new Set([c.email, ...lj(c.emails)].map(x => String(x || '').toLowerCase()).filter(Boolean))];
   c.phones = JSON.stringify(ph); c.emails = JSON.stringify(em); c.phone = ph[0] || ''; c.email = em[0] || ''; c.pkeys = ph.length ? ' ' + ph.map(phoneKey).join(' ') + ' ' : '';
 }
+/** Another client of the workspace who already has this e-mail (main or extra). */
+const emailDup = (env, ws, id, e) => env.DB.prepare('SELECT id, uid, name FROM clients WHERE ws = ? AND id <> ? AND (lower(email) = ? OR emails LIKE ?)').bind(ws, id, e, '%"' + e.replace(/[%_"]/g, '') + '"%').first();
 const saveClient = (env, c) => { normContacts(c); return env.DB.prepare('UPDATE clients SET phones=?, emails=?, pkeys=?, uid=?, name=?, phone=?, pkey=?, email=?, meeting=?, source=?, status=?, follow=?, notes=?, calls=?, unit=?, events=?, updated=?, sold_at=?, seen=?, tags=?, lost=?, pfl=? WHERE id=?')
   .bind(c.phones, c.emails, c.pkeys, c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.tags || '[]', c.lost || '', c.pfl || '{}', c.id).run(); };
 /** Find or create the client typed on the send screen. A client is matched by ANY of his numbers or e-mails, whoever added him; a new number / e-mail of an existing client is added to his lists. Name is required, plus a number or an e-mail. */
@@ -427,6 +434,7 @@ async function inquiryCreate(req, env) {
   if (cid) { const c = await clientRow(env, cid); if (c) { addEv(c, sys, 'note', { text: `طلب من iCATALOG${unit ? ' — الوحدة ' + unit : ' — طلب عام'}${msg ? ': ' + msg : ''}`.slice(0, 400) }); await saveClient(env, c); } }
   await env.DB.prepare('INSERT INTO inquiries (id, ws, created, name, phone, email, msg, unit, status, client_id, ipk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'new\', ?, ?)').bind(id, ws, at, name, phone, email, msg, unit, cid, ipk).run();
   await bumpCs(env, ws);
+  try { const reps = (live?.doc?.users || []).filter(u => u.active && u.role === 'rep').map(u => u.id); await notifyUids(env, ws, reps, { title: 'iSALES', body: `طلب جديد من الكتالوج: ${name}${unit ? ' — الوحدة ' + unit : ''}`, tab: 'inquiries', tag: 'inq:' + id }); } catch (e) { console.error('push', e); } // the employees' installed apps
   return json({ ok: true });
 }
 /** Reps receive and take requests; admin / managers only see the report. The first rep to take one wins (atomic update). */
@@ -447,15 +455,16 @@ async function inquiryApi(req, env, actor, path, ws, doc) {
 /** Rows read from an Excel / CSV file (at most 300 per request): a row whose number or e-mail already belongs to a client is MERGED into him (new numbers / e-mails / tags are added, empty fields filled, nothing is overwritten); the others become new clients owned by the importer. */
 async function importClients(req, env, actor, ws, doc, allowed) {
   if (!allowed) return json({ err: 'denied' }, 403);
-  const b = await req.json().catch(() => ({})), rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300), dflt = CL_STATUS.includes(b.stage) && b.stage !== 'notint' ? b.stage : 'new', out = { added: 0, merged: 0, skipped: 0, bad: [] }, srcIds = new Set((doc.project.clientSources || []).map(x => x.id));
+  const b = await req.json().catch(() => ({})), rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300), dflt = CL_STATUS.includes(b.stage) && b.stage !== 'notint' ? b.stage : 'new', out = { added: 0, merged: 0, skipped: 0, bad: [], skips: [] }, srcIds = new Set((doc.project.clientSources || []).map(x => x.id));
   const nameBySrc = new Map((doc.project.clientSources || []).flatMap(x => [[String(x.ar).trim(), x.id], [String(x.en).trim().toLowerCase(), x.id]]));
   let i = 0;
   for (const r of rows) { i++;
     const name = clean(r.name, 120), phones = splitList(r.phones ?? r.phone), emails = splitList(r.emails ?? r.email).map(x => x.toLowerCase()), tags = cleanTags(r.tags), notes = clean(r.notes, 2000);
     const st = CL_STATUS.includes(r.status) && r.status !== 'notint' ? r.status : dflt;
     const src = srcIds.has(r.source) ? r.source : nameBySrc.get(clean(r.source, 40).toLowerCase()) || nameBySrc.get(clean(r.source, 40)) || '';
-    if (!name || (!phones.length && !emails.length)) { out.skipped++; out.bad.push(i); continue; }
-    if (phones.some(x => !phoneOk(x)) || emails.some(x => !emailOk(x))) { out.skipped++; out.bad.push(i); continue; }
+    const skip = why => { out.skipped++; out.bad.push(i); out.skips.push({ row: i, why }); };
+    if (!name) { skip('noName'); continue; } if (!phones.length && !emails.length) { skip('noContact'); continue; }
+    if (phones.some(x => !phoneOk(x))) { skip('badPhone'); continue; } if (emails.some(x => !emailOk(x))) { skip('badEmail'); continue; }
     let row = null;
     for (const p of phones) { row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE ws = ? AND (pkey = ? OR pkeys LIKE ?)`).bind(ws, phoneKey(p), '% ' + phoneKey(p) + ' %').first(); if (row) break; }
     if (!row) for (const e of emails) { row = await env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE ws = ? AND (lower(email) = ? OR emails LIKE ?)`).bind(ws, e, '%"' + e.replace(/[%_"]/g, '') + '"%').first(); if (row) break; }
@@ -519,7 +528,7 @@ async function clientApi(req, env, actor, path, ws) {
   }
   if (path === 'clients/import' && req.method === 'POST') return importClients(req, env, actor, ws, doc, canDo(actor, 'importClients'));
   if (path === 'tasks' || path.startsWith('task/') || path === 'task') return taskApi(req, env, actor, path, ws, doc, hide, canSeeAll(actor));
-  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|followup|fudel|transfer|seen|delete|events|wa))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
+  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|followup|fudel|transfer|seen|delete|events|wa|merge))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
   const c = await clientRow(env, m[1]); if (!c || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(c.id).first())?.ws !== ws) return json({ err: 'clientNotFound' }, 404);
   if (m[2] === 'events' && req.method === 'GET') {
     if (!canSeeAll(actor) && c.uid !== actor.id) return json({ err: 'denied' }, 403);
@@ -535,23 +544,45 @@ async function clientApi(req, env, actor, path, ws) {
   if (m[2] === 'fudel') { const ev = JSON.parse(c.events || '[]'), i = ev.findIndex(e => e.at === +b.at && (e.t === 'fu' || e.t === 'call')); if (i < 0) return json({ err: 'notFound' }, 404); ev.splice(i, 1); c.events = JSON.stringify(ev); c.calls = Math.max(0, c.calls - 1); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
   if (m[2] === 'call') { c.calls++; addEv(c, actor, 'call', { n: c.calls }); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
   if (m[2] === 'wa') { addEv(c, actor, 'wa', { text: clean(b.name, 60) }); await saveClient(env, c); return json({ ok: true }); }
+  // merge two records of the same person: everything of `from` (numbers, e-mails, notes, tags, units, quotes, tasks, requests, history) moves into this client, then `from` is deleted
+  if (m[2] === 'merge') {
+    const o = await clientRow(env, clean(b.from, 40)); if (!o || o.id === c.id || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(o.id).first())?.ws !== ws) return json({ err: 'clientNotFound' }, 404);
+    if (!canEditClient(actor, o)) return json({ err: 'denied' }, 403);
+    c.phones = JSON.stringify([...lj(c.phones), o.phone, ...lj(o.phones)].filter(Boolean)); c.emails = JSON.stringify([...lj(c.emails), o.email, ...lj(o.emails)].filter(Boolean));
+    c.pfl = JSON.stringify({ ...JSON.parse(o.pfl || '{}'), ...JSON.parse(c.pfl || '{}') });
+    if (!c.name) c.name = o.name; if (!c.source) c.source = o.source; if (!c.meeting) c.meeting = o.meeting; if (!c.unit) c.unit = o.unit;
+    if (o.notes && o.notes !== c.notes) c.notes = clean([c.notes, o.notes].filter(Boolean).join('\n'), 2000);
+    c.tags = JSON.stringify(cleanTags([...lj(c.tags), ...lj(o.tags)])); c.calls = (c.calls || 0) + (o.calls || 0);
+    if (o.follow && (!c.follow || o.follow < c.follow)) c.follow = o.follow;
+    const rank = s => s === 'notint' ? -1 : CL_STATUS.indexOf(s); if (rank(o.status) > rank(c.status)) { c.status = o.status; c.lost = o.lost || ''; c.sold_at = o.sold_at || c.sold_at; }
+    c.sold_at = c.sold_at ?? o.sold_at ?? null;
+    const ev = [...lj(c.events), ...lj(o.events)].sort((x, y) => x.at - y.at); c.events = JSON.stringify(ev.slice(-300)); addEv(c, actor, 'merge', { text: (o.name || o.phone || '').slice(0, 80) });
+    await saveClient(env, c); await env.DB.prepare('UPDATE clients SET created = MIN(created, ?) WHERE id = ?').bind(o.created, c.id).run();
+    await env.DB.prepare('UPDATE shares SET client_id = ?, cname = ?, cphone = ? WHERE client_id = ?').bind(c.id, c.name, c.phone, o.id).run();
+    try { await env.DB.prepare('UPDATE tasks SET cid = ? WHERE cid = ?').bind(c.id, o.id).run(); } catch (e) {}
+    await env.DB.prepare('UPDATE inquiries SET client_id = ? WHERE client_id = ?').bind(c.id, o.id).run();
+    await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(o.id).run(); await bumpCs(env, ws);
+    return json({ ok: true });
+  }
   if (m[2] === 'delete') { if (!canDo(actor, 'deleteClients')) return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); await bumpCs(env, ws); return json({ ok: true }); }
   if (m[2] === 'transfer') {
     if (!canDo(actor, 'transferClients')) return json({ err: 'denied' }, 403);
     const to = doc.users.find(u => u.id === b.to && u.active && !hide.has(u.id)); if (!to || to.id === c.uid) return json({ err: 'badField' }, 400);
-    addEv(c, actor, 'transfer', { from: name(c.uid), to: to.name }); c.uid = to.id; c.seen = actor.id === to.id ? 1 : 0; await saveClient(env, c); return json({ ok: true });
+    addEv(c, actor, 'transfer', { from: name(c.uid), to: to.name }); c.uid = to.id; c.seen = actor.id === to.id ? 1 : 0; await saveClient(env, c);
+    if (to.id !== actor.id) try { await notifyUids(env, ws, [to.id], { title: 'iSALES', body: `نُقل إليك العميل: ${c.name || c.phone || '—'}`, tab: 'clients', tag: 'mv:' + c.id }); } catch (e) { console.error('push', e); }
+    return json({ ok: true });
   }
   // plain edit
   const was = { status: c.status };
   if ('name' in b) c.name = clean(b.name, 120);
   if ('phone' in b) {
     const p = clean(b.phone, 30); if (p && !phoneOk(p)) return json({ err: 'phoneBad' }, 400);
-    if (p) { const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE (pkey = ? OR pkeys LIKE ?) AND id <> ? AND ws = ?').bind(phoneKey(p), '% ' + phoneKey(p) + ' %', c.id, ws).first(); if (d) return json({ err: 'phoneDup', dup: { name: d.name, owner: name(d.uid) } }, 409); }
+    if (p) { const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE (pkey = ? OR pkeys LIKE ?) AND id <> ? AND ws = ?').bind(phoneKey(p), '% ' + phoneKey(p) + ' %', c.id, ws).first(); if (d) return json({ err: 'phoneDup', dup: { id: d.id, name: d.name, owner: name(d.uid) } }, 409); }
     c.phones = JSON.stringify(lj(c.phones).filter(x => phoneKey(x) !== phoneKey(c.phone))); c.phone = p;
   }
-  if ('email' in b) { const e = cleanEmail(b.email); if (e && !emailOk(e)) return json({ err: 'emailBad' }, 400); c.emails = JSON.stringify(lj(c.emails).filter(x => x !== c.email)); c.email = e; }
-  if ('phones' in b) { const xs = splitList(b.phones); for (const x of xs) { if (!phoneOk(x)) return json({ err: 'phoneBad' }, 400); const d = await env.DB.prepare('SELECT uid, name FROM clients WHERE (pkey = ? OR pkeys LIKE ?) AND id <> ? AND ws = ?').bind(phoneKey(x), '% ' + phoneKey(x) + ' %', c.id, ws).first(); if (d) return json({ err: 'phoneDup', dup: { name: d.name, owner: name(d.uid) } }, 409); } c.phones = JSON.stringify(xs); }
-  if ('emails' in b) { const xs = splitList(b.emails).map(x => x.toLowerCase()); if (xs.some(x => !emailOk(x))) return json({ err: 'emailBad' }, 400); c.emails = JSON.stringify(xs); }
+  if ('email' in b) { const e = cleanEmail(b.email); if (e && !emailOk(e)) return json({ err: 'emailBad' }, 400); if (e) { const d = await emailDup(env, ws, c.id, e); if (d) return json({ err: 'emailDup', dup: { id: d.id, name: d.name, owner: name(d.uid) } }, 409); } c.emails = JSON.stringify(lj(c.emails).filter(x => x !== c.email)); c.email = e; }
+  if ('phones' in b) { const xs = splitList(b.phones); for (const x of xs) { if (!phoneOk(x)) return json({ err: 'phoneBad' }, 400); const d = await env.DB.prepare('SELECT uid, name, id FROM clients WHERE (pkey = ? OR pkeys LIKE ?) AND id <> ? AND ws = ?').bind(phoneKey(x), '% ' + phoneKey(x) + ' %', c.id, ws).first(); if (d) return json({ err: 'phoneDup', dup: { id: d.id, name: d.name, owner: name(d.uid) } }, 409); } c.phones = JSON.stringify(xs); }
+  if ('emails' in b) { const xs = splitList(b.emails).map(x => x.toLowerCase()); if (xs.some(x => !emailOk(x))) return json({ err: 'emailBad' }, 400); for (const x of xs) { const d = await emailDup(env, ws, c.id, x); if (d) return json({ err: 'emailDup', dup: { id: d.id, name: d.name, owner: name(d.uid) } }, 409); } c.emails = JSON.stringify(xs); }
   if ('source' in b) c.source = clean(b.source, 40);
   if ('meeting' in b && MEETS.includes(b.meeting) && b.meeting !== c.meeting) { c.meeting = b.meeting; addEv(c, actor, 'meet', { to: b.meeting }); }
   if ('notes' in b && clean(b.notes, 2000) !== c.notes) { c.notes = clean(b.notes, 2000); addEv(c, actor, 'note', { text: c.notes.slice(0, 120) }); }
@@ -759,6 +790,7 @@ async function isalesApi(req, env, path) {
     await env.DB.prepare('INSERT OR REPLACE INTO creds (uid, hash, salt) VALUES (?, ?, ?)').bind(uid, t.doc.pw[uid].hash, t.doc.pw[uid].salt).run(); return json({ ok: true });
   }
 
+  if (path.startsWith('push/')) return pushApi(req, env, actor, path, ws);
   if (path === 'img' && req.method === 'POST') return imageUpload(req, env, actor, ws, cur);
   if (path === 'doc' && req.method === 'GET') {
     const q = new URL(req.url).searchParams, since = +q.get('rev') || 0;
@@ -882,7 +914,11 @@ export default {
   },
   /** Cron trigger (top of every hour, set in wrangler.isales.jsonc): reset the test data to the super admin's reference data. */
   async scheduled(event, env) {
-    await init(env); await ensureWorkspaces(env); await resetTest(env);
+    await init(env);
+    const hour = new Date(event.scheduledTime || Date.now()).getUTCHours();
+    try { await pushCron(env, hour); } catch (e) { console.error('push cron', e); } // every hour: new overdue follow-ups / tasks -> notifications
+    if (hour !== 1) return; // the rest runs once a day
+    await ensureWorkspaces(env); await resetTest(env);
     try { await gcImages(env); } catch (e) { console.error('image gc', e); }
     await env.DB.prepare('DELETE FROM events WHERE ts < ?').bind(Date.now() - 400 * 864e5).run();
   },

@@ -1,4 +1,4 @@
-import { takePreset, onTabReset } from './dashnav.js';
+import { onTabReset } from './dashnav.js';
 import { pageHead } from './layout.js';
 import { rowActions } from './actionmenu.js';
 import { h } from '../dom.js';
@@ -41,8 +41,8 @@ function employeesTable({ user }) {
     v => { const r = act(u.id, { perms: readPerms(user, effPerms(u), v) }); if (r.err) return errMsg(r.err); toast(D.saved); }, { okLabel: D.save, note: E.permNote });
   const cols = [
     { key: 'name', label: E.name, type: 'text', editable: mine, w: '14rem' },
-    { key: 'username', label: E.username, type: 'text', editable: mine, w: '13rem' },
-    { key: 'email', label: E.email, type: 'text', editable: mine, ph: E.noEmail, w: '17rem' },
+    { key: 'username', label: E.username, type: 'text', editable: mine, dir: 'ltr', w: '13rem' },
+    { key: 'email', label: E.email, type: 'text', editable: mine, ph: E.noEmail, inputmode: 'email', dir: 'ltr', w: '17rem' },
     { key: 'role', label: E.role, type: 'node', get: u => jobName(u, db.titles), sort: u => -rankOf(u, db.titles), fopts: () => [...new Set(db.users.map(u => jobName(u, db.titles)))].map(x => ({ value: x, label: x })), ftext: u => u.demo ? D.role[u.role] : jobName(u, db.titles), w: '15rem',
       render: u => { if (u.demo) return h('span', {}, D.role[u.role]); const cs = mine(u) ? jobChoices(user, db.titles, db.users.filter(x => x.id !== u.id)) : [];
         if (!cs.length) return h('span', {}, jobName(u, db.titles));
@@ -68,7 +68,7 @@ function employeesTable({ user }) {
         { key: 'job', label: E.role, type: 'select', value: jobs[jobs.length - 1].id, options: jobs.map(j => ({ value: j.id, label: jobName(j, db.titles) })), onchange: (v, set) => fill(v, set) },
         { key: 'password', label: E.tempPw, hint: E.tempPwHint, value: genPw(), dir: 'ltr' }, ...pf
       ], v => { const j = job(v.job); if (!j) return errMsg('roleDenied'); const r = addUser(user, { name: v.name, username: v.username, email: v.email, role: j.role, title: j.title, password: v.password, perms: readPerms(user, jobPerms(user, j, db.titles), v) }); if (r.err) return errMsg(r.err); toast(E.created); }, { okLabel: D.add, note: E.permNote }); } }, '+ ' + E.add); })();
-  tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], stickyLast: true, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, initial: takePreset('employees'), onEdit, toolbar: addBtn, count: E.count });
+  tbl = dtable({ cols, rows: () => [...db.users.filter(u => !u.superAdmin), ...demo], stickyLast: true, searchKeys: ['name', 'username', 'email'], searchPh: D.searchEmp, onEdit, toolbar: addBtn, count: E.count });
   return h('div.cpage', {}, pageHead(D.tabs.employees), tbl);
 }
 

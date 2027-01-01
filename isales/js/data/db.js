@@ -154,6 +154,8 @@ export const ppmFor = (u, planId) => +db.project.ppm?.[ppmKey(u.floor, u.loc, pl
 /** The plan whose price is the unit's "list price": the admin's default plan (or the first plan that has a price). */
 export const basePlanId = u => { const P = db.project; if (ppmFor(u, P.defaultPlanId)) return P.defaultPlanId; return (P.plans.find(p => ppmFor(u, p.id)) || {}).id; };
 export const listPriceOf = u => { const id = basePlanId(u); return id ? Math.round(u.area * ppmFor(u, id)) : 0; };
+/** Value of a unit in the numbers (stock value, sales): a SOLD unit counts at the price it was sold on (its sale record), any other unit (and a unit sold before sale records existed) at the default plan's price. */
+export const unitValue = u => (u.status === 'sold' && u.sale?.value > 0) ? u.sale.value : listPriceOf(u);
 /** Latest APPROVED discount (%) on a unit, applied to every plan's price inside the tool. */
 const approvedPct = code => (db.discounts.find(d => d.code === code && d.state === 'approved') || {}).pct || 0;
 /** Discount the employee applied himself inside the tool, per unit (this device/session only; reset with a new client). */
@@ -286,18 +288,24 @@ export function deleteBuiltinJob(actor, key) {
 }
 
 /* ---------------- units ---------------- */
-const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims: () => 'area', phase: () => 'phases' };
+const FIELD_PERM = { status: p => `status:${p.status}`, area: () => 'area', dims: () => 'area', phase: () => 'phases', sale: p => p.sale ? 'status:sold' : null };
+const SALE_KINDS = ['plan', 'custom', 'ppm'];
+/** A sale record says HOW a unit was sold: on a registered plan, on a custom plan (its data) or at a price per m² typed directly. */
+const saleOk = x => x === null || (x && typeof x === 'object' && SALE_KINDS.includes(x.kind) && x.value > 0 && isFinite(x.value));
 /** Edit one unit. `baseRev` = the revision the editor saw: if someone else changed the unit meanwhile, the first change wins and this one goes to the higher-up (conflicts). */
 export function updateUnit(actor, code, patch, baseRev) {
   const u = db.units[code]; if (!u) return err('nf');
   for (const k of Object.keys(patch)) {
     if (k === 'loc' || k === 'acts') { if (!isAdmin(actor)) return err('denied'); if (k === 'loc' && patch.loc && !locById(patch.loc)) return err('badField'); continue; }
-    if (!FIELD_PERM[k]) return err('badField'); if (!can(actor, FIELD_PERM[k](patch))) return err('denied');
+    if (!FIELD_PERM[k]) return err('badField'); { const need = FIELD_PERM[k](patch); if (need && !can(actor, need)) return err('denied'); }
   }
   if ('area' in patch && !(patch.area > 0)) return err('numBad');
   if ('phase' in patch && patch.phase && !(db.project.phases || []).some(x => x.id === patch.phase)) return err('badField');
   if ('dims' in patch && !(patch.dims[0] > 0 && patch.dims[1] > 0)) return err('numBad');
   if ('status' in patch && !['available', 'reserved', 'sold'].includes(patch.status)) return err('badField');
+  if ('sale' in patch && !saleOk(patch.sale)) return err('badField');
+  if ('sale' in patch && patch.sale && (patch.status || u.status) !== 'sold') return err('badField');
+  if (patch.status && patch.status !== 'sold' && u.sale && !('sale' in patch)) patch.sale = null; // a unit that is no longer sold loses its sale record
   if (baseRev != null && baseRev !== u.rev) {
     db.conflicts.unshift({ id: uid('c'), at: now(), code, by: actor.id, byName: actor.name, byRole: actor.role, patch, from: Object.fromEntries(Object.keys(patch).map(k => [k, u[k]])), state: 'open' });
     log(actor, 'unit.conflict', code, { patch }); commit(); return ok({ conflict: true });

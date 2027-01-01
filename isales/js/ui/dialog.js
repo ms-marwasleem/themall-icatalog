@@ -1,11 +1,12 @@
 import { h, pwWrap } from './dom.js';
 import { t, getLang } from '../i18n.js';
 import { latinDigits } from '../core/text.js';
+import { trackKeyboard } from './keyboard.js';
 /** Small modal dialogs: confirm (ok/cancel), notice (ok only) and choice (list of options). Tap outside = cancel. */
-function open(body, onClose) {
-  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg', {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), body));
-  function close() { bg.remove(); onClose?.(); }
-  document.body.append(bg); return close;
+function open(body, onClose, cls = '') {
+  const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg' + (cls ? '.' + cls : ''), {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), body));
+  function close() { if (!bg.isConnected) return; bg.remove(); onClose?.(); }
+  document.body.append(bg); trackKeyboard(bg); return close;
 }
 /** modal(body, onClose): opens a custom dialog (same shell as the others); returns close(). */
 export const modal = open;
@@ -35,7 +36,7 @@ export function toast(msg, bad, action) {
  * A select may have onchange(value, set) where set(key, value) refills another field.
  * onSubmit(values) returns an error message string to show inline, or nothing to close the dialog.
  */
-export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } = {}) {
+export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel, onCancel } = {}) {
   const T = t(); let close;
   const inputs = {}, errBox = h('div.lerr'); errBox.hidden = true;
   const rows = fields.map(f => {
@@ -51,10 +52,11 @@ export function formDlg(title, fields, onSubmit, { okLabel, note, cancelLabel } 
     return h('div.fld', {}, h('label', {}, f.label), f.type === 'password' ? pwWrap(el) : el, f.hint ? h('small', {}, f.hint) : null);
   });
   const read = () => Object.fromEntries(fields.filter(f => f.type !== 'info' && f.type !== 'link').map(f => { const el = inputs[f.key]; return [f.key, f.type === 'checks' ? el.get() : f.type === 'number' ? parseFloat(latinDigits(el.value).replace(',', '.')) : el.value]; }));
-  const submit = () => { const r = onSubmit(read()); if (typeof r === 'string' && r) { errBox.textContent = r; errBox.hidden = false; } else close(); };
+  let sent = false;
+  const submit = () => { const r = onSubmit(read()); if (typeof r === 'string' && r) { errBox.textContent = r; errBox.hidden = false; } else { sent = true; close(); } };
   const bg = h('div.sheet-bg.top', { onclick: e => e.target === bg && close() }, h('div.dlg.form', {}, h('button.dlg-x', { onclick: () => close(), 'aria-label': 'close', html: '✕' }), h('h3', {}, title), note ? (Array.isArray(note) ? h('div.dnote', {}, ...note.map(l => h('div', {}, l))) : h('p', {}, note)) : null, rows, errBox,
     h('div.btn-row', {}, h('button.btn', { onclick: () => close() }, cancelLabel || T.cancel), onSubmit ? h('button.btn.primary', { onclick: submit }, okLabel || T.confirm) : null)));
-  close = () => bg.remove(); document.body.append(bg);
+  close = () => { if (!bg.isConnected) return; bg.remove(); if (!sent) onCancel?.(); }; document.body.append(bg); trackKeyboard(bg);
   const first = bg.querySelector('input.numin,textarea'); if (first && !fields.some(f => f.noFocus)) setTimeout(() => first.focus(), 30);
   bg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') submit(); });
   return close;

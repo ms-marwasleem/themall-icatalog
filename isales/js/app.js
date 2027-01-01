@@ -1,4 +1,5 @@
 import './track.js';
+import { setBadge } from './notify.js';
 import './ui/viewportGuard.js';
 import { h } from './ui/dom.js';
 import { toast, notice } from './ui/dialog.js';
@@ -12,6 +13,10 @@ import { themeButton } from './ui/themePicker.js';
 import './theme.js';
 import { shortlistPanel } from './ui/panels.js';
 
+// A notification was tapped: open the dashboard on the page it is about (the dashboard reads isales.wanttab when it is created, or gets the event when it is already open).
+{ const q = new URLSearchParams(location.search).get('gotab'); if (q) { try { sessionStorage.setItem('isales.wanttab', q); } catch (e) {} history.replaceState(null, '', location.pathname); } }
+const wantTab = tab => { try { sessionStorage.setItem('isales.wanttab', tab); } catch (e) {} document.dispatchEvent(new CustomEvent('isales:gotab', { detail: tab })); if (data.user && state.route !== 'account') set({ route: 'account', showShortlist: false }); };
+navigator.serviceWorker?.addEventListener('message', ev => { if (ev.data?.type === 'isales:gotab') wantTab(ev.data.tab); });
 const NAV = [['home', 'home'], ['gallery', 'image'], ['location', 'pin'], ['floors', 'layers'], ['calc', 'calc']];
 const root = document.getElementById('app');
 let current = null, mounted = null, mountedLang = null;
@@ -54,6 +59,7 @@ function shortlistPopup() {
 }
 function openShortlist() { if (matchMedia('(orientation:portrait)').matches) return shortlistPopup(); if (!['floors'].includes(state.route)) set({ route: 'floors', showShortlist: true }); else set({ showShortlist: !state.showShortlist }); }
 function render() {
+  if (data.user && sessionStorage.getItem('isales.wanttab') && state.route !== 'account') { set({ route: 'account', showShortlist: false }); return; }
   if (!data.user) { if (mounted !== 'login') { mounted = 'login'; current?.destroy?.(); current = null; loginScreen(root, () => { mounted = null; set({ route: 'home' }); }); } return; }
   const key = state.route + getLang();
   if (key !== mounted) {
