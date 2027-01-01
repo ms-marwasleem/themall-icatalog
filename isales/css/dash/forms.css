@@ -490,7 +490,7 @@ input.dc {
   justify-content:flex-end;
   gap:.5rem;
   flex:none;
-  min-width:max(9rem,76px);
+  min-width:max(7rem,60px);
 }
 .stf-btn.plus {
   padding:.2rem .9rem;

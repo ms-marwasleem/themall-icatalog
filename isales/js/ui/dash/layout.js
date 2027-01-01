@@ -20,7 +20,9 @@ export const tipBox = text => {
   return wrap;
 };
 /** The one dashboard page layout: title and filters / tabs sit OUTSIDE, everything else (cards, charts, tables) sits INSIDE one rectangle. The optional `search` is the page's search field: it sits on the title row at the END (left in Arabic). The optional `tip` (the page's explanation) becomes the "i" next to the title. Returns the children of the page root. */
-export const tools = x => { const l = [].concat(x || []).flat().filter(Boolean); return l.length ? h('div.ttools', {}, ...l) : null; };
+/** Order rule for every title row: the coloured (primary) button is LAST, i.e. at the far END edge (left in Arabic, right in English); dark / outline buttons, menus and search come before it. */
+const isPrimary = e => !!e?.classList?.contains('primary');
+export const tools = x => { const l = [].concat(x || []).flat().filter(Boolean), sorted = [...l.filter(e => !isPrimary(e)), ...l.filter(isPrimary)]; return sorted.length ? h('div.ttools', {}, ...sorted) : null; };
 /** pageHead(title, tip, ...actions): the title row of a page or of a section: title + «i» at the START, actions (primary button, action menu, search) at the END. */
 export const pageHead = (title, tip, ...acts) => title ? (tip ? tipHead('h4.sech', title, tip, tools(acts)) : h('div.ihead', {}, h('h4.sech', {}, title), tools(acts))) : null;
 export const frame = (title, head, body, tip, search) => [title ? (tip ? tipHead('h4.sech', title, tip, tools(search)) : search ? h('div.ihead', {}, h('h4.sech', {}, title), tools(search)) : h('h4.sech', {}, title)) : (tip ? tipBox(tip) : null), ...head.flat(), h('div.card2.dbox', {}, ...body.flat())].filter(Boolean);

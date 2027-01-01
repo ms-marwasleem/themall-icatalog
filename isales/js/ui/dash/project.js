@@ -2,7 +2,7 @@ import { onTabReset } from './dashnav.js';
 import { h, s } from '../dom.js';
 import { tipHead, tools } from './layout.js';
 import { trashBtn } from './actionmenu.js';
-import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome } from '../../data/db.js';
+import { db, mode, PHOTO_MAX, isFixedPhoto, uploadedCount, autoCount, saveProject, isAdmin, isSuper, addPhoto, deletePhoto, setPhotoHome, movePhoto } from '../../data/db.js';
 import { uploadImage } from '../../sync.js';
 import { geometry } from '../../data/units-geometry.js';
 import { compass } from '../compass.js';
@@ -107,8 +107,9 @@ export function projectPage({ user, redraw }) {
   const fileIn = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' }, onchange: async e => { const files = [...e.target.files]; e.target.value = '';
     for (const f of files) { if (uploadedCount() >= PHOTO_MAX) { toast(errMsg('photoLimit'), true); break; }
       try { const r = addPhoto(user, await shrink(f)); if (r.err) { toast(errMsg(r.err), true); break; } toast(D.saved); } catch (x) { toast(errMsg(x.code || 'badField'), true); if (x.code === 'photoLimit' || x.code === 'photoTotal') break; } } } });
-  const photo = p => h('div.phcard', {}, h('img', { src: p.src, alt: '', loading: 'lazy' }),
-    h('button.star' + (p.home ? '.on' : ''), { title: p.home ? P.starOn : P.starOff, onclick: () => { const r = setPhotoHome(user, p.id, !p.home); r.err ? toast(errMsg(r.err), true) : null; } }, h('span', { html: icon('star') })),
+  const photo = (p, i, all) => h('div.phcard', {}, h('img', { src: p.src, alt: '', loading: 'lazy' }),
+    i > 0 ? h('button.mv.prev', { title: P.photoPrev, 'aria-label': P.photoPrev, onclick: () => movePhoto(user, p.id, -1) }, '‹') : null, i < all.length - 1 ? h('button.mv.next', { title: P.photoNext, 'aria-label': P.photoNext, onclick: () => movePhoto(user, p.id, 1) }, '›') : null,
+    h('button.star' + (p.home ? '.on' : ''), { title: p.home ? P.starOn : P.starOff, 'aria-label': p.home ? P.starOn : P.starOff, onclick: () => { const r = setPhotoHome(user, p.id, !p.home); r.err ? toast(errMsg(r.err), true) : null; } }, h('span', { html: icon('star') })),
     isFixedPhoto(p) ? null : h('button.del', { onclick: async () => { if (!await askDelete('', P.photoDel, P.photoDelMsg)) return; const r = deletePhoto(user, p.id); r.err ? toast(errMsg(r.err), true) : toast(D.saved); } }, h('span', { html: icon('x') })));
 
   return h('div.cpage', {},

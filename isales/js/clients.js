@@ -52,9 +52,9 @@ const setOut = o => { wr(OB, o); store.pending = o.length; };
 function local(path, body) {
   let m;
   if (path === '/client') { store.list.unshift({ calls: 0, status: 'new', created: Date.now(), seen: 1, origin: 'isales', phones: [], emails: [], senders: [], ...body, id: 'tmp-' + Date.now().toString(36) }); }
-  else if ((m = path.match(/^\/client\/([^/]+)(?:\/(call|seen|delete|transfer))?$/))) {
+  else if ((m = path.match(/^\/client\/([^/]+)(?:\/(call|followup|fudel|seen|delete|transfer))?$/))) {
     const c = store.list.find(x => x.id === m[1]); if (!c) return;
-    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else { if (body.pfl) body = { ...body, pfl: { ...(c.pfl || {}), ...body.pfl } }; Object.assign(c, body); }
+    if (m[2] === 'delete') store.list = store.list.filter(x => x !== c); else if (m[2] === 'call') { c.calls = (c.calls || 0) + 1; c.last_call = Date.now(); } else if (m[2] === 'followup') { c.calls = (c.calls || 0) + 1; c.fu = { call: 0, wa: 0, mail: 0, meet: 0, ...(c.fu || {}) }; c.fu[body.ch] = (c.fu[body.ch] || 0) + 1; c.last_fu = Date.now(); } else if (m[2] === 'fudel') { c.calls = Math.max(0, (c.calls || 0) - 1); if (c.fu && c.fu[body.ch]) c.fu[body.ch]--; } else if (m[2] === 'seen') c.seen = 1; else if (m[2] === 'transfer') { c.uid = body.to; } else { if (body.pfl) body = { ...body, pfl: { ...(c.pfl || {}), ...body.pfl } }; Object.assign(c, body); }
   }
   save();
 }
@@ -84,6 +84,9 @@ const after = async (r, log) => { if (r.status === 200 && r.ok) { if (log) logCl
 export const addClient = (user, body) => write('/client', body).then(r => after(r, r.ok && { user, action: 'client.add', target: body.name || body.phone }));
 export const editClient = (user, c, patch, action = 'client.update') => write(`/client/${c.id}`, patch).then(r => after(r, { user, action, target: c.name || c.phone, detail: { patch } }));
 export const callClient = (user, c) => write(`/client/${c.id}/call`, {}).then(r => after(r, { user, action: 'client.call', target: c.name || c.phone, detail: { n: r.calls } }));
+/** Follow-up log: ch = 'call' | 'wa' | 'mail' | 'meet', text = optional note. Returns the server answer (the new entry's time is read back from the history when it is removed). */
+export const followClient = (user, c, ch, text = '') => write(`/client/${c.id}/followup`, { ch, text }).then(r => after(r, { user, action: 'client.followup', target: c.name || c.phone, detail: { ch } }));
+export const unfollowClient = (user, c, at, ch) => write(`/client/${c.id}/fudel`, { at, ch }).then(r => after(r, { user, action: 'client.fudel', target: c.name || c.phone, detail: { ch } }));
 export const transferClient = (user, c, to) => write(`/client/${c.id}/transfer`, { to }).then(r => after(r, { user, action: 'client.transfer', target: c.name || c.phone, detail: { to: db.users.find(u => u.id === to)?.name } }));
 export const deleteClient = (user, c) => write(`/client/${c.id}/delete`, {}).then(r => after(r, { user, action: 'client.delete', target: c.name || c.phone }));
 export const markSeen = c => write(`/client/${c.id}/seen`, {}).then(refresh);

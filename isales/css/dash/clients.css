@@ -49,6 +49,21 @@
   width:100%;
   height:100%;
 }
+.phcard .mv {
+  top:auto;
+  bottom:.6rem;
+  font-size:var(--fs-h);
+  line-height:1;
+}
+.phcard .mv.prev {
+  inset-inline-start:.6rem;
+}
+.phcard .mv.next {
+  inset-inline-end:.6rem;
+}
+[dir=rtl] .phcard .mv {
+  transform:scaleX(-1);
+}
 .phcard .star {
   inset-inline-start:.6rem;
 }
@@ -365,4 +380,62 @@
 }
 .uextra .uchip {
   color:var(--text);
+}
+
+/* Clients table: next follow-up (plain date, invisible picker over it, small red "overdue" drop-down) and the follow-ups log cell */
+.fdate {
+  position:relative;
+  display:inline-block;
+  cursor:pointer;
+}
+.fdate input {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  cursor:pointer;
+  border:0;
+  padding:0;
+}
+.fcell.late .fdate>span {
+  color:var(--bad);
+}
+.flate {
+  display:inline-flex;
+  align-items:center;
+  gap:.3rem;
+  align-self:flex-start;
+  padding:0;
+  border:0;
+  background:none;
+  color:var(--bad);
+  font:inherit;
+  font-size:var(--fs-s);
+  cursor:pointer;
+}
+.fucell {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.3rem;
+}
+.fu-n {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.8rem;
+}
+.fuc {
+  display:inline-flex;
+  align-items:center;
+  gap:.3rem;
+}
+.fuc i {
+  width:1.6rem;
+  height:1.6rem;
+  display:block;
+}
+.fuc i svg {
+  width:100%;
+  height:100%;
 }
