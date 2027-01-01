@@ -32,4 +32,15 @@ export function xlsxBook(sheets, rtl = true) {
 }
 /** rows: array of arrays (first row = headers). Returns a Blob. */
 export const xlsx = (rows, sheet = 'Sheet1', rtl = true) => xlsxBook([{ name: sheet, rows }], rtl);
-export function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+/** Saves a generated file on ANY device. Call it straight from the tap handler.
+ *  iPhone / iPad (browser or installed app): the system share sheet («Save to Files», Mail, WhatsApp...), because a blob link there opens a blank page with no download.
+ *  Everywhere else (and if sharing is refused): a normal download link. No spreadsheet app needs to be installed to produce the file. */
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const link = (blob, name) => { const a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.rel = 'noopener'; a.style.display = 'none'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+export async function download(blob, name) {
+  if (isIOS() && navigator.canShare && navigator.share) {
+    try { const f = new File([blob], name, { type: blob.type || 'application/octet-stream' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } }
+    catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  link(blob, name);
+}
