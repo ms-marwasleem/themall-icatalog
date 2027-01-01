@@ -59,7 +59,7 @@ export function unitsStatsPage({ redraw }) {
   const stats = us => { const by = s => us.filter(u => effStatus(u) === s), sum = l => l.reduce((a, u) => a + listPriceOf(u), 0), pc = n => us.length ? Math.round(n / us.length * 100) + '%' : '—';
     return h('div.kpis', {}, kpiCard(D.ov.units, us.length), ['available', 'reserved', 'sold'].map(s => kpiCard(D.st[s], by(s).length, `${compact(sum(by(s)))} ${cur} · ${pc(by(s).length)}`, 'st-' + s))); };
   const cur_ = items.find(i => i.id === id), set = v => { if (mode === 'floors') selFloor = v; else selPhase = v; redraw(); };
-  const modes = h('div.chips.chipbar', {}, ...['floors', 'phases'].map(m => h('button.pill.sm' + (mode === m ? '.on' : ''), { onclick: () => { mode = m; redraw(); } }, S[m])));
+  const modes = h('div.ctabs', { role: 'tablist' }, ...['floors', 'phases'].map(m => h('button.pill' + (mode === m ? '.on' : ''), { role: 'tab', 'aria-selected': String(mode === m), onclick: () => { mode = m; redraw(); } }, S[m])));
   const tabs = h('div.chips.chipbar', { role: 'tablist' }, ...items.map(i => h('button.pill.sm' + (id === i.id ? '.on' : ''), { role: 'tab', 'aria-selected': String(id === i.id), onclick: () => set(i.id) }, i.name, i.note ? h('small', {}, ' · ' + i.note) : null)));
   const empty = !items.length ? (mode === 'phases' ? emptyState(PH.none, 'phases') : h('div.empty', {}, S.noFloors)) : null;
   // whole project on top (no «all» tab below), then by floors | by phases with one tab per floor / phase
