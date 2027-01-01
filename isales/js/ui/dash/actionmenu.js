@@ -35,7 +35,7 @@ export const floatMenu = (anchor, items) => {
   closeFloat();
   const list = items.filter(Boolean); if (!list.length) return;
   const rtl = getComputedStyle(anchor).direction === 'rtl';
-  const pop = h('div.amenu-pop.float', { role: 'menu' }, ...list.map(it => h(it.href ? 'a.amenu-it' : 'button.amenu-it', it.href ? { href: it.href, target: it.target || null, rel: 'noopener', role: 'menuitem', onclick: () => closeFloat() } : { type: 'button', role: 'menuitem', onclick: () => { closeFloat(); it.onclick(); } }, it.label)));
+  const pop = h('div.amenu-pop.float', { role: 'menu' }, ...list.map(it => h(it.href ? 'a.amenu-it' : 'button.amenu-it', it.href ? { href: it.href, target: it.target || null, rel: 'noopener', role: 'menuitem', onclick: () => { closeFloat(); it.onclick?.(); } } : { type: 'button', role: 'menuitem', onclick: () => { closeFloat(); it.onclick(); } }, it.label)));
   document.body.append(pop); fl = pop;
   const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight;
   let x = rtl ? r.right - w : r.left; x = Math.max(8, Math.min(x, innerWidth - w - 8));

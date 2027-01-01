@@ -18,7 +18,7 @@ export function ppmPage({ user, redraw }) {
   if (!P.plans.length) return emptyState(G.noPlans, 'plans');
   const title = p => p.kind === 'cash' ? D.pl.cash : D.pl.yearsN(p.years), sub = p => p.kind === 'cash' ? '' : ` · ${D.pl.freqs[p.freq] || ''} · ${p.down}%`;
   const rows = () => ppmRows().map(({ f, l }) => ({ key: `${f}|${l.id}`, f, l, label: `${lang === 'en' ? 'Floor ' : 'الدور '}${f} · ${l[lang] || l.ar}` }));
-  const cols = [{ key: 'label', label: `${G.floor} · ${G.loc}`, type: 'ro', w: '16rem' },
+  const cols = [{ key: 'label', label: `${G.floor} · ${G.loc}`, type: 'ro', enumF: true, w: '16rem' },
     ...P.plans.map(p => ({ key: 'p_' + p.id, label: title(p) + sub(p), type: 'num', unit: `${currencyWord(P.currency, lang === 'en' ? 'en' : 'ar')}/${lang === 'en' ? 'm²' : 'م²'}`, pid: p.id, w: '14rem', get: r => P.ppm[ppmKey(r.f, r.l.id, p.id)] ?? '', editable: () => true, cls: r => P.ppm[ppmKey(r.f, r.l.id, p.id)] ? '' : 'miss', sort: r => +P.ppm[ppmKey(r.f, r.l.id, p.id)] || 0 }))];
   const onEdit = (r, c, v) => { const x = setPpm(user, r.f, r.l.id, c.pid, isFinite(v) ? v : 0); return x.err ? x : { ok: true, toast: D.saved }; };
   const missing = rows().reduce((n, r) => n + P.plans.filter(p => !P.ppm[ppmKey(r.f, r.l.id, p.id)]).length, 0);

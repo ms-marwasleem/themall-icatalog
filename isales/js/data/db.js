@@ -486,6 +486,12 @@ export function setPhotoHome(actor, id, on) {
   if (!on && L.filter(x => x.home).length < 2) return err('lastHome'); p.home = !!on; log(actor, 'photo.home', id, { on: !!on }); commit(); return ok();
 }
 
+/** Move a photo one place earlier (dir -1) or later (+1); the gallery and the home-page rotation follow this order. */
+export function movePhoto(actor, id, dir) {
+  if (!isAdmin(actor)) return err('denied'); const L = db.project.photos, i = L.findIndex(p => p.id === id), j = i + dir; if (i < 0) return err('nf'); if (j < 0 || j >= L.length) return ok();
+  [L[i], L[j]] = [L[j], L[i]]; log(actor, 'photo.move', id); commit(); return ok();
+}
+
 /* ---------------- quotes sent to clients (feeds the log statistics) ---------------- */
 export function logQuote(actor, units, channel) {
   if (!actor) return; const snap = units.map(u => { const l = locById(u.loc); return { code: u.code, floor: u.floor, loc: u.loc, locAr: l?.ar || '', locEn: l?.en || '', acts: [...u.acts], area: u.area }; });

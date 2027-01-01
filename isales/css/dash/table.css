@@ -75,7 +75,7 @@ table.dt th.s {
   color:var(--gold);
 }
 table.dt td {
-  padding:.5rem 1.1rem;
+  padding:.35rem .8rem;
   border-bottom:1px solid var(--line);
   white-space:nowrap;
   vertical-align:middle;
@@ -220,20 +220,20 @@ table.dt td, table.dt th {
 .pcell {
   min-width:0;
   justify-content:flex-start;
-  gap:max(1.2rem,10px);
+  gap:max(.8rem,8px);
 }
 /* Phone cell: the number (with its pen) takes ALL the free width and starts at the reading edge, the call / WhatsApp icons are pinned at the END, so they sit in the same place in every row whatever the length of the number (wide enough for +20 numbers). */
 .pcell>.pfield {
-  flex:0 0 max(19rem,190px);
+  flex:0 0 max(15rem,150px);
   min-width:0;
 }
-/* the call / WhatsApp icons: one fixed column, one above the other, right after the number column */
+/* the call / WhatsApp icons: side by side in ONE line, in a fixed place right after the number column */
 .pcell>.pic {
   flex:none;
   display:flex;
-  flex-direction:column;
+  flex-direction:row;
   align-items:center;
-  gap:.3rem;
+  gap:.5rem;
 }
 .pcell>.pfield .pv {
   width:100%;
@@ -440,8 +440,8 @@ td .dsel.dc {
   box-sizing:border-box;
 }
 table.dt td {
-  padding-block:.6rem;
-  line-height:1.9;
+  padding-block:.35rem;
+  line-height:1.7;
 }
 table.dt th {
   line-height:1.9;
@@ -481,8 +481,8 @@ table.dt th {
 .mcell {
   display:flex;
   flex-direction:column;
-  gap:.4rem;
-  min-width:max(24rem,250px);
+  gap:.3rem;
+  min-width:max(21rem,220px);
 }
 .fh-box {
   flex:0 0 auto;
@@ -588,4 +588,9 @@ table.dt th {
   text-decoration:underline;
   cursor:pointer;
   padding:0 .4rem;
+}
+
+.dempty {
+  font-size:var(--fs-s);
+  white-space:nowrap;
 }

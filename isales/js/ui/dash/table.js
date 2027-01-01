@@ -36,24 +36,28 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
   function cell(r, c) {
     const edit = c.editable ? c.editable(r) : false, v = val(r, c), k = c.cls ? c.cls(r) : '', T = 'td' + (k ? '.' + k : '');
     if (c.type === 'node' || c.render) return h(T, {}, c.render(r));
+    const emp = () => h('span.dim.dempty', {}, c.empty || D.emp?.[c.key] || D.emp?.any || '—'); // an empty cell says what is missing (muted text), never a bare dash
     const uni = c.unit && v != null && v !== '' ? h('span.dunit', {}, c.unit) : null; // unit shown beside the number (م² for areas, م for lengths)
-    if (!edit || c.type === 'ro') return h(T + '.ro', {}, v == null || v === '' ? '—' : String(v), uni, c.note?.(r) ? h('span.dnote', {}, c.note(r)) : null);
+    if (!edit || c.type === 'ro') return h(T + '.ro', {}, v == null || v === '' ? emp() : String(v), uni, c.note?.(r) ? h('span.dnote', {}, c.note(r)) : null);
     if (c.type === 'select') { const opts = c.options(r), cur = opts.find(o => String(o.value) === String(v));
-      return penCell(T, [c.note?.(r) ? h('span.dnote.top', {}, c.note(r)) : null, h('span', {}, cur ? cur.label : '—')], () => { const sel = h('select.dsel.dc', {}, opts.map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))); return { node: sel, get: () => sel.value, focus: () => sel.focus() }; }, nv => commit(r, c, nv)); }
-    return penCell(T, [h('span', { dir: c.dir || null, class: 'pvt' }, v == null || v === '' ? '—' : String(v)), uni], () => { const inp = h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.type === 'num' ? 'decimal' : null, value: v ?? '', placeholder: c.ph || '', autocomplete: 'off', dir: c.dir || null }), get = () => c.type === 'num' ? parseFloat(latinDigits(inp.value).replace(',', '.')) : inp.value;
+      return penCell(T, [c.note?.(r) ? h('span.dnote.top', {}, c.note(r)) : null, cur && cur.label !== '' ? h('span', {}, cur.label) : emp()], () => { const sel = h('select.dsel.dc', {}, opts.map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))); return { node: sel, get: () => sel.value, focus: () => sel.focus() }; }, nv => commit(r, c, nv)); }
+    return penCell(T, [v == null || v === '' ? h('span.pvt.dim.dempty', {}, c.empty || D.emp?.[c.key] || D.emp?.any || '—') : h('span', { dir: c.dir || null, class: 'pvt' }, String(v)), uni], () => { const inp = h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.type === 'num' ? 'decimal' : null, value: v ?? '', placeholder: c.ph || '', autocomplete: 'off', dir: c.dir || null }), get = () => c.type === 'num' ? parseFloat(latinDigits(inp.value).replace(',', '.')) : inp.value;
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(r, c, get()); } else if (e.key === 'Escape') draw(); }); return { node: uni ? h('div.dcu', {}, inp, h('span.dunit', {}, c.unit)) : inp, get, focus: () => { inp.focus(); inp.select(); } }; }, nv => commit(r, c, nv));
   }
   /** Text a column is filtered on (what the cell shows). */
   const ftext = (r, c) => { const v = c.ftext ? c.ftext(r) : c.get ? c.get(r) : c.type === 'node' ? '' : r[c.key]; return v == null ? '' : String(v); };
-  const filterable = c => filters && !c.nofilter && (c.ftext || c.get || (c.type !== 'node' && !c.render));
-  const optsOf = c => c.fopts ? c.fopts() : c.type === 'select' && c.options ? c.options() : null;
+  /** Header filter rule: a typing filter only on TEXT columns (name, phone…); a dropdown on enumerations (fopts / select); dates, times, counts, amounts and actions only sort (arrows). */
+  const SORT_ONLY = new Set(['at', 'created', 'first_open', 'last_open', 'last', 'late', 'gap', 'follow', 'act', 'actions', 'acts', 'what', 'offers', 'rate', 'avg', 'sold', 'res', 'opens', 'opened', 'clients', 'users', 'units', 'n', 'n2', 'calls', 'disc', 'down', 'km', 'min', 'years']);
+  const sortOnly = c => c.sortOnly || ((c.type === 'num' || c.type === 'number' || SORT_ONLY.has(c.key) || (c.key === 'sent' && c.type === 'ro')) && !optsOf(c));
+  const filterable = c => filters && !c.nofilter && !sortOnly(c) && (c.ftext || c.get || (c.type !== 'node' && !c.render));
+  const optsOf = c => c.fopts ? c.fopts() : c.type === 'select' && c.options ? c.options() : c.enumF ? [...new Set(rows().map(r => ftext(r, c)).filter(Boolean))].sort().map(x => ({ value: x, label: x })) : null; // enumF: an enumeration whose choices are the distinct values in the column
   const arrows = {}, syncs = [];
   const setSort = c => { if (c.type === 'node' && !c.sort) return; if (sk === c.key) sd = -sd; else { sk = c.key; sd = 1; } for (const k in arrows) arrows[k].textContent = k === sk ? (sd > 0 ? '▲' : '▼') : ''; drawBody(); };
   /** The header cell itself is the filter box: it shows the column name, and a tap turns it into a text box or a dropdown. */
   function headCell(c) {
     const sortable = c.sort || c.get || c.key, arr = h('i.arr'); arrows[c.key] = arr;
     const sortBtn = sortable ? h('button.fh-sort', { type: 'button', title: D.sort, onclick: () => setSort(c) }, h('span', {}, '⇅'), arr) : null;
-    if (!filterable(c)) return h('th', { style: c.w ? { minWidth: c.w } : null }, h('div.fh', {}, h('span.fh-l' + (sortable ? '.s' : ''), { onclick: sortable ? () => setSort(c) : null }, c.label, arr)));
+    if (!filterable(c)) return h('th', { style: c.w ? { minWidth: c.w } : null }, h('div.fh', {}, h('span.fh-l' + (sortable ? '.s' : ''), { onclick: sortable ? () => setSort(c) : null }, c.label), sortBtn));
     const o0 = optsOf(c); let box;
     const clear = h('button.fh-x', { type: 'button', title: D.clearF, onclick: e => { e.stopPropagation(); cf[c.key] = ''; sync(); drawBody(); } }, '×');
     if (o0) {
@@ -75,7 +79,7 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
   hrow.replaceChildren(...cols.map(headCell));
   function drawBody() {
     let list = rows();
-    for (const c of cols) { const f = cf[c.key]; if (!f) continue; const o = c.fopts ? c.fopts() : c.type === 'select' && c.options ? c.options() : null; list = list.filter(r => c.fmatch ? c.fmatch(r, f) : o ? (c.fval ? c.fval(r) : val(r, c) ?? '') === f || ftext(r, c) === (o.find(x => x.value === f)?.label) : norm(ftext(r, c)).includes(f)); }
+    for (const c of cols) { const f = cf[c.key]; if (!f) continue; const o = optsOf(c); list = list.filter(r => c.fmatch ? c.fmatch(r, f) : o ? (c.fval ? c.fval(r) : val(r, c) ?? '') === f || ftext(r, c) === (o.find(x => x.value === f)?.label) : norm(ftext(r, c)).includes(f)); }
     if (sk) { const c = cols.find(x => x.key === sk), f = r => c.sort ? c.sort(r) : val(r, c); list = [...list].sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), undefined, { numeric: true })) * sd; }); }
     info.textContent = count ? count(list.length) : '';
     body.replaceChildren(...(list.length ? list.map(r => h('tr', {}, cols.map(c => cell(r, c)))) : [h('tr', {}, h('td.empty-row', { colspan: cols.length }, D.noRows))]));

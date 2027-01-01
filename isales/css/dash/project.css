@@ -328,6 +328,9 @@
   gap:.4rem;
   min-width:0;
 }
+.tplrow .tplst {
+  font-size:var(--fs-s);
+}
 .tplrow>.btn {
   align-self:start;
   justify-self:end;

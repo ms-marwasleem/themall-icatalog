@@ -332,6 +332,7 @@ const clean = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 const canSeeAll = a => canDo(a, 'viewClients'); // without the permission an employee sees and edits only his own clients
 const canEditClient = (a, c) => c.uid === a.id || canSeeAll(a);
 const addEv = (c, actor, t, extra = {}) => { const ev = JSON.parse(c.events || '[]'); ev.push({ at: Date.now(), t, by: actor?.name || '', ...(actor?.id && actor.id !== 'catalog' ? { uid: actor.id } : {}), ...extra }); c.events = JSON.stringify(ev.slice(-300)); };
+const FU_CH = ['call', 'wa', 'mail', 'meet'];
 const CL_COLS = 'id, uid, name, phone, email, phones, emails, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, tags, lost, pfl';
 const clientRow = async (env, id) => env.DB.prepare(`SELECT ${CL_COLS} FROM clients WHERE id = ?`).bind(id).first();
 const emailOk = e => /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(e), cleanEmail = v => clean(v, 120).toLowerCase();
@@ -378,8 +379,10 @@ async function clientList(env, actor, ws, hide, p = {}) {
   const du = (await liveDoc(env, ws))?.doc?.users || [], byName = new Map(du.map(u => [u.name, u.id])), isU = new Set(du.map(u => u.id));
   /** Every employee who dealt with the client, in order of first contact: from the history (who did what), the quotes he sent and the current owner. */
   const staffOf = r => { const out = []; const add = id => { if (id && isU.has(id) && !hide.has(id) && !out.includes(id)) out.push(id); }; for (const e of lj(r.events)) add(e.uid || (e.t !== 'auto' && e.by !== 'iCATALOG' ? byName.get(e.by) : null)); for (const id of (r.senders || '').split(',')) add(id); add(r.uid); return out; };
-  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails), tags: lj(r.tags), pfl: (() => { try { return JSON.parse(r.pfl || '{}'); } catch { return {}; } })() })), at, delta: p.since > 0, more });
+  return json({ clients: results.filter(r => !hide.has(r.uid)).map(({ events, pkey, pkeys, ...r }) => ({ ...r, staff: staffOf({ events, senders: r.senders, uid: r.uid }), ...fuStats(events), sent_codes: [...new Set((r.sent_codes || '').split(',').filter(Boolean))], senders: (r.senders || '').split(',').filter(Boolean), phones: lj(r.phones), emails: lj(r.emails), tags: lj(r.tags), pfl: (() => { try { return JSON.parse(r.pfl || '{}'); } catch { return {}; } })() })), at, delta: p.since > 0, more });
 }
+/** Follow-up counts per channel and the date of the last one, from the client's history (old «call» entries count as calls). */
+function fuStats(events) { const fu = { call: 0, wa: 0, mail: 0, meet: 0 }; let last = 0; for (const e of lj(events)) { if (e.t === 'call') { fu.call++; last = Math.max(last, e.at); } else if (e.t === 'fu' && fu[e.ch] != null) { fu[e.ch]++; last = Math.max(last, e.at); } } return { fu, last_fu: last || null }; }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
   for (const [code, u] of Object.entries(newDoc.units || {})) {
@@ -511,7 +514,7 @@ async function clientApi(req, env, actor, path, ws) {
   }
   if (path === 'clients/import' && req.method === 'POST') return importClients(req, env, actor, ws, doc, canDo(actor, 'importClients'));
   if (path === 'tasks' || path.startsWith('task/') || path === 'task') return taskApi(req, env, actor, path, ws, doc, hide, canSeeAll(actor));
-  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|transfer|seen|delete|events|wa))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
+  const m = /^client\/(c[A-Za-z0-9]{6,32})(?:\/(call|followup|fudel|transfer|seen|delete|events|wa))?$/.exec(path); if (!m) return json({ err: 'notFound' }, 404);
   const c = await clientRow(env, m[1]); if (!c || (await env.DB.prepare('SELECT ws FROM clients WHERE id = ?').bind(c.id).first())?.ws !== ws) return json({ err: 'clientNotFound' }, 404);
   if (m[2] === 'events' && req.method === 'GET') {
     if (!canSeeAll(actor) && c.uid !== actor.id) return json({ err: 'denied' }, 403);
@@ -522,6 +525,9 @@ async function clientApi(req, env, actor, path, ws) {
   if (m[2] === 'seen') { if (c.uid === actor.id) { c.seen = 1; await saveClient(env, c); } return json({ ok: true }); }
   if (!canEditClient(actor, c)) return json({ err: 'denied' }, 403);
   const b = await req.json().catch(() => ({}));
+  // follow-up log: one entry per contact (call / WhatsApp / e-mail / meeting) with an optional note; `calls` stays the total; an entry can be removed (wrong tap, undo)
+  if (m[2] === 'followup') { const ch = FU_CH.includes(b.ch) ? b.ch : null; if (!ch) return json({ err: 'badField' }, 400); c.calls++; addEv(c, actor, 'fu', { ch, text: clean(b.text, 200), n: c.calls }); await saveClient(env, c); return json({ ok: true, calls: c.calls, at: JSON.parse(c.events).at(-1).at }); }
+  if (m[2] === 'fudel') { const ev = JSON.parse(c.events || '[]'), i = ev.findIndex(e => e.at === +b.at && (e.t === 'fu' || e.t === 'call')); if (i < 0) return json({ err: 'notFound' }, 404); ev.splice(i, 1); c.events = JSON.stringify(ev); c.calls = Math.max(0, c.calls - 1); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
   if (m[2] === 'call') { c.calls++; addEv(c, actor, 'call', { n: c.calls }); await saveClient(env, c); return json({ ok: true, calls: c.calls }); }
   if (m[2] === 'wa') { addEv(c, actor, 'wa', { text: clean(b.name, 60) }); await saveClient(env, c); return json({ ok: true }); }
   if (m[2] === 'delete') { if (!canDo(actor, 'deleteClients')) return json({ err: 'denied' }, 403); await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.id).run(); await env.DB.prepare('UPDATE shares SET client_id = NULL WHERE client_id = ?').bind(c.id).run(); await bumpCs(env, ws); return json({ ok: true }); }
