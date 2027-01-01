@@ -18,8 +18,8 @@ export async function refreshInquiries() {
 }
 /** The first employee to take a request wins; the others get err 'taken' with the winner's name. */
 export const takeInquiry = id => api(`/inquiry/${id}/take`, {}).then(async r => { await refreshInquiries(); return r; });
-/** Red badge on the tab: new requests, for employees only. */
-export const inquiryBadge = user => user?.role === 'rep' ? inq.list.filter(x => x.status === 'new').length : 0;
+/** Red badge on the tab: new requests, for every dashboard user (employees take them; managers / admin are told a request arrived). */
+export const inquiryBadge = user => user ? inq.list.filter(x => x.status === 'new').length : 0;
 let on = false;
 export function startInquiries() { if (on || !mode.server) return; on = true; refreshInquiries(); addEventListener('isales:cs', refreshInquiries); }
 export function stopInquiries() { on = false; removeEventListener('isales:cs', refreshInquiries); }
