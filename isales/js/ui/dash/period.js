@@ -51,6 +51,9 @@ export async function collect(user, { fresh = true } = {}) {
   const ev = { sold: [], reserved: [], all: [] };
   for (const a of aud) { const st = a.action === 'unit.update' && a.detail?.to?.status; if (!st || !['sold', 'reserved', 'available'].includes(st)) continue; const u = db.units[a.target]; if (!u) continue;
     const e = { at: a.at, by: a.by, byName: a.byName, code: a.target, floor: u.floor, loc: locName(u, lg()), op: st, price: st === 'sold' ? soldValue(a, u) : listPriceOf(u) }; if (st !== 'available') ev[st].push(e); ev.all.push(e); }
+  // a unit that is sold and carries a sale record but has no «sold» entry in the log (sold before the record existed, or the log entry is gone): the sale record itself is the event
+  for (const u of Object.values(db.units)) { const s = u.sale; if (u.status !== 'sold' || !(s?.value > 0) || ev.sold.some(e => e.code === u.code)) continue; const at = s.at || Date.parse(u.updatedAt) || 0;
+    if (!inR(at) || !mine(s.by)) continue; const e = { at, by: s.by, byName: s.byName, code: u.code, floor: u.floor, loc: locName(u, lg()), op: 'sold', price: s.value }; ev.sold.push(e); ev.all.push(e); }
   ev.all = ev.all.filter(e => e.op !== 'available');
   return { shares, clients, late: lateAll, aud, ev, units: Object.values(db.units).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en', { numeric: true })), all, who, lo, hi };
 }

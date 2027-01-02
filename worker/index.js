@@ -850,7 +850,7 @@ async function isalesApi(req, env, path) {
     if (!isSuper && Array.isArray(doc?.users)) { const hide = hiddenIds(cur.doc, actor, ws);
       if (hide.size) { doc.audit = [...(doc.audit || []), ...(cur.doc.audit || []).filter(a => hide.has(a.by))].sort((a, b) => atMs(b) - atMs(a)); doc.conflicts = [...(doc.conflicts || []), ...(cur.doc.conflicts || []).filter(c => hide.has(c.by))]; doc.discounts = [...(doc.discounts || []), ...(cur.doc.discounts || []).filter(x => hide.has(x.by))]; } }
     // a non-admin's copy of the activity log may be partial (colleagues' entries hidden): keep the stored log and add only his own new entries
-    if (actor.role !== 'admin' && Array.isArray(doc?.users)) { const have = new Set((cur.doc.audit || []).map(a => a.id)), cut = Date.now() - 365 * 864e5; doc.audit = [...(doc.audit || []).filter(a => a && !have.has(a.id) && (a.by === actor.id || a.by == null)), ...(cur.doc.audit || [])].filter(a => Date.parse(a.at) >= cut).slice(0, 1000); }
+    if (actor.role !== 'admin' && Array.isArray(doc?.users)) { const have = new Set((cur.doc.audit || []).map(a => a.id)), cut = Date.now() - 365 * 864e5; doc.audit = [...(doc.audit || []).filter(a => a && !have.has(a.id) && (a.by === actor.id || a.by == null)), ...(cur.doc.audit || [])].filter(a => atMs(a) >= cut).slice(0, 1000); }
     if (Array.isArray(doc?.users) && !Array.isArray(doc.titles)) doc.titles = cur.doc.titles || []; // an older app does not know job titles
     const bad = await authorize(env, actor, cur.doc, doc); if (bad) return json({ err: bad }, 403);
     const next = await persist(env, actor, cur.doc, doc, cur.rev, key);
