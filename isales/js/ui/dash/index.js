@@ -35,7 +35,7 @@ const flatTabs = user => {
   if (isAdmin(user)) return ['sperf', 'sunits', 'squotes', 'sclients', 'employees', 'units', 'locs', 'ppm', 'phases', 'plans', 'maint', 'custom', 'project', 'links', 'clients', 'tasks', 'inquiries', 'reports', 'settings'];
   const p = k => perm(user, k), mgr = user.role === 'manager';
   return ['sperf', ...(perm(user, 'viewOverview') ? ['sunits'] : []), 'squotes', 'sclients', ...(mgr ? ['employees'] : []), 'units', ...(p('managePhases') ? ['phases'] : []), ...(p('editPrice') ? ['ppm'] : []), ...(p('managePlans') ? ['plans'] : []),
-    ...(p('sendToClient') || p('viewTeamQuotes') ? ['links'] : []), 'clients', 'tasks', 'inquiries', ...(p('viewReports') ? ['reports'] : [])];
+    ...(p('sendToClient') || p('viewTeamQuotes') ? ['links'] : []), 'clients', 'tasks', ...(p('viewCatalog') ? ['inquiries'] : []), ...(p('viewReports') ? ['reports'] : [])];
 };
 /** Four sections, each with at most five inner tabs. A section or tab the user may not use is hidden. «pricing» = payment plans + price per m² + custom plan on one page. */
 export const GROUPS = [
@@ -84,7 +84,7 @@ export function dashboard(user, { nav } = {}) {
   document.addEventListener('isales:gotab', onGo);
   const off = onChange(() => { if (!document.contains(body)) return off(); if (body.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; draw(); });
   draw();
-  startPolling(); startInquiries(); const offI = onInquiries(() => { if (!document.contains(body)) { offI(); stopInquiries(); return; } drawBar(); });
+  startPolling(); startInquiries(user); const offI = onInquiries(() => { if (!document.contains(body)) { offI(); stopInquiries(); return; } drawBar(); });
   const offT = onTasks(() => { if (!document.contains(body)) { offT(); return; } drawBar(); });
   const offC = onClients(() => { if (!document.contains(body)) { offC(); stopPolling(); return; } if (tab === 'clients') markClientsSeen(user); drawBar(); });
   const demo = isTestSpace() ? h('div.demo-note', {}, h('span', {}, getLang() === 'en' ? 'Test account: everything resets to the original data at the top of every hour.' : 'حساب تجريبي: تُعاد كل البيانات إلى وضعها الأصلي في بداية كل ساعة.'),

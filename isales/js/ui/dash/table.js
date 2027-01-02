@@ -1,7 +1,7 @@
 import { h } from '../dom.js';
 import { dt, errMsg } from './dt.js';
 import { toast } from '../dialog.js';
-import { editPop } from './editpop.js';
+import { editPop, choiceEd } from './editpop.js';
 
 /** Pencil icon: it marks an editable cell. Tapping the cell (or the pencil) opens a small popup with the whole value, the right keyboard and «حفظ» / «إلغاء»; nothing is edited inside the row. */
 export const PEN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -42,7 +42,7 @@ export function dtable({ cols, rows, searchKeys, searchPh, onEdit, toolbar, coun
     const uni = c.unit && v != null && v !== '' ? h('span.dunit', {}, c.unit) : null; // unit shown beside the number (م² for areas, م for lengths)
     if (!edit || c.type === 'ro') return h(T + '.ro', {}, v == null || v === '' ? emp() : String(v), uni, c.note?.(r) ? h('span.dnote', {}, c.note(r)) : null);
     if (c.type === 'select') { const opts = c.options(r), cur = opts.find(o => String(o.value) === String(v));
-      return penCell(T, [c.note?.(r) ? h('span.dnote.top', {}, c.note(r)) : null, cur && cur.label !== '' ? h('span', {}, cur.label) : emp()], () => { const sel = h('select.dsel.dc', {}, opts.map(o => h('option', { value: o.value, disabled: o.disabled, selected: String(o.value) === String(v) }, o.label))); return { node: sel, get: () => sel.value, focus: () => sel.focus() }; }, nv => commit(r, c, nv), c.label); }
+      return penCell(T, [c.note?.(r) ? h('span.dnote.top', {}, c.note(r)) : null, cur && cur.label !== '' ? h('span', {}, cur.label) : emp()], () => choiceEd(opts, v, { color: c.optColor }), nv => commit(r, c, nv), c.label); }
     return penCell(T, [v == null || v === '' ? h('span.pvt.dim.dempty', {}, c.empty || D.emp?.[c.key] || D.emp?.any || '—') : h('span', { dir: c.dir || null, class: 'pvt' }, String(v)), uni], () => { const long = c.multi || c.key === 'notes', inp = long ? h('textarea.dc.ta', { rows: 5, placeholder: c.ph || '', dir: c.dir || 'auto' }, v ?? '') : h('input.dc' + (c.type === 'num' ? '.n' : ''), { type: 'text', inputmode: c.inputmode || (c.type === 'num' ? 'decimal' : null), enterkeyhint: 'done', value: v ?? '', placeholder: c.ph || '', autocomplete: 'off', dir: c.dir || null }), get = () => c.type === 'num' ? parseFloat(latinDigits(inp.value).replace(',', '.')) : inp.value;
 return { node: uni ? h('div.dcu', {}, inp, h('span.dunit', {}, c.unit)) : inp, get, focus: () => { inp.focus(); inp.select?.(); } }; }, nv => commit(r, c, nv), c.label);
   }

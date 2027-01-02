@@ -42,10 +42,19 @@ export const trashBtn = del => {
   const en = getLang() === 'en', t = en ? 'Delete' : 'حذف';
   const b = h('button.ibtn.trash', { type: 'button', title: t, 'aria-label': t, onclick: async () => { if (await askDelete(del.what, del.title, del.msg)) del.run(); } }); b.innerHTML = icon('trash'); return b;
 };
-export const rowActions = (items, del) => {
+export const rowActions = (items, del, opt = {}) => {
   const list = (items || []).filter(Boolean), en = getLang() === 'en';
   const parts = [];
   if (list.length) { const b = h('button.rsel', { type: 'button', 'aria-haspopup': 'menu', onclick: () => floatMenu(b, list) }, h('span', {}, en ? 'Choose action' : 'اختر الإجراء'), h('i.amenu-car')); parts.push(b); }
   if (del) parts.push(trashBtn(del));
-  return parts.length ? h('div.acts.racts', {}, ...parts) : h('span.sub', {}, '—');
+  if (!parts.length) return h('span.sub', {}, '—');
+  const row = h('div.acts.racts', {}, ...parts);
+  if (!opt.inline || !list.length) return row;
+  /* inline: the actions sit side by side as buttons while they fit in the available width; on a narrow space the drop-down comes back */
+  const strip = h('div.racts-strip', {}, ...list.map(it => h(it.href ? 'a.btn.sm' : 'button.btn.sm', it.href ? { href: it.href, onclick: () => run(it.onclick) } : { type: 'button', onclick: () => run(it.onclick) }, it.label)), ...(del ? [trashBtn(del)] : []));
+  const wrap = h('div.racts-x', {}, strip, row);
+  const fit = () => { wrap.classList.remove('wide'); if (!wrap.clientWidth) return; wrap.classList.add('wide'); if (strip.scrollWidth > wrap.clientWidth + 1) wrap.classList.remove('wide'); };
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!wrap.isConnected) return ro.disconnect(); fit(); }); ro.observe(wrap); }
+  setTimeout(fit, 0);
+  return wrap;
 };

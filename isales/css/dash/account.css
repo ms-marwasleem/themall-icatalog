@@ -296,3 +296,15 @@
     display:none;
   }
 }
+.myperms ul {
+  margin:0 0 1rem;
+  padding-inline-start:2rem;
+  font-size:var(--fs-b);
+  line-height:1.8;
+}
+.myperms .mp-h {
+  margin:1rem 0 .4rem;
+  font-size:var(--fs-b);
+  font-weight:600;
+  color:var(--gold);
+}
