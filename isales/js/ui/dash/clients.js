@@ -13,6 +13,7 @@ import { listShares } from '../../sync.js';
 import { X } from './strings.js';
 import { N } from './strings2.js';
 import { dtable, penCell } from './table.js';
+import { choiceEd } from './editpop.js';
 import { norm } from '../../core/text.js';
 import { pie } from './pie.js';
 import { mkPeriod, bounds, periodFilter } from './period.js';
@@ -43,6 +44,8 @@ const FU_CH = ['call', 'wa', 'mail', 'meet'], FU_ICON = { call: 'phone', wa: 'wh
 onTabReset(() => { fView = 'list'; fTag = ''; fTemp = ''; fTab = 'list'; fStatus = ''; fKind = ''; fEmp = ''; fOverdue = false; fUnit = ''; });
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
+const ORG = getLang() === 'en' ? { col: 'Registered from', v: { catalog: 'From iCATALOG', isales: 'Entered by the employee from iSALES', direct: 'Added directly', import: 'Imported from an Excel file' } }
+  : { col: 'اتسجل من', v: { catalog: 'من iCATALOG', isales: 'سجله الموظف من iSALES', direct: 'أُضيف مباشرة', import: 'استُورد من ملف إكسل' } };
 const allAllowed = u => perm(u, 'viewClients');
 
 /** Clients: follow-up table for the employee (his own clients; managers and the admin see everyone's; a rep may be allowed to see others'). */
@@ -83,7 +86,7 @@ export function clientsPage({ user }) {
   /** The client record as a big pop-up: every field of the table row (same cells, same editing) laid out as a form, with the quotes sent and the dated history beside it (below it on portrait screens). */
   const clientCard = async c0 => {
     const id = c0.id, cur = () => store.list.find(x => x.id === id), side = h('div.ccard', {}, h('div.sub.dim', {}, C.load));
-    const form = dtable({ cols, rows: () => [cur()].filter(Boolean), onEdit, filters: false }), pills = c => [h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, c.origin === 'catalog' ? 'iCATALOG' : C.viaStaff)];
+    const form = dtable({ cols: cols.map(x => x.key === 'act' ? { ...x, render: c => actsOf(c, true) } : x), rows: () => [cur()].filter(Boolean), onEdit, filters: false }), pills = c => [h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, ORG.v[c.origin] || ORG.v.isales)];
     const title = h('h3', {}, cur()?.name || cur()?.phone || ''), head = h('div.cdlg-head', {}, title, h('div.cc-head', {}, ...pills(cur() || c0)));
     const closeCard = modal([h('div.cdlg', {}, head, h('div.cdlg-body', {}, h('div.cdlg-form', {}, form), side))], () => { dlgRefresh = null; });
     const paintSide = async () => { const c = cur(); if (!c) return; const r = await loadHistory(c); if (!r.events) { side.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
@@ -113,7 +116,7 @@ export function clientsPage({ user }) {
 
   /* ---- table ---- */
   const statusView = c => h('span.pill.sm.stv', { style: { '--sc': STATUS_COLOR[c.status] } }, h('i'), C.st[c.status]);
-  const statusCell = c => { if (!canEdit(c)) return statusView(c); return penCell('div', [statusView(c)], () => { const sel = h('select.dsel.dc.stsel', { style: { '--sc': STATUS_COLOR[c.status] } }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k]))); return { node: sel, get: () => sel.value, focus: () => sel.focus() }; }, to => changeStatus(c, to), C.clientStatus); };
+  const statusCell = c => { if (!canEdit(c)) return statusView(c); return penCell('div', [statusView(c)], () => choiceEd(STATUSES.map(k => ({ value: k, label: C.st[k] })), c.status, { color: o => STATUS_COLOR[o.value] }), to => changeStatus(c, to), C.clientStatus); };
   /** Move a client to another pipeline stage. A lost client always needs a reason, asked first. */
   function changeStatus(c, to) {
     if (to === c.status) { draw(); return; }
@@ -162,6 +165,8 @@ export function clientsPage({ user }) {
     return h('div.fcell' + (late ? '.late' : ''), {}, h('label.fdate', {}, c.follow ? h('span', {}, fmtDate(c.follow)) : h('span.dim.dempty', {}, C.emptyFollow), h('input', { type: 'date', disabled: !canEdit(c), value: toInputDate(c.follow), 'aria-label': C.follow, onchange: e => edit(c, { follow: fromInputDate(e.target.value) }) })),
       late && canEdit(c) ? h('button.flate', { type: 'button', onclick: e => snooze(e.currentTarget) }, C.overdueTag, h('i.amenu-car')) : late ? h('span.flate', {}, C.overdueTag) : null); };
   const unitList = c => [...new Set([...(c.sent_codes || []), c.unit].filter(Boolean))];
+  const actsOf = (c, inline) => rowActions([c.phone && { label: C.call, href: 'tel:' + c.phone, onclick: () => markContact(c, 'call') }, c.phone && { label: R.wa, onclick: () => waDlg(c) }, { label: '+ ' + R.taskAdd, onclick: () => taskDlg(user, { client: c }) }, { label: C.timeline, onclick: () => clientCard(c) }, perm(user, 'transferClients') && (c.uid === user.id || all) && { label: C.transfer, onclick: () => transferDlg(c) }],
+      perm(user, 'deleteClients') ? { what: c.name || c.phone, title: C.delTitle, msg: C.delMsg(c.name || c.phone), run: () => deleteClient(user, c).then(r => toastRes(r)) } : null, inline ? { inline: true } : undefined);
   const cols = [
     { key: 'name', label: C.name, type: 'text', editable: canEdit, w: '13rem', cls: c => c.seen === 0 && c.uid === user.id ? 'moved' : '' },
     { key: 'phone', label: C.phone, type: 'node', sort: c => c.phone || '', ftext: c => (c.phones || [c.phone]).join(' '), w: 'max(36rem,360px)', render: c => multiCell({ kind: 'phone', id: c.id, main: c.phone, extras: (c.phones || []).slice(1), editable: canEdit(c), open: openPh, adding: addPh, redraw: draw, valid: phoneValid, onContact: ch => markContact(c, ch), onMsg: (k, v, a) => msgMenu(a, { user, client: c, channel: k, value: v, onUse: n => { if (k === 'wa') write_wa(c, n); markContact(c, k === 'mail' ? 'mail' : 'wa'); } }), flags: c.pfl || {}, setFlag: (v, f) => edit(c, { pfl: { [phoneKey(v)]: f } }).then(draw),
@@ -172,7 +177,7 @@ export function clientsPage({ user }) {
       saveExtras: async list => { const r = await edit(c, { emails: list }); if (r.err) return false; } }) },
     { key: 'ch', label: C.ch, type: 'ro', get: c => c.last_ch ? S.chs[c.last_ch] || '' : '', empty: C.emptyCh, fopts: () => ['wa', 'mail', 'other', 'copy'].filter(k => S.chs[k]).map(k => ({ value: k, label: S.chs[k] })), w: '9rem' },
     { key: 'meet', label: C.meet, empty: C.emptyMeet, type: 'select', get: c => c.meeting || '', editable: canEdit, options: meetOpts, w: '9rem' },
-    { key: 'origin', label: en ? 'Tool' : 'الأداة', type: 'ro', get: c => c.origin === 'catalog' ? 'iCATALOG' : en ? 'iSALES' : 'iSALES', fopts: () => [{ value: 'iCATALOG', label: 'iCATALOG' }, { value: en ? 'iSALES' : 'iSALES', label: en ? 'iSALES' : 'iSALES' }], w: '10rem' },
+    { key: 'origin', label: ORG.col, type: 'ro', get: c => ORG.v[c.origin] || ORG.v.isales, fopts: () => Object.keys(ORG.v).map(k => ({ value: ORG.v[k], label: ORG.v[k] })), w: '14rem' },
     { key: 'source', label: C.source, type: 'select', get: c => c.source || '', editable: canEdit, options: srcOpts, w: '10rem' },
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, ftext: c => c.unit || '', render: unitCell, w: '11rem' },
     { key: 'staff', label: C.staffCol, type: 'node', sort: c => (c.staff || []).length, ftext: c => (c.staff || []).map(nm).join(' '), fopts: () => [...new Set(store.list.flatMap(c => c.staff || []))].map(id => ({ value: nm(id), label: nm(id) })), fmatch: (c, f) => (c.staff || []).map(nm).includes(f), w: '14rem', render: staffCell },
@@ -186,11 +191,10 @@ export function clientsPage({ user }) {
     { key: 'status', label: C.clientStatus, type: 'node', sort: c => STATUSES.indexOf(c.status), render: statusCell, fopts: () => STATUSES.map(k => ({ value: k, label: withCount(C.st[k], ranged().filter(c => c.status === k).length) })), fval: c => c.status, ftext: c => C.st[c.status], w: '11rem' },
     { key: 'follow', label: C.follow, type: 'node', sort: c => c.follow || 1e15, ftext: c => c.follow ? fmtDate(c.follow) : '', render: followCell, w: '14rem' },
     { key: 'notes', label: C.notes, type: 'text', editable: canEdit, w: '16rem', empty: C.emptyNotes },
-    { key: 'act', label: C.actions, type: 'node', nofilter: true, w: '14rem', render: c => rowActions([c.phone && { label: C.call, href: 'tel:' + c.phone, onclick: () => markContact(c, 'call') }, c.phone && { label: R.wa, onclick: () => waDlg(c) }, { label: '+ ' + R.taskAdd, onclick: () => taskDlg(user, { client: c }) }, { label: C.timeline, onclick: () => clientCard(c) }, perm(user, 'transferClients') && (c.uid === user.id || all) && { label: C.transfer, onclick: () => transferDlg(c) }],
-      perm(user, 'deleteClients') ? { what: c.name || c.phone, title: C.delTitle, msg: C.delMsg(c.name || c.phone), run: () => deleteClient(user, c).then(r => toastRes(r)) } : null) }
+    { key: 'act', label: C.actions, type: 'node', nofilter: true, w: '14rem', render: c => actsOf(c) }
   ];
-  // column order (same everywhere): interest right after the name, linked units right after the client status, fastest open after the quotes, loss before notes, follow-ups before the next follow-up, actions last
-  const ORDER = ['name', 'temp', 'phone', 'email', 'ch', 'meet', 'origin', 'source', 'staff', 'offers', 'gap', 'sent', 'tags', 'status', 'unit', 'lost', 'notes', 'calls', 'follow', 'act'];
+  // column order (same everywhere): name, interest, stage, contacts, how he heard of us, meeting, registered-from, employee, quotes, sent-via, fastest open, units of interest, linked units, tags, notes, loss reason, follow-ups, next follow-up, actions
+  const ORDER = ['name', 'temp', 'status', 'phone', 'email', 'source', 'meet', 'origin', 'staff', 'offers', 'ch', 'gap', 'sent', 'unit', 'tags', 'notes', 'lost', 'calls', 'follow', 'act'];
   cols.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
   const onEdit = async (c, col, v) => { if (col.key === 'name' && v.trim() !== (c.name || '') && !await confirmChange('name', c.name || c.phone, c.name, v.trim())) return { err: null }; const k = ({ meet: 'meeting' })[col.key] || col.key; if (k === 'phone' && v.trim() && !phoneValid(v)) return { err: 'phoneBad' }; return edit(c, { [k]: v }).then(r => r.err ? { err: null } : undefined); };
 

@@ -98,3 +98,26 @@ a.amenu-it {
   align-items:center;
   text-decoration:none;
 }
+.racts-x {
+  width:100%;
+  min-width:0;
+}
+.racts-x .racts-strip {
+  display:none;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:.6rem;
+  width:max-content;
+}
+.racts-x.wide .racts-strip {
+  display:flex;
+}
+.racts-x.wide>.racts {
+  display:none;
+}
+.racts-x .racts-strip a.btn {
+  color:var(--text);
+  text-decoration:none;
+  display:inline-flex;
+  align-items:center;
+}

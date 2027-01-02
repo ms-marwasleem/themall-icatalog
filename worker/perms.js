@@ -1,8 +1,8 @@
 // Employee permissions: keys, role defaults, effective permissions (same defaults as isales/js/core/permissions.js)
-export const PERM_KEYS = ['editArea', 'managePhases', 'editPrice', 'managePlans', 'customPlan', 'viewOverview', 'viewReports', 'viewTeamStats', 'exportData', 'sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients', 'importClients'];
+export const PERM_KEYS = ['editArea', 'managePhases', 'editPrice', 'managePlans', 'customPlan', 'viewOverview', 'viewReports', 'viewTeamStats', 'exportData', 'sendToClient', 'viewTeamQuotes', 'viewClients', 'transferClients', 'deleteClients', 'importClients', 'viewCatalog'];
 export const PERM_ON = Object.fromEntries(PERM_KEYS.map(k => [k, true]));
 export const PERM_DEF = {
-  rep: { statuses: [], maxDiscountPct: 0, ...PERM_ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, importClients: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
+  rep: { statuses: [], maxDiscountPct: 0, ...PERM_ON, viewOverview: false, viewTeamStats: false, viewTeamQuotes: false, viewClients: false, deleteClients: false, importClients: false, viewCatalog: false, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false },
   manager: { statuses: [], maxDiscountPct: 0, ...PERM_ON, editArea: false, managePhases: false, editPrice: false, managePlans: false, customPlan: false }
 };
 export function effPerms(u) {

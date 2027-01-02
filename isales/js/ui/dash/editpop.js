@@ -15,3 +15,12 @@ export function editPop({ title, ed, save, onCancel, hint }) {
   setTimeout(() => ed.focus?.(), 40);
   return close;
 }
+
+/** Editor for a single-choice field: every option is shown open as a choice (no dropdown), the current one highlighted; tapping another moves the highlight. Same shape as the other editors: { node, get(), focus() }. */
+export function choiceEd(opts, cur, { color } = {}) {
+  let val = cur; const btns = new Map();
+  const mark = () => btns.forEach((b, k) => { const on = k === String(val); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  const node = h('div.ep-opts', { role: 'radiogroup' }, opts.map(o => { const b = h('button.ep-opt', { type: 'button', role: 'radio', disabled: o.disabled || null, style: color?.(o) ? { '--sc': color(o) } : null, onclick: () => { val = o.value; mark(); } }, h('i'), h('span', {}, o.label)); btns.set(String(o.value), b); return b; }));
+  mark();
+  return { node, get: () => val, focus: () => (btns.get(String(val)) || node.querySelector('button'))?.focus() };
+}

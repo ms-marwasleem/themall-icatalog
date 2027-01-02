@@ -37,6 +37,7 @@ function init(env) {
     // requests from the catalog's "request a viewing / call" form: status new -> done (the first employee to take it wins)
     env.DB.prepare('CREATE TABLE IF NOT EXISTS inquiries (id TEXT PRIMARY KEY, ws TEXT NOT NULL DEFAULT \'r\', created INTEGER NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL DEFAULT \'\', msg TEXT NOT NULL DEFAULT \'\', unit TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'new\', taken_by TEXT, taken_at INTEGER, client_id TEXT, ipk TEXT NOT NULL DEFAULT \'\')'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS inq_ws_created ON inquiries (ws, created)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS inq_rot (ws TEXT PRIMARY KEY, ptr INTEGER NOT NULL DEFAULT 0)'), // round-robin pointer of the automatic distribution (bumped atomically)
     env.DB.prepare('CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, ws TEXT NOT NULL DEFAULT \'r\', kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, b64 TEXT NOT NULL, created INTEGER NOT NULL)'),
   ]).then(async r => {
     // older databases: add the client columns to `shares` (safe to run again: an existing column just raises and is ignored)
@@ -356,7 +357,7 @@ const saveClient = (env, c) => { normContacts(c); return env.DB.prepare('UPDATE 
   .bind(c.phones, c.emails, c.pkeys, c.uid, c.name, c.phone, phoneKey(c.phone), c.email, c.meeting, c.source, c.status, c.follow ?? null, c.notes, c.calls, c.unit, c.events, Date.now(), c.sold_at ?? null, c.seen, c.tags || '[]', c.lost || '', c.pfl || '{}', c.id).run(); };
 /** Find or create the client typed on the send screen. A client is matched by ANY of his numbers or e-mails, whoever added him; a new number / e-mail of an existing client is added to his lists. Name is required, plus a number or an e-mail. */
 async function upsertClient(env, actor, inp, at, ws) {
-  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), email = cleanEmail(inp?.email), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '', source = clean(inp?.source, 40), origin = inp?.origin === 'catalog' ? 'catalog' : 'isales', stage = CL_STATUS.includes(inp?.status) && inp.status !== 'notint' ? inp.status : 'new';
+  const name = clean(inp?.name, 120), phone = clean(inp?.phone, 30), email = cleanEmail(inp?.email), meeting = MEETS.includes(inp?.meeting) ? inp.meeting : '', source = clean(inp?.source, 40), origin = ['catalog', 'direct'].includes(inp?.origin) ? inp.origin : 'isales', stage = CL_STATUS.includes(inp?.status) && inp.status !== 'notint' ? inp.status : 'new';
   if (!name && !phone && !email) return {};
   if (!name) return { dup: { err: 'nameEmpty' } };
   if (!phone && !email) return { dup: { err: 'contactEmpty' } };
@@ -370,7 +371,7 @@ async function upsertClient(env, actor, inp, at, ws) {
   const id = 'c' + newId(), c = { id, uid: actor.id, name, phone, email, phones: '[]', emails: '[]', meeting, source, status: stage, follow: null, notes: '', calls: 0, unit: '', events: '[]', sold_at: null, seen: 1 };
   addEv(c, actor, 'created'); normContacts(c);
   await env.DB.prepare('INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, \'\', 0, \'\', ?, ?, ?, NULL, 1, ?)').bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, meeting, source, stage, c.events, at, at, ws).run();
-  if (origin === 'catalog') await env.DB.prepare("UPDATE clients SET origin = 'catalog' WHERE id = ?").bind(id).run();
+  if (origin !== 'isales') await env.DB.prepare('UPDATE clients SET origin = ? WHERE id = ?').bind(origin, id).run(); // where he came from: catalog, direct (added by hand in the dashboard), isales (typed on the send screen); import rows are 'import'
   return { id, name, phone: c.phone, email: c.email };
 }
 /** Client list for the dashboard. No parameters: the newest 1000 (by last change). `before`: the next older page. `since`: only what changed after that time (new / edited clients, clients whose quotes were sent or opened).
@@ -428,29 +429,67 @@ async function inquiryCreate(req, env) {
   const ipk = await hashIp(req), since = Date.now() - 3600e3;
   const lim = await env.DB.prepare('SELECT SUM(ipk = ?1) a, COUNT(*) b FROM inquiries WHERE ws = ?2 AND created > ?3').bind(ipk, ws, since).first();
   if ((lim?.a || 0) >= 3 || (lim?.b || 0) >= 40) return json({ err: 'limit' }, 429);
-  const at = Date.now(), id = 'q' + newId(), sys = { id: 'catalog', name: 'iCATALOG' };
-  const cl = await upsertClient(env, sys, { name, phone, email, source: '', origin: 'catalog' }, at, ws);
-  let cid = cl.id || null;
-  if (cid) { const c = await clientRow(env, cid); if (c) { addEv(c, sys, 'note', { text: `طلب من iCATALOG${unit ? ' — الوحدة ' + unit : ' — طلب عام'}${msg ? ': ' + msg : ''}`.slice(0, 400) }); await saveClient(env, c); } }
-  await env.DB.prepare('INSERT INTO inquiries (id, ws, created, name, phone, email, msg, unit, status, client_id, ipk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'new\', ?, ?)').bind(id, ws, at, name, phone, email, msg, unit, cid, ipk).run();
+  const at = Date.now(), id = 'q' + newId();
+  await env.DB.prepare('INSERT INTO inquiries (id, ws, created, name, phone, email, msg, unit, status, client_id, ipk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'new\', NULL, ?)').bind(id, ws, at, name, phone, email, msg, unit, ipk).run();
   await bumpCs(env, ws);
-  try { const reps = (live?.doc?.users || []).filter(u => u.active && u.role === 'rep').map(u => u.id); await notifyUids(env, ws, reps, { title: 'iSALES', body: `طلب جديد من الكتالوج: ${name}${unit ? ' — الوحدة ' + unit : ''}`, tab: 'inquiries', tag: 'inq:' + id }); } catch (e) { console.error('push', e); } // the employees' installed apps
+  const doc = live?.doc || { users: [] }; let auto = null;
+  try { auto = await autoAssign(env, ws, doc, id); } catch (e) { console.error('autoAssign', e); }
+  if (!auto) try { const holders = (doc.users || []).filter(u => u.active && !u.superAdmin && canDo(u, 'viewCatalog')).map(u => u.id); await notifyUids(env, ws, holders, { title: 'iSALES', body: `طلب جديد من الكتالوج: ${name}${unit ? ' — الوحدة ' + unit : ''}`, tab: 'inquiries', tag: 'inq:' + id }); } catch (e) { console.error('push', e); } // whoever may see the catalog requests
   return json({ ok: true });
 }
-/** Reps receive and take requests; admin / managers only see the report. The first rep to take one wins (atomic update). */
+/** Catalog requests never become clients by themselves: only admin and employees with «viewCatalog» see them, and assign each one to an employee (by hand, or automatically in rotation). */
+const INQ_DEF = { mode: 'manual', scope: 'all', ids: [] };
+const inqSettings = async (env, ws) => { const r = await getKV(env, 'inqdist_' + ws); const o = { ...INQ_DEF, ...(r?.doc || {}) }; o.mode = o.mode === 'auto' ? 'auto' : 'manual'; o.scope = o.scope === 'pick' ? 'pick' : 'all'; o.ids = Array.isArray(o.ids) ? o.ids.map(String) : []; return o; };
+/** Employees a request can be given to: active, not the hidden system admin. */
+const assignable = doc => (doc.users || []).filter(u => u.active !== false && !u.superAdmin);
+/** Gives request `qid` to employee `to`: the request is closed (atomic), the client is created in his list as «عميل جديد» (or the existing client with that number / e-mail is moved to him) and he is notified. Returns null when somebody already did it. */
+async function assignInquiry(env, ws, doc, qid, to, by) {
+  const at = Date.now(), r = await env.DB.prepare("UPDATE inquiries SET status = 'done', taken_by = ?, taken_at = ? WHERE id = ? AND ws = ? AND status = 'new'").bind(to.id, at, qid, ws).run();
+  if (r.meta.changes !== 1) return null;
+  const q = await env.DB.prepare('SELECT name, phone, email, msg, unit FROM inquiries WHERE id = ?').bind(qid).first();
+  const cl = await upsertClient(env, to, { name: q.name, phone: q.phone, email: q.email, source: '', origin: 'catalog', status: 'new' }, at, ws);
+  let cid = cl.id || null;
+  if (cid) {
+    const c = await clientRow(env, cid);
+    if (c) {
+      addEv(c, { id: 'catalog', name: 'iCATALOG' }, 'note', { text: `طلب من iCATALOG${q.unit ? ' — الوحدة ' + q.unit : ' — طلب عام'}${q.msg ? ': ' + q.msg : ''}`.slice(0, 400) });
+      addEv(c, by || to, 'inq', { to: to.id });
+      if (c.uid !== to.id) c.uid = to.id; c.seen = 0; await saveClient(env, c);
+      await env.DB.prepare("UPDATE clients SET origin = 'catalog' WHERE id = ? AND origin <> 'catalog'").bind(c.id).run();
+    }
+    await env.DB.prepare('UPDATE inquiries SET client_id = ? WHERE id = ?').bind(cid, qid).run();
+  }
+  await bumpCs(env, ws);
+  try { await notifyUids(env, ws, [to.id], { title: 'iSALES', body: `عميل جديد جالك: ${q.name}${q.unit ? ' — الوحدة ' + q.unit : ''}`, tab: 'clients', tag: 'inqa:' + qid }); } catch (e) { console.error('push', e); }
+  return { client_id: cid };
+}
+/** Automatic mode: the next employee in the rotation gets the request. The pointer moves atomically in D1, so two requests at the same moment never go to the same employee. */
+async function autoAssign(env, ws, doc, qid) {
+  const st = await inqSettings(env, ws); if (st.mode !== 'auto') return null;
+  const pool = assignable(doc).filter(u => st.scope === 'pick' ? st.ids.includes(u.id) : u.role === 'rep'); if (!pool.length) return null;
+  const row = await env.DB.prepare('INSERT INTO inq_rot (ws, ptr) VALUES (?, 1) ON CONFLICT(ws) DO UPDATE SET ptr = ptr + 1 RETURNING ptr').bind(ws).first();
+  const to = pool[((row?.ptr || 1) - 1) % pool.length];
+  return assignInquiry(env, ws, doc, qid, to, null);
+}
 async function inquiryApi(req, env, actor, path, ws, doc) {
   const hide = hiddenIds(doc, actor, ws), nm = id => hide.has(id) ? '—' : (doc.users.find(u => u.id === id)?.name || '—');
+  if (!canDo(actor, 'viewCatalog')) return json({ err: 'denied' }, 403);
   if (path === 'inquiries' && req.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, created, name, phone, email, msg, unit, status, taken_by, taken_at, client_id FROM inquiries WHERE ws = ? ORDER BY created DESC LIMIT 1000').bind(ws).all();
-    return json({ items: results.map(r => ({ ...r, by: r.taken_by ? nm(r.taken_by) : '', mine: r.taken_by === actor.id })), at: Date.now() });
+    return json({ items: results.map(r => ({ ...r, by: r.taken_by ? nm(r.taken_by) : '', mine: r.taken_by === actor.id })), settings: await inqSettings(env, ws), staff: assignable(doc).filter(u => !hide.has(u.id)).map(u => ({ id: u.id, name: u.name, role: u.role })), at: Date.now() });
   }
-  const m = /^inquiry\/(q[A-Za-z0-9]{6,32})\/take$/.exec(path); if (!m || req.method !== 'POST') return json({ err: 'notFound' }, 404);
-  if (actor.role !== 'rep') return json({ err: 'denied' }, 403);
-  const at = Date.now(), r = await env.DB.prepare("UPDATE inquiries SET status = 'done', taken_by = ?, taken_at = ? WHERE id = ? AND ws = ? AND status = 'new'").bind(actor.id, at, m[1], ws).run();
-  if (r.meta.changes !== 1) { const q = await env.DB.prepare('SELECT status, taken_by FROM inquiries WHERE id = ? AND ws = ?').bind(m[1], ws).first(); return q ? json({ err: 'taken', by: nm(q.taken_by) }, 409) : json({ err: 'notFound' }, 404); }
-  const q = await env.DB.prepare('SELECT client_id FROM inquiries WHERE id = ?').bind(m[1]).first();
-  if (q?.client_id) { const c = await clientRow(env, q.client_id); if (c) { addEv(c, actor, 'inq', {}); if (c.uid === 'catalog') { c.uid = actor.id; c.seen = 1; } await saveClient(env, c); } }
-  await bumpCs(env, ws); return json({ ok: true });
+  if (path === 'inquiries/settings' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})), valid = new Set(assignable(doc).map(u => u.id));
+    const st = { mode: b.mode === 'auto' ? 'auto' : 'manual', scope: b.scope === 'pick' ? 'pick' : 'all', ids: (Array.isArray(b.ids) ? b.ids : []).map(String).filter(i => valid.has(i)) };
+    await env.DB.prepare('INSERT INTO kv (k, v, rev) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET v = excluded.v, rev = rev + 1').bind('inqdist_' + ws, JSON.stringify(st)).run();
+    return json({ ok: true, settings: st });
+  }
+  const m = /^inquiry\/(q[A-Za-z0-9]{6,32})\/assign$/.exec(path); if (!m || req.method !== 'POST') return json({ err: 'notFound' }, 404);
+  const b = await req.json().catch(() => ({})), to = assignable(doc).find(u => u.id === String(b.uid));
+  if (!to) return json({ err: 'badUser' }, 400);
+  const r = await assignInquiry(env, ws, doc, m[1], to, actor);
+  if (!r) { const q = await env.DB.prepare('SELECT status, taken_by FROM inquiries WHERE id = ? AND ws = ?').bind(m[1], ws).first(); return q ? json({ err: 'taken', by: nm(q.taken_by) }, 409) : json({ err: 'notFound' }, 404); }
+  return json({ ok: true });
 }
 /** Rows read from an Excel / CSV file (at most 300 per request): a row whose number or e-mail already belongs to a client is MERGED into him (new numbers / e-mails / tags are added, empty fields filled, nothing is overwritten); the others become new clients owned by the importer. */
 async function importClients(req, env, actor, ws, doc, allowed) {
@@ -475,7 +514,7 @@ async function importClients(req, env, actor, ws, doc, allowed) {
     }
     const id = 'c' + newId(), at = Date.now(), c = { id, uid: actor.id, name, phone: '', email: '', phones: JSON.stringify(phones), emails: JSON.stringify(emails), pkeys: '', meeting: '', source: src, status: st, follow: null, notes, calls: 0, unit: '', events: '[]', sold_at: null, seen: 1, tags: JSON.stringify(tags), lost: '', status: st };
     normContacts(c); addEv(c, actor, 'created', { imp: 1 });
-    await env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, tags, lost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL, ?, 0, '', ?, ?, ?, NULL, 1, ?, ?, '')").bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, src, st, notes, c.events, at, at, ws, c.tags).run();
+    await env.DB.prepare("INSERT INTO clients (id, uid, name, phone, pkey, email, phones, emails, pkeys, meeting, source, status, follow, notes, calls, unit, events, created, updated, sold_at, seen, ws, tags, lost, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL, ?, 0, '', ?, ?, ?, NULL, 1, ?, ?, '', 'import')").bind(id, actor.id, name, c.phone, phoneKey(c.phone), c.email, c.phones, c.emails, c.pkeys, src, st, notes, c.events, at, at, ws, c.tags).run();
     out.added++;
   }
   await bumpCs(env, ws); return json({ ok: true, ...out });
@@ -521,7 +560,7 @@ async function clientApi(req, env, actor, path, ws) {
     return json(r ? { found: true, name: r.name, source: r.source, meeting: r.meeting, phones: lj(r.phones), emails: lj(r.emails), mine: true, owner: name(r.uid) } : { found: false });
   }
   if (path === 'client' && req.method === 'POST') {
-    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, email: b.email, meeting: b.meeting, source: b.source, status: b.status }, Date.now(), ws);
+    const b = await req.json().catch(() => ({})), r = await upsertClient(env, actor, { name: b.name, phone: b.phone, email: b.email, meeting: b.meeting, source: b.source, status: b.status, origin: 'direct' }, Date.now(), ws);
     if (r.dup) return json({ err: r.dup.err || 'phoneDup', dup: r.dup }, 409); if (!r.id) return json({ err: 'nameEmpty' }, 400);
     const c = await clientRow(env, r.id); { let ch = false; if (CL_STATUS.includes(b.status) && b.status !== c.status) { c.status = b.status; ch = true; } for (const k of ['source']) if (b[k] && !c[k]) { c[k] = clean(b[k]); ch = true; } if (ch) await saveClient(env, c); }
     return json({ ok: true, id: r.id });
@@ -826,7 +865,7 @@ async function isalesApi(req, env, path) {
   if (path === 'share' && req.method === 'POST') return shareCreate(req, env, actor, cur, ws);
   if (path === 'shares' && req.method === 'GET') return shareList(env, actor, ws, +new URL(req.url).searchParams.get('since') || 0, hiddenIds(cur.doc, actor, ws));
   if (path === 'clients' || path === 'clients/import' || path === 'client' || path.startsWith('client/') || path === 'tasks' || path === 'task' || path.startsWith('task/')) return clientApi(req, env, actor, path, ws);
-  if (path === 'inquiries' || path.startsWith('inquiry/')) return inquiryApi(req, env, actor, path, ws, cur.doc);
+  if (path === 'inquiries' || path === 'inquiries/settings' || path.startsWith('inquiry/')) return inquiryApi(req, env, actor, path, ws, cur.doc);
   { const m = /^share\/([A-Za-z0-9_-]{6,32})\/client$/.exec(path);
     if (m && req.method === 'POST') {
       // fix the name / phone of a quote that is not linked to a client record (e.g. the number belonged to another employee when it was sent)
