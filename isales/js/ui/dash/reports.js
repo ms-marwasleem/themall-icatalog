@@ -15,6 +15,8 @@ import { X } from './strings.js';
 import { P, DAY, collect, periodBar, periodBad, PL } from './period.js';
 import { ST, kpiData, teamRows, weekPoints, barChart, lineChart, money } from './salescharts.js';
 import { col } from '../palette.js';
+import { reportBlocks, canSeeIcat } from './icatstats.js';
+import { refreshInquiries } from '../../inquiries.js';
 
 // "التقارير": one page where the user ticks what the report should contain, picks a period, and downloads it as PDF or Excel.
 // Every number comes from data already on the device (unit table, activity log, quotes cache, clients cache), so it also works offline.
@@ -25,13 +27,14 @@ const TX = {
     period: 'الفترة الزمنية', r: { all: 'الكل', w: '7 أيام', m: '30 يومًا', custom: 'تحديد فترة' }, from: 'من', to: 'إلى', emp: 'الموظف', allEmp: 'كل الموظفين',
     selAll: 'تحديد الكل', selNone: 'إلغاء التحديد', show: 'عرض التقرير', exp: 'تصدير', pdf: 'تنزيل PDF', xls: 'تصدير Excel', none: 'اختر عنصرًا واحدًا على الأقل لتضمينه في التقرير.', busy: 'جارٍ إعداد الملف…', fail: 'تعذر إعداد الملف', empty: 'لا توجد بيانات في هذه الفترة', snapshot: 'الحالة الحالية', cont: 'تابع',
     rTitle: 'تقرير iSALES', created: 'تاريخ الإعداد', by: 'أعدّه', summarySheet: 'ملخص التقرير', unitsFor: 'الوحدات المشمولة', sections: 'الأقسام المضمّنة',
-    sec: { dash: 'مؤشرات الأداء والرسوم البيانية', sales: 'المبيعات والحجوزات', quotes: 'عروض الأسعار', clients: 'العملاء', units: 'الوحدات', team: 'نشاط الفريق' },
+    sec: { dash: 'مؤشرات الأداء والرسوم البيانية', sales: 'المبيعات والحجوزات', quotes: 'عروض الأسعار', clients: 'العملاء', units: 'الوحدات', icat: 'أداء iCATALOG', team: 'نشاط الفريق' },
     it: {
       dKpi: 'مؤشرات الأداء الرئيسية', dTeam: 'مبيعات الفريق (رسم بياني)', dWeek: 'المبيعات أسبوعًا بأسبوع (رسم بياني)',
       salesSum: 'ملخص المبيعات والحجوزات', salesEmp: 'المبيعات حسب الموظف', salesWeek: 'المبيعات الأسبوعية', salesList: 'تفاصيل عمليات الحجز والبيع',
       qSum: 'ملخص عروض الأسعار', qTop: 'الوحدات الأكثر إرسالًا', qCh: 'عروض الأسعار حسب قناة الإرسال', qEmp: 'عروض الأسعار حسب الموظف',
       cSum: 'ملخص العملاء والتحويل', cSrc: 'مصادر العملاء', cLate: 'متابعات متأخرة', cEmp: 'العملاء حسب الموظف',
       uFloor: 'حالة الوحدات حسب الدور', uLoc: 'حالة الوحدات حسب موقع الوحدة', uAct: 'حالة الوحدات حسب النشاط', uPpm: 'متوسط سعر المتر', uStock: 'قيمة المخزون',
+      iSum: 'ملخص طلبات iCATALOG', iUnit: 'طلبات iCATALOG حسب الوحدة', iEmp: 'طلبات iCATALOG حسب الموظف',
       tPerf: 'أداء كل موظف', tAct: 'عدد الإجراءات لكل موظف', tLog: 'آخر الإجراءات في سجل النشاط'
     },
     h: {
@@ -50,13 +53,14 @@ const TX = {
     period: 'Period', r: { all: 'All', w: '7 days', m: '30 days', custom: 'Custom range' }, from: 'From', to: 'To', emp: 'Employee', allEmp: 'All employees',
     selAll: 'Select all', selNone: 'Clear', show: 'View report', exp: 'Export', pdf: 'Download PDF', xls: 'Export Excel', none: 'Tick at least one item to include in the report.', busy: 'Preparing the file…', fail: 'Could not prepare the file', empty: 'No data in this period', snapshot: 'Current state', cont: 'cont.',
     rTitle: 'iSALES report', created: 'Created', by: 'Prepared by', summarySheet: 'Report summary', unitsFor: 'Units included', sections: 'Included sections',
-    sec: { dash: 'Key figures and charts', sales: 'Sales and reservations', quotes: 'Price quotes', clients: 'Clients', units: 'Units', team: 'Team activity' },
+    sec: { dash: 'Key figures and charts', sales: 'Sales and reservations', quotes: 'Price quotes', clients: 'Clients', units: 'Units', icat: 'iCATALOG performance', team: 'Team activity' },
     it: {
       dKpi: 'Key performance figures', dTeam: 'Team sales (chart)', dWeek: 'Weekly sales (chart)',
       salesSum: 'Sales and reservations summary', salesEmp: 'Sales by employee', salesWeek: 'Weekly sales', salesList: 'Reservation and sale details',
       qSum: 'Quotes summary', qTop: 'Most-sent units', qCh: 'Quotes by channel', qEmp: 'Quotes by employee',
       cSum: 'Clients and conversion summary', cSrc: 'Client sources', cLate: 'Overdue follow-ups', cEmp: 'Clients by employee',
       uFloor: 'Unit status by floor', uLoc: 'Unit status by location', uAct: 'Unit status by activity', uPpm: 'Average price per m²', uStock: 'Inventory value',
+      iSum: 'iCATALOG requests summary', iUnit: 'iCATALOG requests by unit', iEmp: 'iCATALOG requests by employee',
       tPerf: 'Performance per employee', tAct: 'Actions per employee', tLog: 'Latest activity-log entries'
     },
     h: {
@@ -126,6 +130,11 @@ const SECTIONS = () => { const T = R(), S = ST(); return [
     { id: 'uStock', snap: true, build: c => { const v = s => c.units.filter(u => u.status === s).reduce((n, u) => n + unitValue(u), 0);
       return { head: [T.h.item, T.h.value + ` (${T.egp})`], rows: [[T.row.stockAvail, v('available')], [T.row.stockRes, v('reserved')], [T.row.stockSold, v('sold')], [T.row.stockAll, v('available') + v('reserved') + v('sold')]], note: T.note.value }; } }
   ] },
+  { id: 'icat', items: [
+    { id: 'iSum', icat: true, build: c => reportBlocks(c).sum },
+    { id: 'iUnit', icat: true, build: c => reportBlocks(c).unit },
+    { id: 'iEmp', icat: true, all: true, build: c => reportBlocks(c).emp }
+  ] },
   { id: 'team', items: [
     { id: 'tPerf', build: c => { const ids = [...new Set([...c.ev.all.map(e => e.by), ...c.shares.map(s => s.uid), ...c.aud.filter(a => /^client\.(call|add)$/.test(a.action)).map(a => a.by)].filter(Boolean))];
       return { head: [T.h.emp, T.h.sold, T.h.res, T.h.quotes, T.h.rate, T.h.calls, T.h.newCl], rows: ids.map(id => { const sh = c.shares.filter(s => s.uid === id), op = sh.filter(s => s.opens > 0).length, a = c.aud.filter(x => x.by === id);
@@ -147,8 +156,8 @@ let sel = new Set(SEL0);
 onTabReset(() => { sel = new Set(SEL0); });
 const periodText = () => { const T = R(); return P.range === 'custom' ? `${T.from} ${P.from ? fmtDate(new Date(P.from + 'T12:00')) : '—'} ${T.to} ${P.to ? fmtDate(new Date(P.to + 'T12:00')) : '—'}` : T.r[P.range]; };
 async function buildReport(user) {
-  const T = R(), c = await collect(user), out = [];
-  for (const s of SECTIONS()) { const items = s.items.filter(i => sel.has(i.id) && (!i.all || c.all)); if (!items.length) continue;
+  const T = R(), c = await collect(user), out = []; if (canSeeIcat(user)) await refreshInquiries().catch(() => 0);
+  for (const s of SECTIONS()) { const items = s.items.filter(i => sel.has(i.id) && (!i.all || c.all) && (!i.icat || canSeeIcat(user))); if (!items.length) continue;
     const blocks = []; for (const i of items) { const b = i.build(c); for (const x of [].concat(b)) blocks.push({ ...x, title: x.title ? `${T.it[i.id]} · ${x.title}` : T.it[i.id], snap: i.snap || i.id === 'cLate' }); }
     out.push({ id: s.id, title: T.sec[s.id], blocks }); }
   return { sections: out, meta: { period: periodText(), who: c.who ? nm(c.who) : (c.all ? T.allEmp : nm(user.id)), user: user.name, at: Date.now() } };
@@ -198,7 +207,7 @@ async function toPdf(rep) {
 
 export function reportsPage({ user }) {
   const T = R(), all = perm(user, 'viewTeamStats'), preview = h('div.rp-prev');
-  const secs = SECTIONS().map(s => ({ ...s, items: s.items.filter(i => !i.all || all) }));
+  const secs = SECTIONS().map(s => ({ ...s, items: s.items.filter(i => (!i.all || all) && (!i.icat || canSeeIcat(user))) })).filter(s => s.items.length);
   const box = i => h('label.chk', {}, h('input', { type: 'checkbox', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); syncMasters(); } }), h('span', {}, T.it[i.id], i.snap || i.id === 'cLate' ? h('small.dim', {}, ' · ' + T.snapshot) : null));
   const masters = [];
   const syncMasters = () => masters.forEach(([m, s]) => { const n = s.items.filter(i => sel.has(i.id)).length; m.checked = n > 0 && n === s.items.length; m.indeterminate = n > 0 && n < s.items.length; });

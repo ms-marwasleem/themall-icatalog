@@ -1,6 +1,6 @@
 // Catalog requests ("request a viewing / call" sent from iCATALOG): server list + tiny cache. Only admin and employees with the «viewCatalog» permission see them and give each one to an employee.
 import { api } from './sync.js';
-import { mode } from './data/db.js';
+import { mode, logClient } from './data/db.js';
 import { perm } from './core/permissions.js';
 
 const LS = 'isales.inq.v1';
@@ -19,10 +19,14 @@ export async function refreshInquiries() {
 }
 /** Gives a request to an employee: he gets the client («عميل جديد») in his list and a notification. */
 export const assignInquiry = (id, uid) => api(`/inquiry/${id}/assign`, { uid }).then(async r => { await refreshInquiries(); return r; });
+/** Deletes a request (the client already created from it stays) and writes the log entry. */
+export const deleteInquiry = (user, q) => api(`/inquiry/${q.id}/delete`, {}).then(async r => { if (r.ok) logClient(user, 'inquiry.delete', q.name || q.phone, { unit: q.unit || '' }); await refreshInquiries(); return r; });
 /** Distribution mode (manual / automatic in rotation) and who is in the rotation. */
 export const saveInqSettings = st => api('/inquiries/settings', st).then(async r => { await refreshInquiries(); return r; });
 /** Red badge on the tab: new requests, only for whoever may see them. */
 export const inquiryBadge = user => user && perm(user, 'viewCatalog') ? inq.list.filter(x => x.status === 'new').length : 0;
+/** New requests nobody was given for more than a day (shown as its own alert; the «new» badge counts only the fresher ones, so the tab number is the sum). */
+export const inquiryOld = user => user && perm(user, 'viewCatalog') ? inq.list.filter(x => x.status === 'new' && Date.now() - x.created > 864e5).length : 0;
 let on = false;
 export function startInquiries(user) { if (on || !mode.server || !perm(user, 'viewCatalog')) return; on = true; refreshInquiries(); addEventListener('isales:cs', refreshInquiries); }
 export function stopInquiries() { on = false; removeEventListener('isales:cs', refreshInquiries); }
