@@ -253,7 +253,7 @@ const ThaMallDB = (() => {
             if (document.getElementById('thamall-nodata')) return;
             const o = document.createElement('div'); o.id = 'thamall-nodata';
             o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0d1b3d;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font:600 18px/1.9 Alexandria,Tahoma,sans-serif;direction:rtl';
-            o.innerHTML = '<div>لا توجد بيانات محفوظة على هذا الجهاز بعد.<br><span style="font-weight:400;font-size:15px;opacity:.85">افتح الكتالوج مرة واحدة وأنت متصل بالإنترنت ليحفظ آخر بيانات محدّثة، وبعدها يعمل دون اتصال.</span></div>';
+            o.innerHTML = '<div>لا توجد بيانات محفوظة على هذا الجهاز بعد.<br><span style="font-weight:400;font-size:15px;opacity:.85">افتح iCATALOG مرة واحدة وأنت متصل بالإنترنت ليحفظ آخر بيانات محدّثة، وبعدها يعمل دون اتصال.</span></div>';
             document.body.appendChild(o);
             const rm = () => { o.remove(); location.reload(); }; window.addEventListener('online', rm, { once: true });
         };

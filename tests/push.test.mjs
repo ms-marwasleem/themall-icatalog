@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encryptPayload, pushSend } from '../worker/push.js';
+import { encryptPayload, pushSend, cairoHour, PUSH_HOURS } from '../worker/push.js';
 
 const b64u = buf => Buffer.from(buf).toString('base64url'), unb = s => new Uint8Array(Buffer.from(s, 'base64url'));
 const cat = (...xs) => Buffer.concat(xs.map(x => Buffer.from(x)));
@@ -35,4 +35,12 @@ test('push is sent with a VAPID header signed by the server key', async () => {
   assert.equal(m[4], keys.pub); assert.equal(JSON.parse(Buffer.from(m[2], 'base64url')).aud, 'https://push.example.com');
   const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, kp.publicKey, unb(m[3]), enc.encode(m[1] + '.' + m[2])); assert.ok(ok);
   assert.equal(h['Content-Encoding'], 'aes128gcm');
+});
+
+test('reminders go out at 08:00 and 13:00 Cairo time, winter and summer', () => {
+  const at = iso => cairoHour(Date.parse(iso)), sends = iso => PUSH_HOURS.includes(at(iso));
+  // winter (UTC+2): 06:00 UTC = 08:00, 11:00 UTC = 13:00; the summer-only hours are skipped
+  assert.ok(sends('2027-01-10T06:00:00Z') && sends('2027-01-10T11:00:00Z')); assert.ok(!sends('2027-01-10T05:00:00Z') && !sends('2027-01-10T10:00:00Z'));
+  // summer (UTC+3): 05:00 UTC = 08:00, 10:00 UTC = 13:00; the winter-only hours are skipped
+  assert.ok(sends('2027-07-10T05:00:00Z') && sends('2027-07-10T10:00:00Z')); assert.ok(!sends('2027-07-10T06:00:00Z') && !sends('2027-07-10T11:00:00Z'));
 });

@@ -13,11 +13,12 @@ import { X } from './strings.js';
 import { N } from './strings2.js';
 import { dt } from './dt.js';
 import { dtable } from './table.js';
-import { periodBar, periodBad, collect, canSeeTeam, PL, bounds, DAY } from './period.js';
+import { periodBar, periodBad, collect, canSeeTeam, PL, bounds, DAY, P } from './period.js';
 import { kpiData, chartCards } from './salescharts.js';
 import { quoteStats, QS } from './audit.js';
 import { frame, emptyState } from './layout.js';
 import { perm } from '../../core/permissions.js';
+import { sourceCards, unitRequestsCard, employeeRequestsCard } from './icatstats.js';
 
 /** One layout for every dashboard page: title and period filter sit OUTSIDE, all the information (cards, charts, tables) sits INSIDE one rectangle. */
 export const dsec = (title, filter, ...body) => h('div.cpage.dsec', {}, ...frame(title, [filter || null], body));
@@ -39,7 +40,7 @@ export function perfPage(ctx) {
     bar.replaceChildren(periodBar(user, draw));
     if (periodBad()) return perf.replaceChildren(h('div.sub.dim', {}, PL().bad));
     const c = await collect(user, { fresh: false });
-    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv', {}, h('bdi', {}, k[1]), k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))), h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))));
+    perf.replaceChildren(h('div.kpis.perf-k', {}, kpiData(c).map(k => h('div.kpi', {}, h('div.kl', {}, k[0]), h('div.kv', {}, h('bdi', {}, k[1]), k[2] ? h('small.ku', {}, ' ' + k[2]) : null)))), h('div.perf-c', {}, ...chartCards(c, !canSeeTeam(user))), employeeRequestsCard(user, () => bounds(P), canSeeTeam(user) ? P.emp : user.id));
   };
   draw(); drawTeam(); if (!store.loaded) refresh();
   const off = onClients(() => { if (!document.contains(team)) return off?.(); drawTeam(); });
@@ -49,7 +50,7 @@ export function perfPage(ctx) {
 let mode = 'floors', selFloor = '', selPhase = '';
 onTabReset(() => { mode = 'floors'; selFloor = ''; selPhase = ''; });
 /** Second inner tab: units sold / reserved / available. Nested tabs: by floors | by launch phases; under each one tab per floor / phase defined in the dashboard data. */
-export function unitsStatsPage({ redraw }) {
+export function unitsStatsPage({ user, redraw }) {
   const D = dt(), T = t(), S = N().ustat, PH = X().ph, en = getLang() === 'en', cur = currencyWord(db.project.currency, en ? 'en' : 'ar');
   const floors = db.project.floors || [], phs = [...db.project.phases.filter(p => p.open), ...db.project.phases.filter(p => !p.open)];
   const all = Object.values(db.units), freeN = all.filter(u => !u.phase).length;
@@ -63,7 +64,7 @@ export function unitsStatsPage({ redraw }) {
   const tabs = h('div.chips.chipbar', { role: 'tablist' }, ...items.map(i => h('button.pill.sm' + (id === i.id ? '.on' : ''), { role: 'tab', 'aria-selected': String(id === i.id), onclick: () => set(i.id) }, i.name, i.note ? h('small', {}, ' · ' + i.note) : null)));
   const empty = !items.length ? (mode === 'phases' ? emptyState(PH.none, 'phases') : h('div.empty', {}, S.noFloors)) : null;
   // whole project on top (no «all» tab below), then by floors | by phases with one tab per floor / phase
-  return h('div.cpage.dsec', {}, h('div.card2.dbox', {}, stats(all)), modes, empty ? h('div.ibox', {}, empty) : h('div.ibox', {}, tabs, h('div.ftabbody', {}, stats(all.filter(cur_.pick)))));
+  return h('div.cpage.dsec', {}, h('div.card2.dbox', {}, stats(all)), unitRequestsCard(user), modes, empty ? h('div.ibox', {}, empty) : h('div.ibox', {}, tabs, h('div.ftabbody', {}, stats(all.filter(cur_.pick)))));
 }
 
 /** Third inner tab: quote statistics (sent, opened, open rate, … from the shared quotes, then which units / floors / activities were quoted most). */
@@ -107,7 +108,7 @@ export function clientsStatsPage({ user, go }) {
     const lateCard = h('div.card2', {}, h('h4', {}, `${Q.late} (${late.length})`), late.length ? late.slice(0, 6).map(c => h('div.rec', {}, h('b', {}, c.name || c.phone || '—'), h('span', {}, C.st[c.status] + (wide ? ' · ' + nm(c.uid) : '')), h('em', {}, fmtDate(c.follow)))) : h('div.sub.dim', {}, Q.noLate),
       late.length ? h('button.pill.sm', { onclick: () => go('clients') }, Q.openCrm + ' ›') : null);
     root.replaceChildren(...frame(N().tab.sclients, [filter], [h('div.kpis', {}, kpi(T.all, f.all), kpi(T.lead, f.lead, pct(f.lead, f.all)), kpi(T.opp, f.opp, pct(f.opp, f.all)), kpi(T.sold, f.sold, pct(f.sold, f.all)), kpi(T.lost, f.lost, pct(f.lost, f.all)), kpi(T.rateQuote, pct(f.sold, f.opp)), kpi(Q.late, late.length)),
-      h('div.sgrid', {}, stages, steps, split, h('div.card2', {}, h('h4', {}, Q.temp), pie(temps, { empty: S.empty }))), lateCard]));
+      h('div.sgrid', {}, stages, steps, split, h('div.card2', {}, h('h4', {}, Q.temp), pie(temps, { empty: S.empty })), ...sourceCards(list)), lateCard]));
   };
   draw(); if (!store.loaded) refresh();
   const off = onClients(() => { if (!document.contains(root)) return off?.(); draw(); });

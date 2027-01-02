@@ -3,15 +3,13 @@ import { frame, tipBox } from './layout.js';
 import { actionMenu, rowActions, trashBtn, floatMenu } from './actionmenu.js';
 import { icon } from '../icons.js';
 import { perm } from '../../core/permissions.js';
-import { db, isAdmin, userById, logClient, saveQuoteTpl, saveWaTemplates } from '../../data/db.js';
+import { db, isAdmin, userById, logClient } from '../../data/db.js';
 import { openQuote } from './quoteview.js';
-import { DEFAULT_QUOTE } from '../../core/templates.js';
 import { getLang, t } from '../../i18n.js';
 import { fmtDate, toInputDate, fromInputDate } from '../../core/date.js';
 import { dt, errMsg } from './dt.js';
 import { listShares } from '../../sync.js';
 import { X } from './strings.js';
-import { N } from './strings2.js';
 import { dtable, penCell } from './table.js';
 import { choiceEd } from './editpop.js';
 import { norm } from '../../core/text.js';
@@ -28,7 +26,8 @@ import { taskDlg } from './tasks.js';
 import { waList } from '../../core/templates.js';
 import { onTabReset, takeWantedClient } from './dashnav.js';
 import { alertName, alertDot } from './alerts.js';
-import { unitChips, stColor } from './unitchips.js';
+import { unitChips, unitChip } from './unitchips.js';
+import { ORG as ORGf } from './icatstats.js';
 import { clientToUnit } from './unitflow.js';
 import { withCount } from '../../core/format.js';
 import { importRows, LOST, temperature, TEMPS, TEMP_COLOR, store, onClients, refresh, loadOlder, searchServer, addClient, editClient, mergeClient, followClient, unfollowClient, transferClient, deleteClient, markSeen, clientEvents, serverMode, isOverdue, movedToMe, overdueFor, STATUSES, STATUS_COLOR } from '../../clients.js';
@@ -44,15 +43,16 @@ const FU_CH = ['call', 'wa', 'mail', 'meet'], FU_ICON = { call: 'phone', wa: 'wh
 onTabReset(() => { fView = 'list'; fTag = ''; fTemp = ''; fTab = 'list'; fStatus = ''; fKind = ''; fEmp = ''; fOverdue = false; fUnit = ''; });
 const stName = k => ({ available: 'available', reserved: 'reserved', sold: 'sold' }[k] ? t().fst[k] : k || '—');
 const sourceName = id => { const s = (db.project.clientSources || []).find(x => x.id === id); return s ? (s[getLang() === 'en' ? 'en' : 'ar'] || s.ar) : ''; };
-const ORG = getLang() === 'en' ? { col: 'Registered from', v: { catalog: 'From iCATALOG', isales: 'Entered by the employee from iSALES', direct: 'Added directly', import: 'Imported from an Excel file' } }
-  : { col: 'اتسجل من', v: { catalog: 'من iCATALOG', isales: 'سجله الموظف من iSALES', direct: 'أُضيف مباشرة', import: 'استُورد من ملف إكسل' } };
+const ORG = ORGf();
 const allAllowed = u => perm(u, 'viewClients');
 
 /** Clients: follow-up table for the employee (his own clients; managers and the admin see everyone's; a rep may be allowed to see others'). */
 const STAGE_KEYS = STATUSES.filter(k => k !== 'new' && k !== 'notint');
 /** محتملون = لم يصلهم عرض سعر بعد؛ فعليون (فرص بيع) = وصل إلى عرض سعر أو ما بعده. */
 const LEAD = ['new', 'interested'], OPP = ['quoted', 'viewing', 'negotiating', 'reserved', 'sold'];
-export function clientsPage({ user }) {
+/** Opens ONE client's record pop-up over whatever page is showing (e.g. from a catalog request); closing it leaves the page exactly as it was. */
+export function openClientCard(user, id) { const p = clientsPage({ user, only: id }); p.hidden = true; document.body.append(p); return p; }
+export function clientsPage({ user, only }) {
   const D = dt(), C = X().cl, R = X().cr, S = X().qt, en = getLang() === 'en', root = h('div.cpage', {}, h('div.sub.dim', {}, C.load));
   const manager = isAdmin(user) || user.role === 'manager', all = perm(user, 'viewClients');
   const canEdit = () => true, nm = id => userById(id)?.name || '—';
@@ -88,7 +88,7 @@ export function clientsPage({ user }) {
     const id = c0.id, cur = () => store.list.find(x => x.id === id), side = h('div.ccard', {}, h('div.sub.dim', {}, C.load));
     const form = dtable({ cols: cols.map(x => x.key === 'act' ? { ...x, render: c => actsOf(c, true) } : x), rows: () => [cur()].filter(Boolean), onEdit, filters: false }), pills = c => [h('span.pill.sm', { style: { '--sc': STATUS_COLOR[c.status] } }, C.st[c.status]), h('span.pill.sm', {}, ORG.v[c.origin] || ORG.v.isales)];
     const title = h('h3', {}, cur()?.name || cur()?.phone || ''), head = h('div.cdlg-head', {}, title, h('div.cc-head', {}, ...pills(cur() || c0)));
-    const closeCard = modal([h('div.cdlg', {}, head, h('div.cdlg-body', {}, h('div.cdlg-form', {}, form), side))], () => { dlgRefresh = null; });
+    const closeCard = modal([h('div.cdlg', {}, head, h('div.cdlg-body', {}, h('div.cdlg-form', {}, form), side))], () => { dlgRefresh = null; if (only) root.remove(); });
     const paintSide = async () => { const c = cur(); if (!c) return; const r = await loadHistory(c); if (!r.events) { side.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
       const items = history(r);
       side.replaceChildren(
@@ -97,14 +97,18 @@ export function clientsPage({ user }) {
     dlgRefresh = () => { const c = cur(); if (!c) { closeCard(); return; } if (h0.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; form.refresh(); title.textContent = c.name || c.phone || ''; head.lastChild.replaceChildren(...pills(c)); paintSide(); };
     const h0 = head.parentNode; paintSide();
   };
-  /** "Employee" column: one name, or "more than one employee" with an arrow that opens, under the row, every employee with the dates of what he did. */
+  /** "Employee" column: the CURRENT employee on top; under him «previous employees» (newest first) that opens the list. Tapping any name opens that employee's dated actions on the client as a pop-up. */
   const openStaff = new Set();
-  const staffCell = c => { const ids = c.staff || [];
-    if (ids.length <= 1) return ids.length ? h('span', {}, nm(ids[0])) : h('span.dim.dempty', {}, C.emptyStaff);
-    const on = openStaff.has(c.id), box = h('div.stf-list', {});
-    if (on) loadHistory(c).then(r => { if (!r.events || !box.isConnected) return; const by = new Map(); for (const i of history(r)) { if (!i.by) continue; (by.get(i.by) || by.set(i.by, []).get(i.by)).push(i); }
-      box.replaceChildren(...[...by].map(([name, list]) => h('div.stf', {}, h('b', {}, name + ' · ' + C.stfN(list.length)), ...list.map(i => h('small', {}, h('bdi', {}, fmtDate(i.at, true)), ' — ' + i.text))))); });
-    return h('div.stf-cell', {}, h('button.stf-btn' + (on ? '.on' : ''), { type: 'button', 'aria-expanded': String(on), onclick: () => { on ? openStaff.delete(c.id) : openStaff.add(c.id); draw(); } }, C.moreStaff, h('i', {}, '▾')), on ? box : null); };
+  const staffPop = (c, id) => { const name = nm(id), body = h('div.stf-pop', {}, h('div.sub.dim', {}, C.load));
+    modal([h('h3', {}, name), body]);
+    loadHistory(c).then(r => { if (!body.isConnected) return; if (!r.events) { body.replaceChildren(h('div.sub.dim', {}, C.fail)); return; }
+      const list = history(r).filter(i => i.by === name).reverse();
+      body.replaceChildren(h('div.sub.dim', {}, C.stfN(list.length)), ...(list.length ? list.map(i => h('div.stf', {}, h('small', {}, h('bdi', {}, fmtDate(i.at, true))), h('b', {}, i.text))) : [h('div.sub.dim', {}, D.none)])); }); };
+  const staffCell = c => { const ids = c.staff || [], cur = c.uid && ids.includes(c.uid) ? c.uid : ids[ids.length - 1];
+    if (!cur) return h('span.dim.dempty', {}, C.emptyStaff);
+    const prev = ids.filter(x => x !== cur).reverse(), on = openStaff.has(c.id), who = id => h('button.stf-name', { type: 'button', onclick: () => staffPop(c, id) }, nm(id)), box = h('div.stf-list', {}, ...prev.map(who));
+    if (on) loadHistory(c).then(r => { if (!r.events || !box.isConnected) return; const last = new Map(); for (const i of history(r)) if (i.by) last.set(i.by, i.at); box.replaceChildren(...[...prev].sort((a, b) => (last.get(nm(b)) || 0) - (last.get(nm(a)) || 0)).map(who)); });
+    return h('div.stf-cell', {}, who(cur), prev.length ? h('button.stf-btn' + (on ? '.on' : ''), { type: 'button', 'aria-expanded': String(on), onclick: () => { on ? openStaff.delete(c.id) : openStaff.add(c.id); draw(); } }, C.prevStaff, h('i', {}, '▾')) : null, prev.length && on ? box : null); };
   const sourcesDlg = () => { let list = (db.project.clientSources || []).map(s => ({ ...s }));
     const box = h('div.srcs'), paint = () => box.replaceChildren(...list.map((s, i) => h('div.srow', {}, h('input.numin.sm', { value: s.ar, placeholder: C.source + ' (ar)', onchange: e => { s.ar = e.target.value; } }), h('input.numin.sm', { value: s.en, dir: 'ltr', placeholder: 'English', onchange: e => { s.en = e.target.value; } }), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 's' + Math.random().toString(36).slice(2, 7), ar: '', en: '' }); paint(); } }, '+ ' + C.srcAdd)); paint();
     formDlg(C.sources, [{ key: 'x', type: 'info', label: '', value: box }], () => { import('../../data/db.js').then(m => { const r = m.saveClientSources(user, list); r.err ? toast(errMsg(r.err), true) : toast(C.saved); }); }, { okLabel: D.save, note: C.srcIntro }); };
@@ -138,19 +142,12 @@ export function clientsPage({ user }) {
     formDlg(R.wa, [{ key: 'a', type: 'info', label: R.waPick, value: sel }, { key: 'b', type: 'info', label: R.waPreview, value: ta }], () => { const txt = ta.value.trim(); if (!txt) return D.errors.nameEmpty; window.open(whatsappUrl(c.phone, txt), '_blank', 'noopener'); markContact(c, 'wa');
       write_wa(c, list.find(x => x.id === sel.value)?.name || ''); }, { okLabel: R.waSend, noFocus: true }); };
   const write_wa = (c, name) => { import('../../sync.js').then(m => m.api(`/client/${c.id}/wa`, { name })).then(() => { logClient(user, 'client.wa', c.name || c.phone, { tpl: name }); refresh(); }); };
-  const tplDlg = () => { let list = (db.project.waTemplates || []).map(x => ({ ...x }));
-    /* 1) the message sent together with the quote (WhatsApp + e-mail), always first and not deletable; the follow-ups come after it in the order of the client's journey */
-    const Tq = N().tp, qt = {}, qbox = h('div.qtpl', {}, h('h4.qtitle', {}, '1 · ' + R.quoteStep), h('div.sub.dim.lines', {}, ...Tq.quoteVars.map(l => h('div', {}, l))),
-      ...['wa', 'mail'].map(k => h('div.qk', {}, h('b', {}, k === 'wa' ? Tq.quoteWa : Tq.quoteMail), ...['ar', 'en'].map(l => h('label.f', {}, h('span', {}, Tq.lang[l]), (qt[k + l] = h('textarea.numin.ta', { rows: 5, dir: l === 'ar' ? 'rtl' : 'ltr', placeholder: DEFAULT_QUOTE[l] }, db.project.quoteTpl?.[k]?.[l] || '')))))),
-      h('h4.qtitle', {}, R.followStep)); const box = h('div.srcs.tpls'), paint = () => box.replaceChildren(...list.map((x, i) => h('div.trow2', {}, h('input.numin.sm', { value: x.name, placeholder: R.waName, onchange: e => { x.name = e.target.value; } }), h('textarea.numin.ta', { placeholder: R.waText, onchange: e => { x.text = e.target.value; } }, x.text), h('button.pill.sm.danger', { onclick: async () => { if (!await askDelete(list[i].name || list[i].ar)) return; list.splice(i, 1); paint(); } }, D.delete))), h('button.pill.sm', { onclick: () => { list.push({ id: 'w' + Math.random().toString(36).slice(2, 7), name: '', text: '' }); paint(); } }, '+ ' + R.waAdd)); paint();
-    formDlg(R.waEdit, [{ key: 'q', type: 'info', label: '', value: qbox }, { key: 'x', type: 'info', label: '', value: box }], () => { for (const k of ['wa', 'mail']) { const r = saveQuoteTpl(user, k, { ar: qt[k + 'ar'].value, en: qt[k + 'en'].value }); if (r.err) return errMsg(r.err); } const r = saveWaTemplates(user, list); if (r.err) return errMsg(r.err); toast(C.saved); }, { okLabel: D.save, note: R.waVars }); };
   /** Import clients from an Excel / CSV file: pick the file, match its columns, the server merges duplicates by number / e-mail. */
   const stageKey = v => { const x = norm(String(v ?? '')); if (!x) return ''; const hit = STAGE_KEYS.find(k => norm(C.st[k]) === x || norm(({ interested: 'contacted', quoted: 'quote', viewing: 'viewing', negotiating: 'negotiation', reserved: 'reserved', sold: 'contract' })[k]) === x || norm(k) === x); return hit || (/تواصل|contact/.test(x) ? 'interested' : /عرض|quote/.test(x) ? 'quoted' : /معاين|view/.test(x) ? 'viewing' : /تفاوض|negoti/.test(x) ? 'negotiating' : /حجز|reserv/.test(x) ? 'reserved' : /تعاقد|عقد|sold|contract/.test(x) ? 'sold' : ''); };
   const importDlg = () => importDialog({ user, stageKeys: STAGE_KEYS, stageName: k => C.st[k], stageKey, onDone: () => { CS.range = 'all'; draw(); } });
 
   /** Linked units: READ-ONLY. The unit the client reserved / bought, with a small tag (حجز / بيع) taken from the unit's own status; it is set only through the reserve / sell flows. */
-  const unitCell = c => { const u = c.unit && db.units[c.unit]; if (!u) return h('span.dim.dempty', {}, C.noUnit); const tag = u.status === 'sold' ? C.tagSold : u.status === 'reserved' ? C.tagRes : '';
-    return h('span.uchip.lk', { style: { '--sc': stColor(u.status) } }, c.unit, tag ? h('small.utag', {}, tag) : null); };
+  const unitCell = c => c.unit && db.units[c.unit] ? unitChip(c.unit) : h('span.dim.dempty', {}, C.noUnit);
   /** Follow-up log: choose the type, optional note, confirm. The toast offers an undo of the entry just added. */
   const logFollow = async (c, ch, text = '') => { const r = await followClient(user, c, ch, text); if (r.err) { toast(errMsg(r.err), true); return; }
     toast(C.fuDone, false, r.at ? { label: D.undo, fn: () => unfollowClient(user, c, r.at, ch).then(draw) } : undefined); draw(); };
@@ -182,7 +179,7 @@ export function clientsPage({ user }) {
     { key: 'unit', label: C.unit, type: 'node', sort: c => c.unit, ftext: c => c.unit || '', render: unitCell, w: '11rem' },
     { key: 'staff', label: C.staffCol, type: 'node', sort: c => (c.staff || []).length, ftext: c => (c.staff || []).map(nm).join(' '), fopts: () => [...new Set(store.list.flatMap(c => c.staff || []))].map(id => ({ value: nm(id), label: nm(id) })), fmatch: (c, f) => (c.staff || []).map(nm).includes(f), w: '14rem', render: staffCell },
     { key: 'offers', label: C.offers, type: 'ro', w: '9rem' },
-    { key: 'sent', label: C.sentUnits, type: 'node', sort: c => c.units_n, ftext: c => unitList(c).join(' '), w: '20rem', render: c => unitChips(unitList(c), k => h('span.uchip', { style: { '--sc': stColor(db.units[k]?.status) } }, k + ' · ' + stName(db.units[k]?.status)), undefined, C.emptyUnits) },
+    { key: 'sent', label: C.sentUnits, type: 'node', sort: c => c.units_n, ftext: c => unitList(c).join(' '), w: '20rem', render: c => unitChips(unitList(c), unitChip, undefined, C.emptyUnits) },
     { key: 'gap', label: C.open, type: 'ro', get: c => c.gap == null ? '' : dur(c.gap), empty: C.emptyGap, sort: c => c.gap ?? 1e15, w: '9rem' },
     { key: 'calls', label: C.calls, type: 'node', sort: c => c.calls, ftext: c => String(c.calls), w: '16rem', render: fuCell },
     { key: 'tags', label: R.tags, type: 'node', sort: c => (c.tags || []).join(' '), ftext: c => (c.tags || []).join(' '), fopts: () => allTags().map(t => ({ value: t, label: t })), fmatch: (c, f) => (c.tags || []).includes(f), render: tagsCell, w: '16rem' },
@@ -218,7 +215,7 @@ export function clientsPage({ user }) {
       allTags().length ? h('select.dsel.sm', { onchange: e => { fTag = e.target.value; draw(); } }, h('option', { value: '' }, R.tagsAll), allTags().map(t => h('option', { value: t, selected: t === fTag }, t))) : null,
       all ? h('select.dsel.sm', { onchange: e => { fEmp = e.target.value; draw(); } }, h('option', { value: '' }, S.all), [...new Set(mine.flatMap(c => c.senders || []))].map(id => h('option', { value: id, selected: id === fEmp }, nm(id)))) : null);
     const bar = h('div.dt-bar.cbar', {}, h('div.vtoggle', {}, h('button.pill.sm' + (fView === 'list' ? '.on' : ''), { onclick: () => { fView = 'list'; fStatus = fKind = fTemp = fTag = fEmp = ''; draw(); } }, R.viewList), h('button.pill.sm' + (fView === 'board' ? '.on' : ''), { onclick: () => { fView = 'board'; draw(); } }, R.viewBoard)), h('div.acts', {}, store.more ? h('button.btn.sm', { onclick: async e => { e.target.disabled = true; await loadOlder(); CS.range = 'all'; draw(); } }, C.loadOlder) : null));
-    const menu = actionMenu(C.actions, [perm(user, 'exportData') && { label: C.export, onclick: () => exportXlsx(visible()) }, perm(user, 'importClients') && { label: R.import, onclick: importDlg }, isAdmin(user) && { label: R.waEdit, onclick: tplDlg }, isAdmin(user) && { label: C.srcEdit, onclick: sourcesDlg }, isAdmin(user) && { label: C.rules, onclick: rulesDlg }]), addB = h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add);
+    const menu = actionMenu(C.actions, [perm(user, 'exportData') && { label: C.export, onclick: () => exportXlsx(visible()) }, perm(user, 'importClients') && { label: R.import, onclick: importDlg }, isAdmin(user) && { label: C.srcEdit, onclick: sourcesDlg }, isAdmin(user) && { label: C.rules, onclick: rulesDlg }]), addB = h('button.btn.primary.sm', { onclick: addDlg }, '+ ' + C.add);
     const alerts = h('div.calerts', {}, ...[moved.length ? h('div.card2.alert', {}, h('b', {}, alertName('moved')), alertDot('moved', user), h('span', {}, moved.map(c => c.name || c.phone).join('، ')), h('button.pill.sm', { onclick: () => Promise.all(moved.map(markSeen)) }, D.ok)) : null,
       late.length ? h('button.pill.sm.odue' + (fOverdue ? '.on' : ''), { 'aria-pressed': String(fOverdue), onclick: () => { fOverdue = !fOverdue; fTab = 'list'; if (fOverdue) { fStatus = ''; fEmp = ''; fUnit = ''; CS.range = 'all'; } draw(); } }, alertName('overdue'), alertDot('overdue', user)) : null].filter(Boolean));
     const rows = visible(), uin = h('input.numin.dt-s', { type: 'search', dir: 'ltr', placeholder: C.unitSearch, value: fUnit, onchange: e => { fUnit = e.target.value.trim(); draw(); } }), ucard = fUnit ? unitCard(fUnit) : null;
@@ -238,7 +235,7 @@ export function clientsPage({ user }) {
     const card = c => { const d = h('div.kcard', { draggable: canEdit(c) ? 'true' : 'false', ondragstart: e => { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; d.classList.add('drag'); }, ondragend: () => d.classList.remove('drag') },
         h('div.krow', {}, h('b', {}, c.name || c.phone), tempPill(c)),
         c.phone || c.follow ? h('div.krow.sub2', {}, c.phone ? h('small', { dir: 'ltr' }, c.phone) : h('span'), c.follow ? h('span.kfollow', {}, fmtDate(c.follow)) : null) : null,
-        h('div.kmeta', {}, c.unit ? h('span.uchip.sm', { style: { '--sc': stColor(db.units[c.unit]?.status) } }, c.unit) : null, c.status === 'notint' && c.lost ? h('span.tag', {}, R.lost[c.lost] || '') : null, ...(c.tags || []).map(t => h('span.tag', {}, t))),
+        h('div.kmeta', {}, c.unit ? unitChip(c.unit, { sm: true }) : null, c.status === 'notint' && c.lost ? h('span.tag', {}, R.lost[c.lost] || '') : null, ...(c.tags || []).map(t => h('span.tag', {}, t))),
         canEdit(c) ? h('select.dsel.sm.kmove', { 'aria-label': R.moveTo, onchange: e => changeStatus(c, e.target.value) }, STATUSES.map(k => h('option', { value: k, selected: k === c.status }, C.st[k]))) : null,
         h('div.acts', {}, c.phone ? h('a.pill.sm', { href: 'tel:' + c.phone }, C.call) : null, h('button.pill.sm', { onclick: () => clientCard(c) }, C.timeline))); return d; };
     const cols = STATUSES.map(k => { const list = rows.filter(c => c.status === k), col = h('div.kcol', { style: { '--sc': STATUS_COLOR[k] }, ondragover: e => { e.preventDefault(); col.classList.add('over'); }, ondragleave: e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); },
@@ -266,9 +263,9 @@ export function clientsPage({ user }) {
   listShares().then(r => { if (r.shares) { sharesCache = r.shares; try { localStorage.setItem('isales.shares.v1', JSON.stringify(r.shares)); } catch { /* full */ } if (fUnit && store.loaded) draw(); } });
   const off = onClients(() => { if (!document.contains(root)) return off(); const a = document.activeElement; if (root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; draw(); });
   // opened from a catalog request: show that client's record as soon as the list has him
-  let shownWanted = false; const wantId = takeWantedClient(), showWanted = () => { if (shownWanted) return true; const c = wantId && store.list.find(x => x.id === wantId); if (c) { shownWanted = true; clientCard(c); } return !!c; };
+  let shownWanted = false; const wantId = only || takeWantedClient(), showWanted = () => { if (shownWanted) return true; const c = wantId && store.list.find(x => x.id === wantId); if (c) { shownWanted = true; clientCard(c); } return !!c; };
   if (store.loaded) draw();
   if (wantId && !showWanted()) searchServer(wantId).catch(() => 0);
-  refresh().then(() => { if (!store.loaded) draw(); if (wantId) showWanted(); });
+  refresh().then(() => { if (!store.loaded) draw(); if (wantId && !showWanted() && only) setTimeout(() => { if (!shownWanted) root.remove(); }, 8000); });
   return root;
 }

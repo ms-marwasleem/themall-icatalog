@@ -68,8 +68,12 @@ export async function pushApi(req, env, actor, path, ws) {
   if (path === 'push/test') { const n = await notifyUids(env, ws, [actor.id], { title: 'iSALES', body: 'الإشعارات تعمل على هذا الجهاز ✓', tab: 'clients', tag: 'test' }); return json({ ok: true, sent: n }); }
   return json({ err: 'notFound' }, 404);
 }
-/** Hourly: one notification for each NEW overdue follow-up / task of a subscribed employee (never the same item twice), a daily summary at `summaryHour` (UTC), and the app-icon badge number. */
-export async function pushCron(env, hourUtc, summaryHour = 6) {
+/** Hour of the day (0-23) in Cairo for a timestamp; follows Egypt's daylight saving time by itself (UTC+2 in winter, UTC+3 in summer). */
+export const cairoHour = ts => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date(ts));
+/** The hours (Cairo time) at which overdue reminders are sent; the cron runs at every UTC hour that can be one of them (winter and summer) and the rest are skipped by cairoHour. */
+export const PUSH_HOURS = [8, 13];
+/** Twice a day (08:00 and 13:00 Cairo): one notification for each NEW overdue follow-up / task of a subscribed employee (never the same item twice), a daily summary at `summaryHour` (Cairo), and the app-icon badge number. */
+export async function pushCron(env, hourCairo, summaryHour = 8) {
   const { results: subs } = await env.DB.prepare("SELECT DISTINCT uid FROM push_subs WHERE ws = 'r'").all(); if (!subs.length) return;
   const uids = subs.map(s => s.uid), inList = uids.map(() => '?').join(','), now = Date.now();
   const fu = (await env.DB.prepare(`SELECT id, uid, name, phone, follow FROM clients WHERE ws = 'r' AND follow IS NOT NULL AND follow < ? AND status NOT IN ('sold','notint') AND uid IN (${inList})`).bind(now, ...uids).all()).results;
@@ -87,7 +91,7 @@ export async function pushCron(env, hourUtc, summaryHour = 6) {
       else await notifyUids(env, 'r', [uid], { title: 'iSALES', body: `${fresh.length} عناصر متأخرة جديدة تحتاج إلى متابعتك`, tab: 'clients', tag: 'overdue', badge });
       await mark(fresh);
     }
-    if (hourUtc === summaryHour && badge > 0 && !sent.has('sum:' + day)) {
+    if (hourCairo === summaryHour && badge > 0 && !sent.has('sum:' + day)) {
       await notifyUids(env, 'r', [uid], { title: 'iSALES', body: `ملخص اليوم: ${f.length} متابعة متأخرة، ${t.length} مهمة متأخرة${movedN.get(uid) ? `، ${movedN.get(uid)} عميل منقول إليك` : ''}`, tab: f.length ? 'clients' : 'tasks', tag: 'summary', badge });
       await mark([{ k: 'sum:' + day }]);
     }

@@ -446,7 +446,7 @@
             <!-- Direct install button (Chrome/Edge desktop & Android) -->
             <button id="directInstallButton" style="display:none; width:100%; max-width:240px; padding:14px 24px; border-radius:4px; font-size:1rem; font-weight:400; border:none; cursor:pointer; letter-spacing:0; background:var(--gold-gradient); color:#000; align-items:center; justify-content:center; gap:10px; margin-bottom:20px; font-family:'IBM Plex Sans Arabic',sans-serif;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                حمل الكتالوج
+                حمل iCATALOG
             </button>
 
             <!-- Instruction card (iOS, Safari, Firefox) -->
@@ -524,7 +524,7 @@
                 if (card) card.style.display = 'block';
                 if (btn) btn.style.display  = 'none';
                 
-                if (title) title.textContent  = 'لتحميل الكتالوج';
+                if (title) title.textContent  = 'لتحميل iCATALOG';
                 if (steps) {
                     steps.innerHTML =
                         '<li>اضغط زر مشاركة من اعدادات المتصفح . ثم اختر إضافة الى الشاشة الرئيسية</li>' +
@@ -537,10 +537,10 @@
             if (p.isSafari || p.isFirefox) {
                 if (card) card.style.display = 'block';
                 if (btn) btn.style.display  = 'none';
-                if (title) title.textContent  = 'لتحميل الكتالوج';
+                if (title) title.textContent  = 'لتحميل iCATALOG';
                 if (steps) {
                     steps.innerHTML =
-                        '<li>للحصول على أفضل تجربة وتثبيت الكتالوج كتطبيق</li>' +
+                        '<li>للحصول على أفضل تجربة وتثبيت iCATALOG كتطبيق</li>' +
                         '<li>يرجى استخدام متصفح <span>Google Chrome</span> أو <span>Microsoft Edge</span></li>';
                 }
                 return;
@@ -552,7 +552,7 @@
                     if (card) card.style.display = 'block';
                     if (btn) btn.style.display  = 'none';
                     if (title) {
-                        title.textContent = 'الكتالوج محمل بالفعل';
+                        title.textContent = 'iCATALOG محمل بالفعل';
                         title.style.textAlign = 'center';
                         title.style.color = 'var(--gold)';
                     }
@@ -561,7 +561,7 @@
                         steps.innerHTML = 
                             '<li style="list-style:none; padding:0; font-weight:400; color:var(--white); font-size:1.1rem; margin-top:10px;">برجاء فتحه من التطبيقات</li>' +
                             '<li style="list-style:none; padding:0; margin-top:20px; opacity:0.5;">(iCatalog)</li>' +
-                            '<li style="list-style:none; padding:0; margin-top:30px;"><a href="#" onclick="resetPWAInstall(event)" style="color:var(--gold); text-decoration:underline; font-size:0.85rem; font-family:\'IBM Plex Sans Arabic\',sans-serif;">حمل الكتالوج</a></li>';
+                            '<li style="list-style:none; padding:0; margin-top:30px;"><a href="#" onclick="resetPWAInstall(event)" style="color:var(--gold); text-decoration:underline; font-size:0.85rem; font-family:\'IBM Plex Sans Arabic\',sans-serif;">حمل iCATALOG</a></li>';
                     }
                 } else {
                     if (card) card.style.display  = 'none';

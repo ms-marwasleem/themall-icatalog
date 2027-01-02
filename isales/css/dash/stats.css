@@ -169,9 +169,6 @@
     min-width:0;
   }
 }
-.kmeta .uchip {
-  color:var(--text);
-}
 .ovw {
   display:flex;
   flex-direction:column;

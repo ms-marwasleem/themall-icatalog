@@ -157,7 +157,9 @@
   padding:.2rem .8rem;
   border-radius:1rem;
   border:1px solid var(--sc);
-  color:var(--sc);
+  background:var(--navy);
+  color:var(--white);
+  white-space:nowrap;
   font-size:var(--d-s);
   white-space:nowrap;
 }
@@ -250,9 +252,6 @@
   border-radius:1rem;
   font-size:var(--d-s);
 }
-.uchips .uchip {
-  color:var(--text);
-}
 .cpage>.sech {
   margin:0;
 }
@@ -302,9 +301,6 @@
 }
 .uextra[hidden] {
   display:none;
-}
-.uextra .uchip {
-  color:var(--text);
 }
 
 /* Clients table: next follow-up (plain date, invisible picker over it, small red "overdue" drop-down) and the follow-ups log cell */

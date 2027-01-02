@@ -560,15 +560,50 @@ input.dc {
   color:var(--gold);
   min-height:1.4em;
 }
+.salepays {
+  display:grid;
+  gap:.3rem;
+  margin-top:var(--sp-1,.5rem);
+}
+.saledlg {
+  width:min(52rem,94vw);
+  max-height:88vh;
+  overflow:auto;
+}
+.saledet {
+  display:grid;
+  gap:var(--sp-2,.8rem);
+}
+.saledet-sec {
+  display:grid;
+  gap:.5rem;
+  padding:var(--sp-2,.8rem);
+  border:1px solid var(--line);
+  border-radius:var(--r-m,.8rem);
+}
+.saledet-sec.editing {
+  border-color:var(--gold);
+}
+.saledet-h {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.8rem;
+}
+.saledet-row {
+  display:flex;
+  justify-content:space-between;
+  gap:1rem;
+  align-items:flex-start;
+}
+.saledet-row b {
+  text-align:end;
+}
 .salecell {
   display:flex;
   align-items:center;
   gap:.8rem;
   flex-wrap:wrap;
-}
-.uchip.lk .utag {
-  margin-inline-start:.5rem;
-  opacity:.85;
 }
 .tapedit {
   cursor:pointer;
@@ -669,4 +704,30 @@ input.dc {
   gap:.4rem;
   max-height:28vh;
   overflow:auto;
+}
+.stf-name {
+  background:transparent;
+  border:0;
+  padding:0;
+  color:inherit;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+  text-align:start;
+}
+.stf-name:hover {
+  color:var(--gold);
+}
+.stf-cell {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.3rem;
+}
+.stf-pop {
+  display:grid;
+  gap:.7rem;
+  max-height:60vh;
+  overflow:auto;
+  min-width:min(28rem,80vw);
 }

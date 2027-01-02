@@ -4,7 +4,7 @@
 
 import { effPerms } from './perms.js';
 import { usersErr, titlesErr } from './hierarchy.js';
-import { pushApi, pushCron, notifyUids } from './push.js';
+import { pushApi, pushCron, notifyUids, cairoHour, PUSH_HOURS } from './push.js';
 
 const enc = new TextEncoder();
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...h } });
@@ -395,7 +395,7 @@ async function clientCount(env, ws, hide) {
   return (await env.DB.prepare(`SELECT COUNT(*) n FROM clients WHERE ws = ?${hid ? ` AND uid NOT IN (${hid})` : ''}`).bind(ws).first())?.n || 0;
 }
 /** Follow-up counts per channel and the date of the last one, from the client's history (old «call» entries count as calls). */
-function fuStats(events) { const fu = { call: 0, wa: 0, mail: 0, meet: 0 }; let last = 0; for (const e of lj(events)) { if (e.t === 'call') { fu.call++; last = Math.max(last, e.at); } else if (e.t === 'fu' && fu[e.ch] != null) { fu[e.ch]++; last = Math.max(last, e.at); } } return { fu, last_fu: last || null }; }
+function fuStats(events) { const fu = { call: 0, wa: 0, mail: 0, meet: 0 }; let last = 0, first = 0; for (const e of lj(events)) { if (e.t === 'call') { fu.call++; last = Math.max(last, e.at); first = first ? Math.min(first, e.at) : e.at; } else if (e.t === 'fu' && fu[e.ch] != null) { fu[e.ch]++; last = Math.max(last, e.at); first = first ? Math.min(first, e.at) : e.at; } } return { fu, last_fu: last || null, first_fu: first || null }; }
 /** Unit statuses changed in a saved doc: clients linked to those units follow (reserved -> reserved, sold -> sold). */
 async function syncClientsWithUnits(env, oldDoc, newDoc, ws) {
   for (const [code, u] of Object.entries(newDoc.units || {})) {
@@ -434,7 +434,7 @@ async function inquiryCreate(req, env) {
   await bumpCs(env, ws);
   const doc = live?.doc || { users: [] }; let auto = null;
   try { auto = await autoAssign(env, ws, doc, id); } catch (e) { console.error('autoAssign', e); }
-  if (!auto) try { const holders = (doc.users || []).filter(u => u.active && !u.superAdmin && canDo(u, 'viewCatalog')).map(u => u.id); await notifyUids(env, ws, holders, { title: 'iSALES', body: `طلب جديد من الكتالوج: ${name}${unit ? ' — الوحدة ' + unit : ''}`, tab: 'inquiries', tag: 'inq:' + id }); } catch (e) { console.error('push', e); } // whoever may see the catalog requests
+  if (!auto) try { const holders = (doc.users || []).filter(u => u.active && !u.superAdmin && canDo(u, 'viewCatalog')).map(u => u.id); await notifyUids(env, ws, holders, { title: 'iSALES', body: `طلب جديد من iCATALOG: ${name}${unit ? ' — الوحدة ' + unit : ''}`, tab: 'inquiries', tag: 'inq:' + id }); } catch (e) { console.error('push', e); } // whoever may see the catalog requests
   return json({ ok: true });
 }
 /** Catalog requests never become clients by themselves: only admin and employees with «viewCatalog» see them, and assign each one to an employee (by hand, or automatically in rotation). */
@@ -484,6 +484,8 @@ async function inquiryApi(req, env, actor, path, ws, doc) {
     await env.DB.prepare('INSERT INTO kv (k, v, rev) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET v = excluded.v, rev = rev + 1').bind('inqdist_' + ws, JSON.stringify(st)).run();
     return json({ ok: true, settings: st });
   }
+  const d = /^inquiry\/(q[A-Za-z0-9]{6,32})\/delete$/.exec(path);
+  if (d && req.method === 'POST') { const r = await env.DB.prepare('DELETE FROM inquiries WHERE id = ? AND ws = ?').bind(d[1], ws).run(); return r.meta?.changes ? json({ ok: true }) : json({ err: 'notFound' }, 404); } // a client already created from the request stays
   const m = /^inquiry\/(q[A-Za-z0-9]{6,32})\/assign$/.exec(path); if (!m || req.method !== 'POST') return json({ err: 'notFound' }, 404);
   const b = await req.json().catch(() => ({})), to = assignable(doc).find(u => u.id === String(b.uid));
   if (!to) return json({ err: 'badUser' }, 400);
@@ -951,11 +953,11 @@ export default {
       return json({ error: 'notFound' }, 404);
     } catch (e) { console.error(e); return json({ error: 'server' }, 500); }
   },
-  /** Cron trigger (top of every hour, set in wrangler.isales.jsonc): reset the test data to the super admin's reference data. */
+  /** Cron trigger (UTC hours 01, 05, 06, 10, 11, set in wrangler.isales.jsonc): overdue reminders at 08:00 / 13:00 Cairo time, and once a day (01:00 UTC) the test data reset to the super admin's reference data. */
   async scheduled(event, env) {
     await init(env);
-    const hour = new Date(event.scheduledTime || Date.now()).getUTCHours();
-    try { await pushCron(env, hour); } catch (e) { console.error('push cron', e); } // every hour: new overdue follow-ups / tasks -> notifications
+    const at = event.scheduledTime || Date.now(), hour = new Date(at).getUTCHours(), local = cairoHour(at);
+    if (PUSH_HOURS.includes(local)) try { await pushCron(env, local); } catch (e) { console.error('push cron', e); } // 08:00 and 13:00 Cairo time: new overdue follow-ups / tasks -> notifications
     if (hour !== 1) return; // the rest runs once a day
     await ensureWorkspaces(env); await resetTest(env);
     try { await gcImages(env); } catch (e) { console.error('image gc', e); }
